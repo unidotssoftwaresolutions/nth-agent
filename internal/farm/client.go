@@ -65,6 +65,9 @@ type Client struct {
 	// Owner names the account whose program took a connection to a farm on this machine's loopback; nil = the kernel's
 	// answer (internal/localconn). A TEST SEAM: no flag or variable reaches it.
 	Owner localconn.Owner
+	// Cut hears what Register and Heartbeat cut so the farm would take the report (fit.go), on every call that cut
+	// something, with the route ("registration", "heartbeat"); nil = nobody listens. The loop says it once per change.
+	Cut func(route string, cuts []Cut)
 }
 
 // HeartbeatWork is what the farm asked of us. This slice cannot perform any of it — the loop prints
@@ -124,6 +127,8 @@ func (c *Client) Register(ctx context.Context, nodeID, hostName string, report R
 		// only person who can act on it never gets to ask. nil when the caller did not say — see wire.go.
 		AgentVersion: report.AgentVersion,
 	}
+	body, cuts := FitRegister(body) // A_REPORT_TOO_LONG_TO_HEAR: never a field the farm refuses (fit.go)
+	c.said("registration", cuts)
 	var data registerData
 	status, err := c.post(ctx, "/v1/nodes/register", body, &data)
 	if status != CallOK {
@@ -138,6 +143,8 @@ func (c *Client) Heartbeat(ctx context.Context, nodeID string, report Report) (H
 		Devices: report.Devices, UnusableDevices: report.Unusable, PlatformOutcomes: report.Outcomes,
 		Reachability: report.Reachability, PresentDevices: report.Present,
 	}
+	body, cuts := FitHeartbeat(body) // A_REPORT_TOO_LONG_TO_HEAR (fit.go)
+	c.said("heartbeat", cuts)
 	var data heartbeatData
 	status, err := c.post(ctx, "/v1/nodes/"+nodeID+"/heartbeat", body, &data)
 	if status != CallOK {
@@ -157,6 +164,13 @@ func (c *Client) Heartbeat(ctx context.Context, nodeID string, report Report) (H
 // Send it only once the loop has stopped: a registration after it brings the node back. The caller bounds it with ctx.
 func (c *Client) Leave(ctx context.Context, nodeID string) (CallStatus, error) {
 	return c.post(ctx, "/v1/nodes/"+nodeID+"/leave", nil, nil)
+}
+
+// said hands what was cut to Cut, when anything was and somebody listens.
+func (c *Client) said(route string, cuts []Cut) {
+	if c.Cut != nil && len(cuts) > 0 {
+		c.Cut(route, cuts)
+	}
 }
 
 func (c *Client) post(ctx context.Context, path string, body any, out any) (CallStatus, error) {

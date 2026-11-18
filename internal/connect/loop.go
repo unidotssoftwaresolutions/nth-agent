@@ -241,6 +241,9 @@ func Run(ctx context.Context, cfg Config) error {
 	cfg.Probes = probes
 
 	narrator.progress(ui.MarkNote, "connecting to %s", cfg.Client.BaseURL)
+	if cfg.Client.Cut == nil {
+		cfg.Client.Cut = narrator.cutSayer() // A_REPORT_TOO_LONG_TO_HEAR: what was fitted to the farm's caps, said once per change (cuts.go)
+	}
 
 	declared := captureDeclared(cfg)
 	if err := registerWithBackoff(ctx, cfg, narrator); err != nil {
