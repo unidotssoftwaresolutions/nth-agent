@@ -236,6 +236,13 @@ func AttachDevices(report Report, outcomes []inventory.Outcome, appiumURL string
 			if mirrorFor != nil {
 				mirror = mirrorFor(platform, d.ID)
 			}
+			// WHETHER ITS LOCK NEEDS A CODE, Android only: the probe read it (android.ParseNeedsCode); nil, unknown, is
+			// omitted. An iPhone has no such read here (nothing this machine asks says whether a passcode is set), so it
+			// stays unknown rather than a guess.
+			var lockNeedsCode *bool
+			if platform == WireAndroid {
+				lockNeedsCode = d.LockNeedsCode
+			}
 			devices = append(devices, WireDevice{
 				LocalID: d.ID,
 				Descriptor: WireDescriptor{
@@ -243,7 +250,7 @@ func AttachDevices(report Report, outcomes []inventory.Outcome, appiumURL string
 					AppiumURL: appiumURL, Status: "Available",
 					Model: optional(d.Model), Manufacturer: optional(d.Manufacturer),
 					OsVersion: optional(d.OsVersion), FormFactor: optional(d.FormFactor),
-					WdaPort: port, Findings: findings, MirrorPort: mirror,
+					WdaPort: port, Findings: findings, MirrorPort: mirror, LockNeedsCode: lockNeedsCode,
 				},
 			})
 		}
@@ -286,15 +293,29 @@ func BuildReport(outcomes []inventory.Outcome) Report {
 			// Reason/Remedy"), so it needs no new wire field and whatever renders a machine's health renders it.
 			// Status stays Answered on purpose: the offerable half IS established, and the farm's reconcile must
 			// keep acting on it. Sending this as CouldNotAsk would throw away an answer we have.
+			reason, remedy := "", ""
 			if o.HasCaveat() {
-				reason, remedy := o.Reason(), o.Remedy()
+				reason, remedy = o.Reason(), o.Remedy()
+			}
+			// A PHONE THE PROBE TOOK OUT rides the same Reason/Remedy (A_PHONE_LOCKED_BEHIND_ITS_CODE): the count above is
+			// lowered by it, and this says why and what to do — what the farm's rack node says of a phone it does not offer.
+			reason, remedy = withheld(reason, remedy, o.Notes())
+			if reason != "" {
 				answered.Reason, answered.Remedy = &reason, &remedy
 			}
 			wireOutcomes = append(wireOutcomes, answered)
 			// NAME THE PHONES, not just count them. The count above stays exactly what it was — this adds the
 			// identity the probe already held and used to throw away. No address and no status of ours: see
 			// WirePresentDevice for why this cannot become a leasable row.
-			for _, d := range o.Offerable() {
+			named := append([]inventory.Offerable(nil), o.Offerable()...)
+			// A PHONE THE PROBE TOOK OUT IS STILL THE MACHINE'S PHONE (A_PHONE_LOCKED_BEHIND_ITS_CODE): present, not offered —
+			// the state this list exists to name — and the outcome's reason says why.
+			for _, n := range o.Notes() {
+				if n.Withheld() {
+					named = append(named, n.Device)
+				}
+			}
+			for _, d := range named {
 				present = append(present, WirePresentDevice{
 					ID: d.ID, Platform: platform,
 					Model: optional(d.Model), Manufacturer: optional(d.Manufacturer),
@@ -329,6 +350,30 @@ func BuildReport(outcomes []inventory.Outcome) Report {
 		report.Present = &present
 	}
 	return report
+}
+
+// withheld is a platform's reason and remedy with each phone its probe took out added (inventory.DeviceNote.Withheld): every
+// note's sentence after the reason, and each distinct thing to do after the remedy, once — several phones locked behind their
+// codes need one "unlock it" said once, not once per phone. A note that withholds nothing is said on this machine only.
+func withheld(reason, remedy string, notes []inventory.DeviceNote) (string, string) {
+	join := func(text, add string) string {
+		if text == "" {
+			return add
+		}
+		return text + " " + add
+	}
+	said := map[string]bool{}
+	for _, n := range notes {
+		if !n.Withheld() {
+			continue
+		}
+		reason = join(reason, n.What)
+		if !said[n.Do] {
+			said[n.Do] = true
+			remedy = join(remedy, n.Do)
+		}
+	}
+	return reason, remedy
 }
 
 // withCaveat states a reason and a remedy on one ANSWERED platform's outcome without throwing away one the probe

@@ -152,6 +152,14 @@ type WireDescriptor struct {
 	// 9100". Every phone this agent offers gets its own, Android included: on a customer's machine two Android phones
 	// asked for one fixed number fight over one adb forward.
 	MirrorPort *int `json:"mirrorPort,omitempty"`
+	// LockNeedsCode is WHETHER THIS DEVICE'S SCREEN LOCK NEEDS A CODE — a PIN, a pattern or a password — the farm's
+	// DeviceDescriptor.LockNeedsCode (A_PHONE_LOCKED_BEHIND_ITS_CODE). true: once locked, nothing a run carries can open it.
+	// false: no lock, or a swipe, which a run can lock and open again. Read on this machine for every Android phone it
+	// offers, every tick (android.ParseNeedsCode), the same read and the same meaning as the farm's rack node.
+	//
+	// OMITTED WHEN UNKNOWN — the read failed or said a word this agent does not know, an iPhone, a cloud row — and the farm's
+	// meaning for absent is "unknown", never false. A pointer, for the reason WdaPort is one: absent and false differ.
+	LockNeedsCode *bool `json:"lockNeedsCode,omitempty"`
 }
 
 // WireFinding is ONE answer the machine already computed about one device — a doctor check, reduced to what may
@@ -340,6 +348,27 @@ type heartbeatData struct {
 	ProvisionTasks    []struct{}      `json:"provisionTasks"`
 	Commands          []struct{}      `json:"commands"`
 	NewerAgentVersion json.RawMessage `json:"newerAgentVersion"`
+	// LeasedDeviceIds is which of this node's devices are leased right now, by the local ids this agent published — read
+	// raw, so a value of any other shape costs nothing but itself (see LeasedDeviceIDs).
+	LeasedDeviceIds json.RawMessage `json:"leasedDeviceIds"`
+}
+
+// LeasedDeviceIDs is the farm's leasedDeviceIds as this agent uses it: each id the farm named, or nil when the field is
+// missing, null, or not a list of strings — a farm older than the field, which reads as "none named". An element that is not
+// a string is skipped. The ids are only ever looked up, never printed or sent, so nothing in them reaches a terminal.
+func LeasedDeviceIDs(raw json.RawMessage) []string {
+	var items []json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	ids := make([]string, 0, len(items))
+	for _, item := range items {
+		var id string
+		if json.Unmarshal(item, &id) == nil && id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 // releaseVersion is the only shape of newerAgentVersion this agent reads: major.minor.patch, with at most one leading `v`

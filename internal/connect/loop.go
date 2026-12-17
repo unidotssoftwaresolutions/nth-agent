@@ -117,6 +117,10 @@ type Config struct {
 	// WdaPortListeners names every listener on a port and who made it, for the question asked of an iPhone's WebDriverAgent
 	// port as its session starts (wdaports.go). nil = the kernel's answer. A TEST SEAM.
 	WdaPortListeners func(port int) ([]netcap.Listener, bool)
+	// Sessions is what the drive tunnel sees of runs on this machine's phones (tunnel.Tunnel): with the farm's own list of
+	// this node's leases, it is how the loop knows which phones are in a run's hands, which are never judged locked
+	// (leases.go). nil = no drive tunnel, which no run can reach a phone without.
+	Sessions PhoneSessions
 	// HoldPhone claims one phone for this connect, on this whole machine, before it is offered (claims.go): release gives it
 	// back, and an error is a phone another connect holds. nil = no claim (state.HoldPhone in production).
 	HoldPhone func(serial string) (release func(), err error)
@@ -235,6 +239,9 @@ func Run(ctx context.Context, cfg Config) error {
 	if narrator.hintAfter <= 0 {
 		narrator.hintAfter = DefaultHintAfter
 	}
+	// A PHONE IN A RUN'S HANDS IS NEVER JUDGED LOCKED (leases.go): every probe is asked knowing which phones those are.
+	leases := &leaseBook{sessions: cfg.Sessions}
+	cfg.Probes = leases.asking(cfg.Probes)
 	// ONE PHONE, ONE connect ON THE MACHINE (claims.go): what the probes offer is what this connect holds.
 	probes, releaseClaims := claimed(cfg.Probes, cfg.HoldPhone, narrator)
 	defer releaseClaims()
@@ -281,6 +288,7 @@ func Run(ctx context.Context, cfg Config) error {
 		report := buildReport(ctx, cfg, narrator, outcomes, findings)
 		narrator.narrateOutcomes(outcomes)
 
+		mark := leases.mark() // before the heartbeat: a run its answer cannot know of is one the tunnel sees after this
 		answer, status, err := cfg.Client.Heartbeat(ctx, cfg.NodeID, report)
 		if stopping(ctx, err) {
 			return nil
@@ -288,6 +296,7 @@ func Run(ctx context.Context, cfg Config) error {
 		tellTheTunnel(cfg, status)
 		switch status {
 		case farm.CallOK:
+			leases.heard(answer.Leased, mark)
 			narrator.narrateWork(answer.HeartbeatWork)
 			narrator.newerRelease(cfg.AgentVersion, answer.NewerAgentVersion, cfg.Install)
 			narrator.recovered("heartbeat")
@@ -750,6 +759,7 @@ type narrator struct {
 	identities  identityState   // what answers on each iPhone's WebDriverAgent port (wdaidentity.go)
 	saidDown    bool            // the reports now declare TunnelDown, and that was said
 	leftOutSaid map[string]bool // each left-out phone is named once per run (sayLeftOut)
+	notesSaid   map[string]said // each device note said, while it stays true (sayNotes)
 	newerSaid   string          // the newer release last said (newerRelease), so each is said once
 	saidAnswer  string          // the line last said for an answer the farm did not take a call with (sayOnChange); "" = none
 	install     Install         // how this agent was started: every command it says is spelled from it (Config.Install)
@@ -962,6 +972,7 @@ func (n *narrator) ready(outcomes []inventory.Outcome) {
 func (n *narrator) narrateOutcomes(outcomes []inventory.Outcome) {
 	n.offerSkipHints(outcomes)
 	n.sayLeftOut(outcomes)
+	n.sayNotes(outcomes)
 	if reflect.DeepEqual(outcomes, n.last) {
 		return
 	}

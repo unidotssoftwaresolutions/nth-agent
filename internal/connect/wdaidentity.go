@@ -86,7 +86,7 @@ func withholdStrangers(ctx context.Context, cfg Config, narrator *narrator, outc
 			}
 		}
 		rebuilt := inventory.AnsweredWithCaveat(inventory.IOS, kept, unusable, o.Reason(), o.Remedy())
-		out = append(out, inventory.WithLeftOut(rebuilt, o.LeftOut()))
+		out = append(out, inventory.WithNotes(inventory.WithLeftOut(rebuilt, o.LeftOut()), o.Notes()))
 	}
 	for udid := range state.verified {
 		if !seen[udid] {

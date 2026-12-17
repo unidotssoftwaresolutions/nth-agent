@@ -75,15 +75,20 @@ func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
 	// Evict what is no longer here, so a device that returns is asked again — and so the caveat's count, which
 	// is computed from THIS TICK's reads, can never be a stale one.
 	p.Confirmations.retain(attached)
+	// A PHONE LOCKED BEHIND ITS CODE IS NOT OFFERED (screenlock.go): judged EVERY TICK, never remembered, because a phone
+	// locks and is unlocked between any two ticks; and never a phone the farm has leased, whose lock state is not even read.
+	// It is still attached, so its install read above stays; it is taken out of what is offered, and a note says why.
+	offerable, notes := p.withoutLockedPhones(ctx, offerable)
 	// The platform ANSWERED — the offerable truth is established and every consumer keeps acting on it —
 	// and it carries what the probe could not establish beside it. Empty reason ⇒ plain Answered, so a
 	// platform with no devices says nothing extra (see AnsweredWithCaveat).
 	reason, remedy := InstallCaveat(reads)
-	return inventory.WithLeftOut(inventory.AnsweredWithCaveat(inventory.Android, offerable, unusable, reason, remedy), uncabled)
+	answered := inventory.AnsweredWithCaveat(inventory.Android, offerable, unusable, reason, remedy)
+	return inventory.WithNotes(inventory.WithLeftOut(answered, uncabled), notes)
 }
 
-// describe reads the four properties the rack's AdbDeviceProvider reads, with the same meaning, so two
-// nodes describing one phone describe it identically — and leaves a field EMPTY when adb did not answer
+// describe reads the four properties the rack's AdbDeviceProvider reads, and whether the phone's lock needs a code, with
+// the same meaning, so two nodes describing one phone describe it identically — and leaves a field EMPTY when adb did not answer
 // it (blank, or the read failed). The listing's sanitised `model:` token (SM_M346B1 for a phone whose
 // ro.product.model is SM-M346B1) is deliberately NOT a fallback: it is a different string for the same
 // fact, and a lease written from the rack's row would not match it.
@@ -95,6 +100,10 @@ func (p Probe) describe(ctx context.Context, d inventory.Offerable) inventory.Of
 	if d.Emulator {
 		d.AVD = p.avdName(ctx, d.ID)
 	}
+	// WHETHER ITS LOCK NEEDS A CODE (screenlock.go) — read for every phone, leased or not, because it is a fact the descriptor
+	// carries to whoever leases it, and every tick, because a person can set or remove a code at any moment. An unanswered
+	// read stays nil — unknown — and is never sent as false.
+	d.LockNeedsCode = ParseNeedsCode(p.dumpsys(ctx, d.ID, "lock_settings"))
 	return d
 }
 

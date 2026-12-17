@@ -36,7 +36,54 @@ type Offerable struct {
 	// of any phone.
 	Emulator bool
 	AVD      string
+	// LockNeedsCode is whether the device's screen lock needs a code — a PIN, a pattern or a password — which nothing a run
+	// carries can enter (A_PHONE_LOCKED_BEHIND_ITS_CODE). Android: `dumpsys lock_settings`'s CredentialType. nil = UNKNOWN —
+	// the read failed or said a word this agent does not know, and every iPhone — and is never sent as false.
+	LockNeedsCode *bool
 }
+
+// Name is the name a person is shown for an offerable device — an emulator by its virtual device's name when it said one,
+// any other device as ShownName names it. THE ONE HOME: the devices table and the sentence about a phone locked behind its
+// code both read it, so the farm, the console and the table name a phone alike.
+func (d Offerable) Name() string {
+	if d.Emulator && d.AVD != "" {
+		return d.AVD
+	}
+	return ShownName(d.Model, d.ID)
+}
+
+// ShownName is a device's model when the device said one, and otherwise its id — cut to its ends when it is long, as an
+// iPhone's udid is.
+func ShownName(model, id string) string {
+	if model != "" {
+		return model
+	}
+	if len(id) > 16 {
+		return id[:8] + "…" + id[len(id)-4:]
+	}
+	return id
+}
+
+// DeviceNote is what a probe has to say about ONE device it saw this tick: the connect loop says it once while it stays true,
+// and again only if it stops being true and later comes back, and `devices` shows it. A Withheld one is also told to the farm,
+// on the platform outcome (farm.BuildReport); any other is said on this machine only.
+type DeviceNote struct {
+	// Device is the device, as the probe described it — so one it does not offer is still named, and still present to the
+	// farm, with every answer it gave.
+	Device Offerable
+	// State is, for one Withheld, why it is left out in a few words for a table's cell ("locked behind its code").
+	State string
+	// What is the sentence.
+	What string
+	// Why and Do are why it matters and what a person does about it, set exactly when the device is NOT OFFERED because of
+	// it (Withheld). Both "" for a note that changes nothing and asks nothing.
+	Why string
+	Do  string
+}
+
+// Withheld says whether the device is not offered because of this note: an attached device, ready, that the farm is not
+// offered until a person does what Do says.
+func (n DeviceNote) Withheld() bool { return n.Do != "" }
 
 // Unusable is a device the probe SAW and cannot offer. Attached, present, and not available — which
 // is a real fact worth showing ("iPhone 15 — tap Trust to continue" beats a device that never
@@ -99,6 +146,8 @@ type Outcome struct {
 	remedy string
 	// leftOut is what an ANSWERED probe saw and did not offer — see LeftOut. Never part of what the farm is told.
 	leftOut []LeftOut
+	// notes is what an ANSWERED probe has to say about single devices — see DeviceNote. Never part of what the farm is told.
+	notes []DeviceNote
 }
 
 // Answered: the probe ran and established the truth. Two lists, either possibly empty — empty here is
@@ -146,6 +195,16 @@ func WithLeftOut(o Outcome, leftOut []LeftOut) Outcome {
 		return o
 	}
 	o.leftOut = append([]LeftOut(nil), leftOut...)
+	return o
+}
+
+// WithNotes is an ANSWERED outcome carrying what its probe has to say about single devices (DeviceNote). Any other outcome
+// holds no devices, and is returned as it is.
+func WithNotes(o Outcome, notes []DeviceNote) Outcome {
+	if o.kind != kindAnswered || len(notes) == 0 {
+		return o
+	}
+	o.notes = append([]DeviceNote(nil), notes...)
 	return o
 }
 
@@ -206,6 +265,7 @@ func (o Outcome) IsNotAsked() bool       { return o.kind == kindNotAsked }
 func (o Outcome) Offerable() []Offerable { return o.offerable }
 func (o Outcome) Unusable() []Unusable   { return o.unusable }
 func (o Outcome) LeftOut() []LeftOut     { return o.leftOut }
+func (o Outcome) Notes() []DeviceNote    { return o.notes }
 func (o Outcome) Reason() string         { return o.reason }
 func (o Outcome) Remedy() string         { return o.remedy }
 

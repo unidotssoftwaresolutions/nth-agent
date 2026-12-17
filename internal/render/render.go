@@ -35,6 +35,16 @@ type jsonOutcome struct {
 	Unusable *[]jsonUnusab `json:"unusable,omitempty"`
 	Reason   string        `json:"reason,omitempty"`
 	Remedy   string        `json:"remedy,omitempty"`
+	// Notes is what the probe said about single devices (inventory.DeviceNote), on an answered platform that said any: a phone
+	// attached and not offered ("offered": false, with what to do), or one it could not judge.
+	Notes *[]jsonNote `json:"notes,omitempty"`
+}
+
+type jsonNote struct {
+	ID      string `json:"id"`
+	Says    string `json:"says"`
+	Offered bool   `json:"offered"`
+	Remedy  string `json:"remedy,omitempty"`
 }
 
 type jsonDevice struct {
@@ -99,6 +109,13 @@ func JSON(w io.Writer, outcomes []inventory.Outcome, liveView LiveViewFor) error
 				entry.Reason = o.Reason()
 				entry.Remedy = o.Remedy()
 			}
+			if len(o.Notes()) > 0 {
+				notes := make([]jsonNote, 0, len(o.Notes()))
+				for _, n := range o.Notes() {
+					notes = append(notes, jsonNote{ID: n.Device.ID, Says: n.What, Offered: !n.Withheld(), Remedy: n.Do})
+				}
+				entry.Notes = &notes
+			}
 		case o.IsCouldNotAsk():
 			// No devices key AT ALL — the injection this seals is `"devices": []` with no reason.
 			entry.Reason = o.Reason()
@@ -152,7 +169,7 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 			problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelStop, What: platform + ": could not check — " + text(o.Reason()),
 				Why: "No " + platform + " phone on this machine can be listed or offered until this is fixed.", Do: text(o.Remedy())}, width, false)...)
 			say(m.Marked(ui.MarkStop, platform+": could not check", m.Stop, width)...)
-		case len(o.Offerable()) == 0 && len(o.Unusable()) == 0 && len(o.LeftOut()) == 0:
+		case len(o.Offerable()) == 0 && len(o.Unusable()) == 0 && len(o.LeftOut()) == 0 && len(o.Notes()) == 0:
 			say(m.Marked(ui.MarkNote, platform+": no devices attached (checked — this is an answer, not a failure).", m.Dim, width)...)
 		default:
 			mark := ui.MarkOK
@@ -160,15 +177,32 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 				mark = ui.MarkLook
 			}
 			say(m.Marked(mark, fmt.Sprintf("%s: %d usable, %d attached but unusable", platform, len(o.Offerable()), len(o.Unusable())), nil, width)...)
+			// WHAT THE PROBE SAID ABOUT SINGLE PHONES (inventory.DeviceNote): one it took out — locked behind its code — is a row
+			// and a problem, like a phone adb cannot use; one it could not judge, and still offers, is a note.
+			for _, n := range o.Notes() {
+				if !n.Withheld() {
+					say(m.Marked(ui.MarkNote, text(n.What), m.Dim, width)...)
+					continue
+				}
+				shown := n.Device
+				shown.Model, shown.ID, shown.AVD = one(shown.Model), one(shown.ID), one(shown.AVD)
+				state := one(n.State)
+				if state == "" {
+					state = "not offered"
+				}
+				rows = append(rows, []ui.Cell{{Text: shown.Name()}, {Text: platform}, {Text: orDash(one(n.Device.OsVersion))}, {Text: "left out: " + state, Paint: m.Look}})
+				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: text(n.What), Why: text(n.Why), Do: text(n.Do)}, width, false)...)
+			}
 			for _, d := range o.Offerable() {
-				name, kind := deviceName(one(d.Model), one(d.ID)), platform
+				// The phone's own words made fit first, then named by the one rule (inventory.Offerable.Name): an emulator by its
+				// virtual device's name, any other phone by its model, or its id.
+				shown := d
+				shown.Model, shown.ID, shown.AVD = one(d.Model), one(d.ID), one(d.AVD)
+				name, kind := shown.Name(), platform
 				if d.Emulator {
-					// AN EMULATOR ON THIS MACHINE is offered like a phone on the cable, and said to be one: its virtual
-					// device's name, and "emulator" beside the platform.
+					// AN EMULATOR ON THIS MACHINE is offered like a phone on the cable, and said to be one: "emulator" beside
+					// the platform.
 					kind = platform + " emulator"
-					if one(d.AVD) != "" {
-						name = one(d.AVD)
-					}
 				}
 				rows = append(rows, []ui.Cell{{Text: name}, {Text: kind}, {Text: orDash(one(d.OsVersion))}, {Text: "ready to offer", Paint: m.Good}})
 				if liveView == nil {
@@ -232,16 +266,9 @@ func PlatformName(p inventory.Platform) string {
 }
 
 // deviceName is what a person calls a phone: its model, or, with none, its id — the ends of a long one, which is enough to
-// tell two phones apart on one desk (the whole id is in every problem line about it, and in --json).
-func deviceName(model, id string) string {
-	if model != "" {
-		return model
-	}
-	if len(id) > 16 {
-		return id[:8] + "…" + id[len(id)-4:]
-	}
-	return id
-}
+// tell two phones apart on one desk (the whole id is in every problem line about it, and in --json). inventory.ShownName is
+// its one home.
+func deviceName(model, id string) string { return inventory.ShownName(model, id) }
 
 func orDash(s string) string {
 	if s == "" {

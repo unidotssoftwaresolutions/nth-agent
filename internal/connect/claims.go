@@ -65,7 +65,7 @@ func (c *phoneClaims) keep(outcomes []inventory.Outcome, n *narrator) []inventor
 			kept = append(kept, d)
 		}
 		if dropped {
-			o = inventory.WithLeftOut(inventory.AnsweredWithCaveat(o.Platform(), kept, o.Unusable(), o.Reason(), o.Remedy()), o.LeftOut())
+			o = inventory.WithNotes(inventory.WithLeftOut(inventory.AnsweredWithCaveat(o.Platform(), kept, o.Unusable(), o.Reason(), o.Remedy()), o.LeftOut()), o.Notes())
 		}
 		out = append(out, o)
 	}

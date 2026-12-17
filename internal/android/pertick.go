@@ -10,7 +10,8 @@ type PerTickRead struct {
 	Cached bool
 	// Changes names what would have to happen for the answer to differ — the whole argument for caching or not.
 	Changes string
-	// Cost is the measured round trip on the operator's Samsung over USB, 2026-08-22.
+	// Cost is the measured round trip on the operator's Samsung over USB, 2026-08-22 (the two lock reads: on the farm's
+	// rack node's Android 16 phone over USB, 2026-12-17).
 	Cost string
 }
 
@@ -22,6 +23,10 @@ type PerTickRead struct {
 // trips every ten seconds; at the measured costs below, ~5.7s of every 10s tick, and a phone under load answering
 // three times slower would push the probe past its own 20s budget and turn a healthy rack into "adb could not be
 // asked". A constant re-measured forever is not free; it is a timeout waiting for a busy afternoon.
+//
+// THE TWO LOCK READS AT THE END ARE THE OPPOSITE CASE, listed here so their cost is counted with the rest: their answers
+// DO change between ticks, so they are paid every tick on purpose. Together about 250ms per phone, so ten phones add
+// about 2.5s to a tick, inside the 20s budget.
 var PerTickReads = []PerTickRead{
 	{
 		Value:   "settings get {global,secure,system} verifier_verify_adb_installs",
@@ -59,6 +64,22 @@ var PerTickReads = []PerTickRead{
 		Cached:  false,
 		Changes: "nothing short of another emulator on the same console port, which means this one stopped and left the attached set",
 		Cost:    "~64ms for each emulator, and nothing for a phone, which is never asked; an emulator too old to set it shows no name (its console is never asked)",
+	},
+	// A_PHONE_LOCKED_BEHIND_ITS_CODE (screenlock.go): the two read-only reads that keep a phone locked behind its code off offer.
+	// Neither is cached, and that is the point of both: a cached answer would keep offering a phone that locked a tick ago, or
+	// keep withholding one a person has just unlocked. Their cost was measured on the farm's rack node's Android 16 phone over USB,
+	// 2026-12-17, and is reproduced, not re-measured.
+	{
+		Value:   "dumpsys lock_settings",
+		Cached:  false,
+		Changes: "a person sets, changes or removes the phone's screen lock in Settings, which leaves the phone attached the whole time, so no eviction would ever notice",
+		Cost:    "~150ms (about 48 KB of output) for every offerable phone, leased ones included, since the descriptor carries the fact to whoever leases it",
+	},
+	{
+		Value:   "dumpsys trust",
+		Cached:  false,
+		Changes: "the phone locks or is unlocked — its screen times out, somebody presses the power key, a run's lock step, a person entering the code — between any two ticks",
+		Cost:    "~100ms (about 4 KB of output) for every offerable phone the farm has not leased; a leased phone is never asked",
 	},
 }
 

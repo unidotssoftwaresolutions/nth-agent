@@ -20,6 +20,10 @@ type mirrorSet struct {
 	mu       sync.Mutex
 	phonesOf map[string][]string
 	pumps    map[string]map[*int]context.CancelCauseFunc
+	// started counts the sessions that really started on this machine's phones, and startedAt is the count each phone's
+	// latest one was given: what UsedSince reads (A_PHONE_LOCKED_BEHIND_ITS_CODE).
+	started   uint64
+	startedAt map[string]uint64
 }
 
 // sessionStarted records the phones a session that really started on this machine named.
@@ -33,6 +37,41 @@ func (m *mirrorSet) sessionStarted(id string, phones []string) {
 		m.phonesOf = map[string][]string{}
 	}
 	m.phonesOf[id] = phones
+	if m.startedAt == nil {
+		m.startedAt = map[string]uint64{}
+	}
+	m.started++
+	for _, phone := range phones {
+		m.startedAt[phone] = m.started
+	}
+}
+
+// SessionMark is a point in the order sessions start on this machine's phones, for UsedSince. It counts; it is not a clock.
+func (t *Tunnel) SessionMark() uint64 {
+	t.mirrors.mu.Lock()
+	defer t.mirrors.mu.Unlock()
+	return t.mirrors.started
+}
+
+// UsedSince says whether a run is using phone through this tunnel as far as the tunnel can see: a session this agent started
+// on it is open now, or one started on it after mark was taken. A PHONE IN A RUN'S HANDS IS NEVER JUDGED
+// (A_PHONE_LOCKED_BEHIND_ITS_CODE): the farm names the leases on each heartbeat's answer, and a lease granted after an answer
+// is seen here first, by the session its run starts — so the connect loop asks this with the mark it took before the
+// heartbeat whose answer it holds.
+func (t *Tunnel) UsedSince(phone string, mark uint64) bool {
+	t.mirrors.mu.Lock()
+	defer t.mirrors.mu.Unlock()
+	if t.mirrors.startedAt[phone] > mark {
+		return true
+	}
+	for _, phones := range t.mirrors.phonesOf {
+		for _, p := range phones {
+			if p == phone {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // add counts one mirror pump for phone, until the function it gives back is called.

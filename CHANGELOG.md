@@ -4,6 +4,18 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.5.9
+
+- **A phone locked behind its code is not offered.** An Android phone whose screen lock needs a PIN, a pattern or a
+  password stayed on offer after it locked — its screen timed out, somebody pressed the power key, or a test's `lock`
+  step locked it — and every run placed on it stopped before its first step, since no test can enter the code. On every
+  tick the agent now reads, without trying any code, whether each phone is locked and whether its lock needs a code, and
+  a phone that is both is left out of what it offers: `connect` says so once, by the phone's name, `devices` lists it as
+  locked behind its code, and the farm hears why. Unlock it on the phone and the agent offers it again within a few
+  seconds. A phone a run is using is never judged, since a run may lock it on purpose; one the agent cannot judge stays
+  offered as before, and that is said once. The farm also hears, for each Android phone the agent offers, whether its
+  lock needs a code. For an iPhone it is not said.
+
 ## 0.5.8
 
 - **`connect` connects to the farm without being told which.** It refused to start without `--farm` or `NTH_AGENT_FARM`,

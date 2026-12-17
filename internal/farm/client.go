@@ -83,6 +83,10 @@ type HeartbeatAnswer struct {
 	// NewerAgentVersion is the newest agent release, when the farm says this agent is older than it (newerAgentVersion,
 	// AN_AGENT_THAT_KNOWS_IT_IS_OLD); "" when it says nothing. See NewerAgentVersion for what is read as one.
 	NewerAgentVersion string
+	// Leased is which of this node's devices the farm has leased right now, by the local ids this agent published
+	// (leasedDeviceIds, A_PHONE_LOCKED_BEHIND_ITS_CODE); nil when the farm named none or does not send the field. As of the
+	// moment the farm answered: a lease granted after it is not in it.
+	Leased []string
 }
 
 // Registration is the farm's answer to a registration.
@@ -153,6 +157,7 @@ func (c *Client) Heartbeat(ctx context.Context, nodeID string, report Report) (H
 	return HeartbeatAnswer{
 		HeartbeatWork:     HeartbeatWork{ProvisionTasks: len(data.ProvisionTasks), Commands: len(data.Commands)},
 		NewerAgentVersion: NewerAgentVersion(data.NewerAgentVersion),
+		Leased:            LeasedDeviceIDs(data.LeasedDeviceIds),
 	}, CallOK, nil
 }
 

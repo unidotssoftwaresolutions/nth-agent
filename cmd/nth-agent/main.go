@@ -579,6 +579,9 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 
 	var driver *connect.Driver
 	var onRegistered func()
+	// WHAT THE TUNNEL SEES OF RUNS on this machine's phones — set only when there is a tunnel, which no run reaches a phone
+	// without; the loop reads it with the farm's list of leases, so a phone in a run's hands is never judged locked.
+	var sessions connect.PhoneSessions
 	// THE LIVE VIEW'S TWO HALVES, one of each per process: the mirrors the drive tunnel may stream (kept by the connect
 	// loop from the rows it publishes), and the tunnel's own state, which the heartbeat reads to say TunnelDown on
 	// evidence and writes to wake the reconnect when the farm answers.
@@ -631,6 +634,7 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 		// THE TUNNEL RUNS UNDER THE AGENT'S OWN CONTEXT, which a signal now cancels (withSignals): it used to be
 		// context.Background(), recorded here as the line to change the day the agent grew one, and that day came with
 		// network capture, whose phones are handed back on the way out.
+		sessions = drive
 		probeAppium := appiumProbe(5*time.Second, nil)
 		var dialOnce sync.Once
 		onRegistered = func() { dialOnce.Do(func() { go drive.Run(ctx) }) }
@@ -740,6 +744,7 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 		LiveView: liveViewJudge(context.Background(), &liveview.Chooser{}),
 		Mirrors:  mirrors,
 		Phones:   phones, HoldPhone: state.HoldPhone, // and each phone is claimed on the whole machine before it is offered
+		Sessions: sessions, // and a phone a run holds is never judged locked (connect/leases.go)
 
 		// WHETHER THIS MACHINE CAPTURES is a registration fact; the loop registers anew when it changes.
 		Capture: captureController,
