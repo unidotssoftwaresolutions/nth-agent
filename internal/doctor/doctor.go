@@ -128,6 +128,9 @@ type Report struct {
 	// Capture is network capture on this machine (capture.ReadStatus) — not a requirement for a run, so not a check: it is
 	// stated after the checks, and never counted among what stops a run. nil = not read.
 	Capture *capture.Status `json:"capture,omitempty"`
+	// AITools is whether an AI tool can drive a phone here through `nth-agent mcp` (aitools.go). Like Capture, it is no requirement of a
+	// run, so it is no check and stops nothing. nil = not read.
+	AITools *AITools `json:"aiTools,omitempty"`
 }
 
 // Blocking is every check that stops a run happening on this machine.

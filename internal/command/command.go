@@ -178,6 +178,16 @@ func joined(program, args string) string {
 	return program + " " + args
 }
 
+// Served is the program and arguments another program starts this one with, for an AI tool's configuration: the npm package,
+// its newest release each time, and -y because nobody is there to answer npx's question. hasNpx is whether npx is on this computer;
+// without it, the program is this one, at its own path.
+func Served(executable string, hasNpx bool, args ...string) []string {
+	if hasNpx || executable == "" {
+		return append([]string{"npx", "-y", Package + "@latest"}, args...)
+	}
+	return append([]string{executable}, args...)
+}
+
 // ── THIS PROCESS ───────────────────────────────────────────────────────────────────────────────────────────────
 
 var current atomic.Pointer[Install]

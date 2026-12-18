@@ -329,7 +329,14 @@ func TestTheChecksLastPageIsAnsweredByItsOwnProxyAndNeverSent(t *testing.T) {
 // NEVER FORCE-STOP OR CLEAR THE CUSTOMER'S BROWSER. The check puts the browser on its last page with the same command that
 // opened the check; nothing in this agent stops an app on the phone, clears its data, or kills it. Held from the source, the
 // whole tree, so a new file is read the day it is added.
+//
+// AMENDED (NTH_AGENT_MCP_M1): the person's own AI tool may stop an app they name (stop_app), and clear one they installed when they
+// started it with --allow-app-changes (clear_data). That is the person's own act on their own phone, through `nth-agent mcp`, and it
+// is in one file. Everything that runs by itself (connect, capture, the check) is held as before: the file is named here, and only
+// mcpcmd.go may import its package.
 func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
+	asked := map[string]bool{"internal/drive/tools.go": false, "internal/drive/fakephone/fakephone.go": false} // the second is a test's stand-in phone
+	reaches := regexp.MustCompile(`"github\.com/unidotssoftwaresolutions/nth-agent/internal/drive"`)
 	forbidden := regexp.MustCompile(`(?i)force-stop|forcestop|"pm"\s*,\s*"clear"|\bpm\s+clear\b|"am"\s*,\s*"kill|\bam\s+kill\b|"kill(-all)?"|killall|clear-data`)
 	// INSTRUMENT GUARD: the pattern sees each spelling it claims to forbid.
 	for _, planted := range []string{`"shell", "am", "force-stop", "com.android.chrome"`, `"shell", "pm", "clear", "com.android.chrome"`,
@@ -357,6 +364,15 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 			return err
 		}
 		scanned++
+		rel, _ := filepath.Rel(filepath.Join("..", ".."), path)
+		rel = filepath.ToSlash(rel)
+		if reaches.Match(source) && rel != "cmd/nth-agent/mcpcmd.go" {
+			t.Errorf("%s reaches the code that can stop or clear an app — only `mcp`, which a person's own AI tool starts, may", rel)
+		}
+		if _, ok := asked[rel]; ok {
+			asked[rel] = forbidden.Match(source)
+			return nil
+		}
 		if loc := forbidden.FindIndex(source); loc != nil {
 			t.Errorf("%s says %q — this agent never stops, clears or kills an app on the customer's phone", path, source[loc[0]:loc[1]])
 		}
@@ -367,6 +383,11 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 	}
 	if scanned < 50 {
 		t.Fatalf("scanned %d files — the walk is reading the wrong tree", scanned)
+	}
+	for file, found := range asked {
+		if !found {
+			t.Errorf("%s no longer stops or clears an app: take it off this list", file)
+		}
 	}
 }
 

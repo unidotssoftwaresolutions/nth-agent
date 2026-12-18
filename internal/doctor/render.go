@@ -114,6 +114,10 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 		writeReference(say, m, pad, c, opts, width)
 	}
 
+	if r.AITools != nil {
+		say("")
+		writeAITools(say, m, r.AITools, width)
+	}
 	writeCapture(say, r.Capture, width)
 	if r.Workspace.Decision().Decided() {
 		say("")
@@ -335,6 +339,11 @@ func fitForTerminal(r Report) Report {
 		checks[i] = c
 	}
 	r.Checks = checks
+	if r.AITools != nil {
+		tools := *r.AITools
+		tools.Says = farm.OneLineForTerminal(tools.Says)
+		r.AITools = &tools
+	}
 	if r.Capture != nil {
 		status := *r.Capture
 		status.Lines = make([]string, len(r.Capture.Lines))

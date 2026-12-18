@@ -4,6 +4,19 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.7.0
+
+- **Your own AI tool can use the Android phone on your desk.** `mcp setup` prints what to give Claude Code, Claude Desktop,
+  Cursor, VS Code with Copilot or Codex. It can then read the screen, tap, type, scroll, open an app and read its log. It
+  needs `adb` and nothing else: no account, no Appium, and nothing is installed on the phone.
+- **You set the limits.** `--read-only` lets it look and not touch. It can install, uninstall or clear an app only with
+  `--allow-app-changes`, and `--device` keeps it to one phone.
+- **`mcp log` shows what it did.** The record stays on your computer, without passwords.
+- **`doctor` says whether an AI tool can use a phone here,** in one line. `doctor --json` gains `aiTools`.
+- **`doctor` no longer tells you to start Appium again** because of its log level. If you started it as shown, there is
+  nothing to do, and it says so.
+- **The README says that the agent tells the farm whether a phone's screen lock needs a code.** It never sends the code.
+
 ## 0.6.1
 
 - **The agent hears which phones your workspace tests.** When the farm knows it, `connect` no longer asks: it says "Android

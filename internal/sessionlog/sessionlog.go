@@ -1,0 +1,308 @@
+// Package sessionlog keeps, on this computer alone, what an AI tool did to a phone through `nth-agent mcp`: one file a session,
+// one line an action. Nothing sends it anywhere.
+//
+// WHAT IS BOUNDED: a file holds at most MaxBytes, the newest MaxSessions are kept, and none longer than MaxAge. A session's file
+// is made at its first action, so an AI tool that starts the agent and uses nothing leaves nothing.
+package sessionlog
+
+import (
+	"bufio"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/private"
+)
+
+// The bounds.
+const (
+	MaxBytes    = 5 << 20
+	MaxSessions = 20
+	MaxAge      = 30 * 24 * time.Hour
+)
+
+// Version is the shape of a record, for whoever reads it later.
+const Version = 1
+
+// Session is the first line of a file.
+type Session struct {
+	Version    int       `json:"version"`
+	Started    time.Time `json:"started"`
+	Agent      string    `json:"agent"`            // this agent's version
+	AITool     string    `json:"aiTool,omitempty"` // as it names itself
+	Protocol   string    `json:"protocol,omitempty"`
+	ReadOnly   bool      `json:"readOnly"`
+	AppChanges bool      `json:"appChanges"`
+}
+
+// Device is the phone an action was on.
+type Device struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Android  string `json:"android,omitempty"`
+	Emulator bool   `json:"emulator,omitempty"`
+}
+
+// Size is the phone's screen, in its own pixels, as it was turned.
+type Size struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// Point is a place in the phone's own pixels.
+type Point struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
+// Element is what an action touched: the attributes NthCase's Recorder reads of an Android element, by Android's own names. A
+// field's text is what somebody typed, so it is left out, and TextKept says so.
+type Element struct {
+	Class       string `json:"class"`
+	ResourceID  string `json:"resource-id,omitempty"`
+	ContentDesc string `json:"content-desc,omitempty"`
+	Text        string `json:"text,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Clickable   bool   `json:"clickable"`
+	Enabled     bool   `json:"enabled"`
+	Scrollable  bool   `json:"scrollable"`
+	Checkable   bool   `json:"checkable"`
+	Checked     bool   `json:"checked"`
+	Password    bool   `json:"password"`
+	Bounds      string `json:"bounds"`
+	TextKept    *bool  `json:"textKept,omitempty"`
+}
+
+// Step is the action as NthCase's Recorder would keep it. Kind, Selector, Instruction, Value, Direction and ScrollContainer are
+// the Recorder's own fields.
+type Step struct {
+	Kind        string `json:"kind"`
+	Selector    string `json:"selector,omitempty"`
+	Unique      bool   `json:"unique"`      // the selector's handle named one element by itself
+	Addressable bool   `json:"addressable"` // false: nothing under the action has an address, and only its place is known
+	Instruction string `json:"instruction"`
+	// Said is the AI tool's own words for what the step does, when it gave them.
+	Said  string `json:"said,omitempty"`
+	Value string `json:"value,omitempty"`
+	// Secret: a value was typed and is not kept.
+	Secret bool `json:"secret,omitempty"`
+	// Direction is the way the finger moved.
+	Direction       string `json:"direction,omitempty"`
+	ScrollContainer string `json:"scrollContainer,omitempty"`
+}
+
+// Entry is one action.
+type Entry struct {
+	At            time.Time      `json:"at"`
+	TookMs        int64          `json:"tookMs"`
+	Tool          string         `json:"tool"`
+	Device        *Device        `json:"device,omitempty"`
+	Arguments     map[string]any `json:"arguments,omitempty"`
+	App           string         `json:"app,omitempty"` // the app in front before the action
+	Activity      string         `json:"activity,omitempty"`
+	Screen        *Size          `json:"screen,omitempty"`
+	Point         *Point         `json:"point,omitempty"`
+	Element       *Element       `json:"element,omitempty"`
+	Step          *Step          `json:"step,omitempty"`
+	ScreenChanged *bool          `json:"screenChanged,omitempty"`
+	AppAfter      string         `json:"appAfter,omitempty"`
+	OK            bool           `json:"ok"`
+	Told          string         `json:"told"` // what the AI tool was answered, in a line or two
+}
+
+// full is the last line of a file that reached MaxBytes.
+type full struct {
+	Full time.Time `json:"full"`
+}
+
+// Folder is where the sessions are, in the agent's state folder.
+func Folder(stateFolder string) string { return filepath.Join(stateFolder, "mcp-sessions") }
+
+var named = regexp.MustCompile(`^(\d{8}T\d{6}Z)-[0-9a-f]{8}\.jsonl$`)
+
+const stamp = "20060102T150405Z"
+
+// Log writes one session.
+type Log struct {
+	Folder  string
+	Session func() Session // read when the file is made
+	Now     func() time.Time
+
+	mu      sync.Mutex
+	file    *os.File
+	written int
+	full    bool
+	err     error
+}
+
+// Add writes one action. The first one makes the file, and drops the sessions past the bounds.
+func (l *Log) Add(e Entry) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.full || l.err != nil {
+		return l.err
+	}
+	if l.file == nil {
+		if l.err = l.begin(); l.err != nil {
+			return l.err
+		}
+	}
+	line, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	if l.written+len(line)+256 > MaxBytes {
+		l.full = true
+		line, _ = json.Marshal(full{l.Now().UTC()})
+	}
+	return l.line(line)
+}
+
+func (l *Log) line(line []byte) error {
+	n, err := l.file.Write(append(line, '\n'))
+	l.written += n
+	return err
+}
+
+func (l *Log) begin() error {
+	if l.Now == nil {
+		l.Now = time.Now
+	}
+	if err := os.MkdirAll(l.Folder, 0o700); err != nil {
+		return err
+	}
+	if err := private.Folder(l.Folder); err != nil {
+		return err
+	}
+	session := l.Session()
+	session.Version, session.Started = Version, l.Now().UTC()
+	prune(l.Folder, session.Started)
+	random := make([]byte, 4)
+	if _, err := rand.Read(random); err != nil {
+		return err
+	}
+	path := filepath.Join(l.Folder, session.Started.Format(stamp)+"-"+hex.EncodeToString(random)+".jsonl")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := private.File(path); err != nil {
+		_ = file.Close()
+		_ = os.Remove(path)
+		return err
+	}
+	l.file = file
+	line, err := json.Marshal(map[string]any{"session": session})
+	if err != nil {
+		return err
+	}
+	return l.line(line)
+}
+
+// Path is the session's file, "" before its first action.
+func (l *Log) Path() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.file == nil {
+		return ""
+	}
+	return l.file.Name()
+}
+
+// Close ends the session's file.
+func (l *Log) Close() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.file == nil {
+		return nil
+	}
+	return l.file.Close()
+}
+
+// sessions is every session file in folder, the newest first. A file that is not named as one is no concern of ours.
+func sessions(folder string) ([]string, error) {
+	entries, err := os.ReadDir(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && named.MatchString(e.Name()) {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(names)))
+	return names, nil
+}
+
+// prune leaves room for one session more, and drops what is older than MaxAge.
+func prune(folder string, now time.Time) {
+	names, _ := sessions(folder)
+	for i, name := range names {
+		started, err := time.Parse(stamp, named.FindStringSubmatch(name)[1])
+		if i >= MaxSessions-1 || (err == nil && now.Sub(started) > MaxAge) {
+			_ = os.Remove(filepath.Join(folder, name))
+		}
+	}
+}
+
+// Read is one session as it was kept.
+type Read struct {
+	Path    string  `json:"path"`
+	Session Session `json:"session"`
+	Entries []Entry `json:"actions"`
+	Full    bool    `json:"full"` // it reached its bound, and later actions are not in it
+}
+
+// ErrNone is a folder with no session in it.
+var ErrNone = errors.New("no session is kept on this computer")
+
+// Last is the newest session in folder. A last line cut short (the computer stopped while it was written) is left out.
+func Last(folder string) (Read, error) {
+	names, err := sessions(folder)
+	if err != nil {
+		return Read{}, err
+	}
+	if len(names) == 0 {
+		return Read{}, ErrNone
+	}
+	path := filepath.Join(folder, names[0])
+	file, err := os.Open(path)
+	if err != nil {
+		return Read{}, err
+	}
+	defer file.Close()
+	read := Read{Path: path, Entries: []Entry{}}
+	lines := bufio.NewScanner(file)
+	lines.Buffer(nil, MaxBytes+1)
+	for lines.Scan() {
+		var line struct {
+			Session *Session   `json:"session"`
+			Full    *time.Time `json:"full"`
+			Entry
+		}
+		if json.Unmarshal(lines.Bytes(), &line) != nil {
+			continue
+		}
+		switch {
+		case line.Session != nil:
+			read.Session = *line.Session
+		case line.Full != nil:
+			read.Full = true
+		default:
+			read.Entries = append(read.Entries, line.Entry)
+		}
+	}
+	return read, lines.Err()
+}

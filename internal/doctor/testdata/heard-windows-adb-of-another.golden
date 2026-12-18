@@ -25,8 +25,8 @@ This computer is set for Android phones.
    → adb kill-server
 
 ! Appium's own log may keep what your tests type, a password among it
-  Appium does not say how much it writes down. Started as below, it leaves those
-  lines out.
+  Appium does not say how much it writes down, so this could not be read. If you
+  started Appium as below, there is nothing to do.
   → appium --address 127.0.0.1 --log-level info
 
 19 checks made. All of them, and why: npx nthcase-agent@latest doctor --why

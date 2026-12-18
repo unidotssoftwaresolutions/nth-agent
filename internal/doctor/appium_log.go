@@ -4,7 +4,9 @@ package doctor
 const appiumLogLevelName = "Appium log level"
 
 // AppiumLogLevelRemedy is the command that starts Appium at info. Said as Appium's own flags: this agent never starts Appium.
-const AppiumLogLevelRemedy = "start Appium at info: appium --address 127.0.0.1 --log-level info (with --log, info:info keeps its file at info too) — " +
+// AMENDED (NTH_AGENT_MCP_M1). WAS: an order to start Appium at info, given to a person who had just done it. The level cannot be read,
+// so the first words are for the person who did: nothing is left to do.
+const AppiumLogLevelRemedy = "if you started Appium as below, there is nothing to do; if not, start it at info: appium --address 127.0.0.1 --log-level info (with --log, info:info keeps its file at info too) — " +
 	"use debug only while you look into a session that went wrong, then start it at info again"
 
 // appiumDebugWrites is WHY THE LEVEL MATTERS: what Appium writes at debug, its default, that no request can keep out of it.

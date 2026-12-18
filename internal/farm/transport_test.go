@@ -134,6 +134,8 @@ func TestEveryReadOfTheTokenIsClassified(t *testing.T) {
 		"peer_windows.go": "internal/netcap on Windows: opens another process's ACCESS TOKEN (windows.Token, OpenProcessToken) only to read which account that process runs as; it never sees the workspace token and has no exit",
 		// EXTENDED (what a lease can ask): JSON's own word. encoding/json's Decoder.Token reads the next piece of a JSON text.
 		"what_a_lease_can_ask.go": "internal/allowed: walks a farm request's body piece by piece with encoding/json's Decoder.Token, only to find a member named twice; it never sees the workspace token and has no exit",
+		// EXTENDED (NTH_AGENT_MCP_M1): XML's own word. encoding/xml's Decoder.Token reads the next piece of an XML text.
+		"tree.go": "internal/screen: walks the XML a phone gives for its screen piece by piece with encoding/xml's Decoder.Token; `nth-agent mcp` has no workspace token at all, and this file has no exit",
 	}
 
 	root := filepath.Join("..", "..")

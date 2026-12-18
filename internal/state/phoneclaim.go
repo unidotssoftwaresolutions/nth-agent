@@ -21,9 +21,9 @@ import (
 // one found already there is opened read-only and never written, chmod'ed or followed through a link. On Windows, a
 // named mutex in the machine's Global namespace.
 
-// ErrPhoneHeld is a phone another connect on this machine holds.
+// ErrPhoneHeld is a phone another connect on this machine holds, or an AI tool through `nth-agent mcp` (internal/drive).
 var ErrPhoneHeld = errors.New("another connect on this machine already offers this phone (one of yours with another " +
-	"state folder, or one another account runs)")
+	"state folder, or one another account runs), or an AI tool is driving it")
 
 // HoldPhone claims serial for this connect on this whole machine. release gives it back.
 func HoldPhone(serial string) (release func(), err error) { return holdPhoneIn(phoneClaimsDir, serial) }

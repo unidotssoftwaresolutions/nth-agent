@@ -1,0 +1,157 @@
+// Package mcpsetup writes what a person reads about `nth-agent mcp`: how to connect each AI tool, and what one did.
+//
+// EACH FORMAT IS THE AI TOOL'S OWN, read from its public documentation on 2026-12-18:
+//   - Claude Code: code.claude.com/docs/en/mcp (--scope user, so it works in every project)
+//   - Codex: learn.chatgpt.com/docs/extend/mcp
+//   - Claude Desktop: modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers
+//   - Cursor: cursor.com/docs/mcp
+//   - VS Code with Copilot: code.visualstudio.com/docs/agents/reference/mcp-configuration
+package mcpsetup
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
+)
+
+// Name is what each AI tool calls this server.
+const Name = "nthcase"
+
+// Text is the whole answer of `mcp setup`: the line or the file for each AI tool, which starts served.
+func Text(system string, served []string, m ui.Mode) string {
+	var b strings.Builder
+	say := func(s string) { b.WriteString(s + "\n") }
+	say(m.Bold("Let your AI tool use the Android phone on this computer"))
+	say("Find your tool, and do that one step.")
+	for _, add := range []struct{ tool, line string }{
+		{"Claude Code", "claude mcp add --scope user " + Name + " -- "},
+		{"Codex", "codex mcp add " + Name + " -- "},
+	} {
+		say("\n" + m.Bold(add.tool) + " — run:")
+		say("  " + add.line + shellLine(system, served))
+	}
+	for _, file := range files(system) {
+		say("\n" + m.Bold(file.tool) + " — put this in " + file.path + file.then + ":")
+		say(indent(block(served, file.typed, file.allTools)))
+	}
+	say("\n" + `If the file already has "mcpServers", add only the "` + Name + `" part inside it.`)
+	say(`Then ask your AI tool: "What is on my phone's screen?"`)
+	say("\nIf it finds no phone:          " + command.Line("doctor"))
+	say("To see what it did:            " + command.Line("mcp log"))
+	say("To let it look and not touch:  " + command.Line("mcp setup --read-only"))
+	return b.String()
+}
+
+type file struct {
+	tool, path, then string
+	typed, allTools  bool
+}
+
+func files(system string) []file {
+	desktop, home, slash := "~/.config/Claude/claude_desktop_config.json", "~", "/"
+	switch system {
+	case "darwin":
+		desktop = "~/Library/Application Support/Claude/claude_desktop_config.json"
+	case "windows":
+		desktop, home, slash = `%APPDATA%\Claude\claude_desktop_config.json`, "%USERPROFILE%", `\`
+	}
+	return []file{
+		{tool: "Claude Desktop", path: desktop, then: " (Settings > Developer > Edit Config opens it), then quit and reopen Claude"},
+		{tool: "Cursor", path: strings.Join([]string{home, ".cursor", "mcp.json"}, slash), typed: true},
+		{tool: "VS Code with Copilot", path: strings.Join([]string{home, ".copilot", "mcp-config.json"}, slash), typed: true, allTools: true},
+	}
+}
+
+// block is the JSON one tool's file holds.
+func block(served []string, typed, allTools bool) string {
+	quote := func(v any) string {
+		var b strings.Builder
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		_ = e.Encode(v)
+		return strings.TrimSpace(b.String())
+	}
+	args := make([]string, len(served)-1)
+	for i, a := range served[1:] {
+		args[i] = quote(a)
+	}
+	lines := []string{`"command": ` + quote(served[0]), `"args": [` + strings.Join(args, ", ") + `]`}
+	if typed {
+		lines = append([]string{`"type": "stdio"`}, lines...)
+	}
+	if allTools {
+		lines = append(lines, `"tools": ["*"]`)
+	}
+	return "{\n  \"mcpServers\": {\n    \"" + Name + "\": {\n      " + strings.Join(lines, ",\n      ") + "\n    }\n  }\n}"
+}
+
+func indent(s string) string { return "  " + strings.ReplaceAll(s, "\n", "\n  ") }
+
+// shellLine is words as they are typed in a shell of that system. Only this program's own path may need quotes.
+func shellLine(system string, words []string) string {
+	out := make([]string, len(words))
+	for i, w := range words {
+		out[i] = w
+		if strings.ContainsFunc(w, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_./@:+", r)
+		}) {
+			switch {
+			case system == "windows" && !strings.ContainsAny(w, " &()^%'"):
+			case system == "windows":
+				out[i] = `"` + w + `"`
+			default:
+				out[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
+			}
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// LogText is the last session as a person reads it: who, when, and a line for each thing done.
+func LogText(read sessionlog.Read, zone *time.Location, whole string, m ui.Mode) string {
+	var b strings.Builder
+	who := Plain(read.Session.AITool, 80)
+	if who == "" {
+		who = "An AI tool"
+	}
+	b.WriteString(m.Bold(fmt.Sprintf("%s, %s", who, read.Session.Started.In(zone).Format("2006-01-02 15:04"))) + "\n")
+	for _, e := range read.Entries {
+		mark := strings.Repeat(" ", m.GutterWidth())
+		if !e.OK {
+			mark = m.Gutter(ui.MarkLook)
+		}
+		fmt.Fprintf(&b, "%s%s  %s  %s\n", mark, e.At.In(zone).Format("15:04:05"), fmt.Sprintf("%-10s", e.Tool), Plain(e.Told, 240))
+	}
+	if len(read.Entries) == 0 {
+		b.WriteString("  It did nothing.\n")
+	}
+	if read.Full {
+		b.WriteString("  This file is full: what came later is not in it.\n")
+	}
+	b.WriteString("\nKept on this computer only: " + read.Path + "\nEvery detail: " + whole + "\n")
+	return b.String()
+}
+
+// Plain is text from outside this program, on one line, with nothing in it that a terminal would obey.
+func Plain(s string, most int) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > most {
+		s = string(r[:most-1]) + "…"
+	}
+	return s
+}

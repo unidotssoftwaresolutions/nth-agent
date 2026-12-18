@@ -137,6 +137,8 @@ func short(w io.Writer, r Report, opts Options) error {
 		}
 	}
 
+	writeAITools(say, m, r.AITools, width)
+
 	if len(r.Platforms) > 0 {
 		says, change := setFor(r.DecidedBy, r)
 		if change != "" {
@@ -277,7 +279,7 @@ func look(c Check) ui.Problem {
 	p := ui.Problem{Level: ui.LevelLook, What: c.Name + ": " + c.Detail, Why: WhatItStops(c), Do: c.Remedy}
 	if c.Name == appiumLogLevelName {
 		p.What = "Appium's own log may keep what your tests type, a password among it"
-		p.Why = "Appium does not say how much it writes down. Started as below, it leaves those lines out."
+		p.Why = "Appium does not say how much it writes down, so this could not be read. If you started Appium as below, there is nothing to do."
 		p.Do = "appium --address 127.0.0.1 --log-level info"
 	}
 	if c.State == Unknown && c.Name != appiumLogLevelName {

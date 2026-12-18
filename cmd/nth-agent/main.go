@@ -53,6 +53,7 @@ Usage: {{RUN}} COMMAND
   doctor      is this computer ready for your tests, and what to do if it is not
   connect     offer this computer's phones to your workspace, until you stop it
   devices     which phones are attached, and which can be used
+  mcp         let your own AI tool drive the Android phone here: mcp setup
   setup-ios   build the app that drives a real iPhone, once (on a Mac)
   upload      put a build on your BrowserStack account
   capture     network capture on this computer: enable, setup [SERIAL], disable
@@ -103,6 +104,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if inv.Verb == "doctor" {
 		return runDoctor(inv, stdin, stdout, stderr)
+	}
+	if inv.Verb == "mcp" {
+		return runMcp(inv, stdin, stdout, stderr)
 	}
 	if inv.Verb == "notices" {
 		return runNotices(stdout)
@@ -229,6 +233,7 @@ func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		status := capture.ReadStatus(capture.StoreIn(configDir), time.Now())
 		report.Capture = &status
 	}
+	report.AITools = doctor.AIToolsHere(outcomes)
 
 	if inv.Bools["--json"] {
 		// UNAFFECTED BY THE DRESSING, deliberately: --json is the machine's answer and it already carries every

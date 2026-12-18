@@ -25,6 +25,7 @@ npx {{PACKAGE}}@latest setup-ios    # the one-time WebDriverAgent build a real i
 npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
 npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
 npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
+npx {{PACKAGE}}@latest mcp          # let your own AI tool drive the Android phone here (see "Use it from your AI tool")
 npx {{PACKAGE}}@latest notices      # the third-party licences this program carries (see "Third-party notices")
 ```
 
@@ -49,6 +50,24 @@ stops `connect`. When it differs from your own choice, your choice stands; `doct
 
 The platform is a **field on a device**, never a verb: there is no `ios-devices`, no required
 `--platform`. Android comes from `adb`; iOS comes from `go-ios` talking to usbmuxd.
+
+## Use it from your AI tool
+
+Claude Code, Claude Desktop, Cursor, VS Code with Copilot and Codex can look at the Android phone or emulator on this
+computer, and use it for you. You need `adb` and the phone: no account, no Appium, and nothing is installed on the phone.
+
+```
+npx {{PACKAGE}}@latest mcp setup
+```
+
+It prints the line or the file for each tool. Add yours, then ask it: *"What is on my phone's screen?"*
+
+- **To see what it did:** `npx {{PACKAGE}}@latest mcp log`. The record stays on this computer.
+- **To let it look and not touch:** add `--read-only` after `mcp setup`.
+- **What it sees, its maker sees.** Your AI tool gets what is on the phone's screen, as text and pictures. We get nothing.
+  Password fields are painted over in the pictures, and left out of the text.
+
+More is under *`mcp`, its options and tools*, further down.
 
 ## Which machine serves what
 
@@ -102,7 +121,8 @@ system), **Appium driver xcuitest**, the **Xcode command-line tools**, **iOS
 Developer Mode**, the **iOS signing identity**, the **iOS provisioning profile**, the **iOS WebDriverAgent
 project** and the **iOS WebDriverAgent port** — and last, one **live view** line per phone (*Watching a run on
 your phone*, below). Each is reported in one of six states. After them `--why` says whether network capture is on, which phones are set up for it, and when its
-certificate authority ends. It **installs nothing, changes nothing and starts nothing**: it reads facts that are
+certificate authority ends. One line says whether your AI tool can drive a phone here, and why not if it cannot (*Use it
+from your AI tool*, above); it never counts against a run. `doctor` **installs nothing, changes nothing and starts nothing**: it reads facts that are
 already true and reports the ones it could not.
 
 ```
@@ -297,6 +317,8 @@ then uses a chromedriver your Appium already has.
 
 - the machine's host name — on a Mac, often a person's name;
 - each phone it finds: its name, model, maker, OS version and serial or UDID, whether it is offered and, if not, why;
+- for each Android phone, whether its screen lock needs a code: yes, no, or not known. Never the code, which the agent
+  does not ask for and cannot read;
 - the Apple team id, WebDriverAgent bundle id and signing identity you declared, the WebDriverAgent port it chose for
   each iPhone and the live-view port for each phone;
 - your Appium's local address (`--appium`);
@@ -546,13 +568,13 @@ they name and ask who runs it; one that points adb off this machine's `127.0.0.1
 
 | Flag | Environment fallback | Commands | What it is |
 |---|---|---|---|
-| `--json` | — | devices, doctor | the same facts, machine-readable |
+| `--json` | — | devices, doctor, mcp log | the same facts, machine-readable |
 | `--platforms PHONES` | — | doctor, connect | which phones this computer is for: `android`, `iphone` or `both` (iPhones need a Mac); kept until you change it, and it wins over what your workspace tests |
 | `--skip PLATFORM` | — | devices, doctor, connect | leave a platform alone for this run (repeatable; `android`, `ios`) — it reports *not asked*, and wins over `--platforms` |
-| `--offer-uncabled-devices` | — | devices, doctor, connect | offer phones reached over Wi-Fi or the network too; without it only phones on this machine's USB cable, and the emulators running on it, are offered |
+| `--offer-uncabled-devices` | — | devices, doctor, connect, mcp | offer phones reached over Wi-Fi or the network too; without it only phones on this machine's USB cable, and the emulators running on it, are offered |
 | `--appium URL` | `NTH_AGENT_APPIUM` | doctor, connect | the local Appium endpoint, on this machine — probed, or offered for runs; `doctor` without it looks on `http://127.0.0.1:4723`, `connect` uses none; used only when your account runs it |
 | `--why` | — | doctor | print every check, with its reason and what it did not establish |
-| `--no-color` | `NO_COLOR` (presence, not value) | devices, doctor, connect | plain output; the flag wins over the variable |
+| `--no-color` | `NO_COLOR` (presence, not value) | devices, doctor, connect, mcp | plain output; the flag wins over the variable |
 | `--verbose` | — | connect | the start's details, and under each problem the error as the system or the farm gave it, dim |
 | `--ios-team-id TEAM` | `NTH_AGENT_IOS_TEAM_ID` | doctor, setup-ios, connect | your Apple Developer team id — a free Personal Team works |
 | `--ios-wda-bundle-id ID` | `NTH_AGENT_IOS_WDA_BUNDLE_ID` | doctor, setup-ios, connect | the WebDriverAgent bundle id registered to that team |
@@ -566,6 +588,9 @@ they name and ask who runs it; one that points adb off this machine's `127.0.0.1
 | `--keep-wda-warm` | — | connect | leave WebDriverAgent running after a run instead of stopping it when idle |
 | `--wda-idle-after DUR` | — | connect | the idle window before it is stopped (default five minutes); ignored with `--keep-wda-warm` |
 | `--capture-allow-local-network` | — | connect | let a capture reach this machine and its local network; without it the capture proxy refuses them, and with it `connect` says so on screen |
+| `--read-only` | — | mcp | your AI tool may look at the phone and not touch it |
+| `--allow-app-changes` | — | mcp | your AI tool may also install, uninstall and clear apps |
+| `--device ID` | — | mcp | only this phone, by the id `devices` shows; repeatable |
 | `--browserstack-user NAME` | `NTH_AGENT_BROWSERSTACK_USER` | connect, upload | your BrowserStack username — see *Your own BrowserStack devices* below |
 | `--browserstack-key KEY` | `NTH_AGENT_BROWSERSTACK_KEY` — **or let the agent ask** | connect, upload | your BrowserStack access key; the same two exposures as the token, and the same question |
 | `--browserstack-app ID` | `NTH_AGENT_BROWSERSTACK_APP` | connect | the build to run — a `bs://…` id or a `custom_id`; **required** whenever the two above are set |
@@ -736,6 +761,44 @@ network capture — OFF until you turn it on here, set up each phone, and a scen
   or by a tool that ignores it, may still hold a copy); it lasts one year, and you can remove it any time
   (npx {{PACKAGE}}@latest capture disable, then delete the certificate on the phone).
 ```
+
+### `mcp`, its options and tools
+
+```text
+npx {{PACKAGE}}@latest mcp setup     what to give each AI tool; the options below, typed here, go into it
+npx {{PACKAGE}}@latest mcp log       what the last AI tool did, a line each (--json: every detail)
+npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you never type it
+
+  --read-only           look, and not touch: the tools that touch are not in the AI tool's list at all
+  --allow-app-changes   add install, uninstall and clear_data, for apps you installed; without it they are not in the list
+  --device ID           only this phone, by the id devices shows (repeatable)
+  --offer-uncabled-devices   phones reached over Wi-Fi or the network too
+```
+
+**Its tools:** `devices`, `elements` (what is on the screen, as short lines), `screen` (a picture), `tap`, `long_press`,
+`type`, `scroll`, `press` (back, home, recents, enter, wake), `apps`, `open_app`, `stop_app` and `logs`. There is no shell,
+no link opener and no way to a setting but the phone's own screens.
+
+**Which phones:** the ones `connect` would offer, asked again before every action. One phone is used by one thing at a time:
+while `connect` offers it, an AI tool is told so and leaves it alone. An AI tool gives it back after five minutes without
+using it.
+
+**It never taps a place from memory.** Before each tap the screen is read again. When the element is gone, or cannot be
+told from another, nothing is touched and the AI tool is told to look again.
+
+**Passwords.** What is typed into a password field, or typed as a secret, is never sent back to the AI tool, never written
+to the record, and never an argument of a program on this computer. It does go to your AI tool first, since it is the one
+that types it: use a test account, or type it on the phone yourself. A phone locked behind its code is never unlocked.
+
+**The record** is in the folder `mcp-sessions` of the agent's state folder: one file a session, readable by your account
+alone, 5 MB each at most, the newest 20, for 30 days. It holds what was touched, on which screen, and what you were told; what
+was typed into a plain field is in it, a secret is not.
+
+**Plain adb has limits.** Only the characters of an English keyboard can be typed. A screen that never stops moving cannot be
+read as text; the AI tool then uses the picture. What is inside a web page is seen as far as Android itself describes it.
+
+It speaks the Model Context Protocol over standard input and output, revision 2026-07-28, and the earlier ones back to
+2024-11-05. It opens no port.
 
 ### Exit codes of `devices`
 

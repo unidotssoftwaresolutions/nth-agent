@@ -26,8 +26,10 @@ type flagSpec struct {
 type verbSpec struct {
 	Name  string
 	Flags []flagSpec
-	// Subcommands, when a verb has them, are its second word — `capture enable` — and exactly one is required.
+	// Subcommands, when a verb has them, are its second word — `capture enable` — and exactly one is required, unless Bare
+	// says the verb does something on its own (`mcp`).
 	Subcommands []subcommandSpec
+	Bare        bool
 }
 
 // subcommandSpec is one second word. Operand names the one optional value that may follow it (`capture setup SERIAL`);
@@ -139,6 +141,12 @@ var verbs = []verbSpec{
 		{Name: "setup", Operand: "SERIAL"},
 		{Name: "disable"},
 	}},
+	// mcp on its own is what an AI tool starts: it speaks MCP on stdout and nothing else. setup is for the person, and prints what to give the
+	// AI tool; log is for the person too, and shows what the last one did (mcpcmd.go).
+	{Name: "mcp", Flags: []flagSpec{
+		{Name: "--read-only"}, {Name: "--allow-app-changes"}, {Name: "--device", TakesValue: true}, {Name: "--offer-uncabled-devices"},
+		{Name: "--json"}, {Name: "--no-color"},
+	}, Subcommands: []subcommandSpec{{Name: "setup"}, {Name: "log"}}, Bare: true},
 	// notices prints THIRD_PARTY_NOTICES.txt, which this binary carries (the module root embeds it). The licences of the code
 	// inside the agent ask that their notices travel with every copy, and a copy can be one binary on its own.
 	{Name: "notices", Flags: []flagSpec{}},
@@ -246,7 +254,7 @@ func parse(args []string, table []verbSpec, stdout, stderr io.Writer) (*invocati
 		i++
 		inv.Values[spec.Name] = append(inv.Values[spec.Name], rest[i])
 	}
-	if len(verb.Subcommands) > 0 && sub == nil {
+	if len(verb.Subcommands) > 0 && sub == nil && !verb.Bare {
 		refuse(stderr, asksNoColor(args), ui.Problem{What: fmt.Sprintf("%s needs one of: %s", verb.Name, verb.subcommandNames()), Why: nothingRan,
 			Do: "add one, as in: " + command.Line(verb.Name+" "+verb.Subcommands[0].Name)})
 		fmt.Fprintf(stderr, "\n%s", usage())
