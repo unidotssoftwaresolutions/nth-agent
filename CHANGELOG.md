@@ -4,6 +4,20 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.6.1
+
+- **The agent hears which phones your workspace tests.** When the farm knows it, `connect` no longer asks: it says "Android
+  phones, which your workspace tests", and `doctor` and `devices` use the same answer without connecting. Your own choice
+  (`--platforms`) and `--skip` still win. A phone of the other kind is still offered while it is attached, and what it would
+  need no longer counts as missing. When the farm does not know, you are asked as before, now after `connect` has reached
+  the farm, so a refused token is said before any question.
+- **Phones held by another account are explained, not taken.** When another account on the computer runs adb, `doctor` used
+  to tell you to stop it, which could end tests that account was running. It now says what is happening, how to see whose
+  account it is, to stop it there if it is yours and to ask if it is not. Stopping it yourself comes last, with what it ends.
+  The advice about an Appium, an emulator or a port that somebody else holds follows the same order.
+- **Every step in `doctor` has a plain title.** What was found is under it, and `--why` and `--json` keep every detail.
+- **For scripts:** `doctor --json` gains `workspace`, `decidedBy` can be `farm`, and a step can carry `ways`.
+
 ## 0.6.0
 
 - **`doctor` is one short screen.** It says in a line for each platform whether this computer is ready, then what to do,

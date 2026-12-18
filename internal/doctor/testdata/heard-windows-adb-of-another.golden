@@ -1,0 +1,35 @@
+✗ Android: not ready — 3 steps to go
+· iPhone: needs a Mac
+This computer is set for Android phones.
+
+1. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+2. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+3. Another account on this computer is using its Android phones
+   It runs adb, the program that talks to Android phones, and a phone on the
+   cable answers only one adb at a time.
+   See which account it is, in a terminal opened as administrator:
+   → powershell -Command "Get-Process -IncludeUserName -Id (Get-NetTCPConnection -State Listen -LocalPort 5037).OwningProcess"
+   If it is yours, or a tool you run under that account: stop it there.
+   If it is somebody else's: ask them to let the phones go.
+   Last, stop it from here. Careful: it ends whatever that account is running on
+   its phones.
+   → adb kill-server
+
+! Appium's own log may keep what your tests type, a password among it
+  Appium does not say how much it writes down. Started as below, it leaves those
+  lines out.
+  → appium --address 127.0.0.1 --log-level info
+
+19 checks made. All of them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor

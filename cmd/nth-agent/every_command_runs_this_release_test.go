@@ -25,7 +25,7 @@ import (
 // processLines name a process that is running, not a command to type. Each text is a span of the line; the command in it
 // is allowed only inside that span.
 var processLines = []struct{ file, span string }{
-	{"internal/connect/loop.go", "First stop every npx nthcase-agent connect running on this machine"},
+	{"internal/connect/loop.go", "First stop every npx nthcase-agent connect you run on this machine"},
 	{"internal/state/connectlock.go", "another npx nthcase-agent connect is already running on this machine"},
 	{"internal/capture/texts.go", "If npx nthcase-agent connect is running it tells your workspace"},
 	{"internal/capture/texts.go", "while npx nthcase-agent connect runs it clears this"},
@@ -88,7 +88,7 @@ func TestEveryCommandTheAgentPrintsIsSpelledInOnePlace(t *testing.T) {
 const a = "run npx `+name+` doctor to see why"
 const b = "restart with: npx `+name+`@0.4.0 connect --appium x"
 const c = "(nth-agent " + "capture disable, then …)"
-const d = "First stop every npx `+name+` connect running on this machine; then remove the file"
+const d = "First stop every npx `+name+` connect you run on this machine; then remove the file"
 func e() string { return "run " + command.Line("doctor") + " now" }
 `, parser.SkipObjectResolution)
 	if err != nil {

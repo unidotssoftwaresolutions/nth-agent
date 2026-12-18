@@ -1,0 +1,28 @@
+✗ Android: not ready — 2 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Another account on this computer is using its Android phones
+   It runs adb, the program that talks to Android phones, and a phone on the
+   cable answers only one adb at a time.
+   See which account it is:
+   → id -un 1002
+   If it is yours, or a tool you run under that account: stop it there.
+   If it is somebody else's: ask them to let the phones go.
+   Last, stop it from here. Careful: it ends whatever that account is running on
+   its phones.
+   → adb kill-server
+
+2. Start an Appium of your own, and leave it running
+   Another account on this computer runs the program on port 4723, and the agent
+   sends runs only to an Appium you run.
+   → appium --address 127.0.0.1 --port 4725 --log-level info
+   In a terminal of its own. Then check it:
+   npx nthcase-agent@latest doctor --appium http://127.0.0.1:4725
+
+19 checks made, 1 with no answer yet that needs nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor

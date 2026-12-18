@@ -55,7 +55,7 @@ func (c *phoneClaims) keep(outcomes []inventory.Outcome, n *narrator) []inventor
 					n.problem(ui.Problem{Level: ui.LevelLook,
 						What: fmt.Sprintf("%s phone %s is not offered: %v", platformName(o.Platform()), d.ID, err),
 						Why:  "One phone is offered by one connect on a machine, so a run from one is never driven or recorded from another.",
-						Do:   "stop the other connect that offers it (Ctrl-C in its terminal); this one offers the phone once that one lets it go"})
+						Do:   "if the other connect is yours, stop it (Ctrl-C in its terminal; a run on the phone ends) and this one offers the phone. If another account runs it, ask them first"})
 				}
 				continue
 			}

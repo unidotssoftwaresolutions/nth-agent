@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 )
 
@@ -87,14 +88,17 @@ type HeartbeatAnswer struct {
 	// (leasedDeviceIds, A_PHONE_LOCKED_BEHIND_ITS_CODE); nil when the farm named none or does not send the field. As of the
 	// moment the farm answered: a lease granted after it is not in it.
 	Leased []string
+	// WorkspacePlatforms is which phones the workspace tests, nil when the farm did not say. See WorkspacePlatforms.
+	WorkspacePlatforms []inventory.Platform
 }
 
 // Registration is the farm's answer to a registration.
 type Registration struct {
 	// NodeID is the id the farm confirmed.
 	NodeID string
-	// NewerAgentVersion is what HeartbeatAnswer's is, said at the door.
-	NewerAgentVersion string
+	// NewerAgentVersion and WorkspacePlatforms are what HeartbeatAnswer's are, said at the door.
+	NewerAgentVersion  string
+	WorkspacePlatforms []inventory.Platform
 }
 
 // Register announces the node. On success returns the farm-confirmed node id.
@@ -138,7 +142,8 @@ func (c *Client) Register(ctx context.Context, nodeID, hostName string, report R
 	if status != CallOK {
 		return Registration{}, status, err
 	}
-	return Registration{NodeID: data.NodeID, NewerAgentVersion: NewerAgentVersion(data.NewerAgentVersion)}, CallOK, nil
+	return Registration{NodeID: data.NodeID, NewerAgentVersion: NewerAgentVersion(data.NewerAgentVersion),
+		WorkspacePlatforms: WorkspacePlatforms(data.WorkspacePlatforms)}, CallOK, nil
 }
 
 // Heartbeat sends the same facts as registration for this tick.
@@ -155,9 +160,10 @@ func (c *Client) Heartbeat(ctx context.Context, nodeID string, report Report) (H
 		return HeartbeatAnswer{}, status, err
 	}
 	return HeartbeatAnswer{
-		HeartbeatWork:     HeartbeatWork{ProvisionTasks: len(data.ProvisionTasks), Commands: len(data.Commands)},
-		NewerAgentVersion: NewerAgentVersion(data.NewerAgentVersion),
-		Leased:            LeasedDeviceIDs(data.LeasedDeviceIds),
+		HeartbeatWork:      HeartbeatWork{ProvisionTasks: len(data.ProvisionTasks), Commands: len(data.Commands)},
+		NewerAgentVersion:  NewerAgentVersion(data.NewerAgentVersion),
+		Leased:             LeasedDeviceIDs(data.LeasedDeviceIds),
+		WorkspacePlatforms: WorkspacePlatforms(data.WorkspacePlatforms),
 	}, CallOK, nil
 }
 

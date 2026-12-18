@@ -1,0 +1,15 @@
+✓ Android: ready — no phone is attached yet
+· iPhone: attached, and not needed — your workspace tests Android phones
+This computer is set for Android phones, which your workspace tests. To change
+it: npx nthcase-agent@latest doctor --platforms both
+
+! Appium's own log may keep what your tests type, a password among it
+  Appium does not say how much it writes down. Started as below, it leaves those
+  lines out.
+  → appium --address 127.0.0.1 --log-level info
+
+19 checks made, 6 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Everything is ready. Connect a phone by its USB cable, then:
+  → npx nthcase-agent@latest connect --appium http://127.0.0.1:4723

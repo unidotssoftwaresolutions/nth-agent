@@ -15,6 +15,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/liveview"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
@@ -44,7 +45,7 @@ func Diagnose(ctx context.Context, env Env, outcomes []inventory.Outcome) Report
 	report := Report{}
 	// FIRST, because it is the most upstream fact this command can state: a phone in a state no run can use makes
 	// every toolchain answer below it moot for that phone, and when it blocks it should LEAD the blockers.
-	report.Checks = append(report.Checks, unusableDevices(outcomes), leftOutDevices(outcomes))
+	report.Checks = append(report.Checks, unusableDevices(outcomes, env.Platforms), leftOutDevices(outcomes))
 	android, iphone := inventory.Android, inventory.IOS
 	add := func(p inventory.Platform, checks ...Check) {
 		for _, c := range checks {
@@ -73,6 +74,7 @@ func Diagnose(ctx context.Context, env Env, outcomes []inventory.Outcome) Report
 	report.Checks = append(report.Checks, liveViews(ctx, env, outcomes)...)
 	// WHAT IT COMES TO: what to do, in order, and each platform in a line (steps.go, platforms.go).
 	report.DecidedBy = decidedBy(env.Platforms)
+	report.Workspace = env.Workspace
 	report.Steps = stepsFor(env, report.Checks, outcomes)
 	report.Platforms = platformLines(env, report, outcomes)
 	report.Next = next(env, report)
@@ -118,6 +120,9 @@ func liveViews(ctx context.Context, env Env, outcomes []inventory.Outcome) []Che
 	checks := make([]Check, 0, len(phones))
 	for _, p := range phones {
 		c := Check{Name: "live view " + p.id, Need: liveViewNeed, Limits: liveViewLimits}
+		if env.Platforms.Beside(p.platform) { // attached, and no phone this workspace tests
+			c.Platform, c.Advisory, c.OnlyIf = p.platform, true, platforms.OnlyIf(p.platform)
+		}
 		if env.MirrorPortFor == nil {
 			c.State = Unknown
 			c.Detail = "this build has no way to check which ports are free here"
@@ -229,7 +234,7 @@ func AppiumNotHereRemedy() string {
 	return "run Appium on this machine, on its own address (appium --address 127.0.0.1), and pass that address: " + command.Line("connect --appium http://127.0.0.1:4723")
 }
 
-func unusableDevices(outcomes []inventory.Outcome) Check {
+func unusableDevices(outcomes []inventory.Outcome, chosen platforms.Decision) Check {
 	c := Check{
 		Name: "unusable devices",
 		Need: "a run can only use a device its probe could hand over — internal/inventory.Unusable is one the probe " +
@@ -251,7 +256,8 @@ func unusableDevices(outcomes []inventory.Outcome) Check {
 			}
 			found = append(found, stuck{id: u.ID, remedy: remedy})
 		}
-		if len(o.Unusable()) > 0 && len(o.Offerable()) == 0 {
+		// A phone no test of this workspace runs on is named, and stops nothing.
+		if len(o.Unusable()) > 0 && len(o.Offerable()) == 0 && !chosen.Beside(o.Platform()) {
 			blocks = true
 		}
 	}
@@ -329,7 +335,8 @@ func adbServer(env Env) Check {
 	if refusal != "" {
 		c.State = Unreachable
 		c.Detail = refusal
-		c.Remedy = android.ServerRemedy
+		c.server = &android.ServerTrouble{Pointed: true}
+		c.Remedy = c.server.Remedy(env.System)
 		return c
 	}
 	conn, err := env.DialTimeout("tcp", address, dialTimeout)
@@ -351,11 +358,15 @@ func adbServer(env Env) Check {
 		return c
 	}
 	uid, found := env.AdbServerOwner(conn)
+	if !found || !netcap.MayServeThisAccount(uid) {
+		// WHOSE IT IS DECIDES WHAT TO DO, and the remedy never begins with stopping it (android.ServerTrouble).
+		c.server = &android.ServerTrouble{UID: uid, Known: found && uid != 0, Port: localconn.PortOf(address)}
+		c.Remedy = c.server.Remedy(env.System)
+	}
 	switch {
 	case !found:
 		c.State = Unknown
 		c.Detail = "something is listening on " + address + ", and the system would not say which account runs it, so the agent will not use it"
-		c.Remedy = android.ServerRemedy
 	case uid == netcap.ThisAccount():
 		c.State = Satisfied
 		c.Detail = "listening on " + address + ", run by you"
@@ -365,11 +376,9 @@ func adbServer(env Env) Check {
 	case uid == 0:
 		c.State = Unreachable
 		c.Detail = "the server listening on " + address + " is behind a socket root made, " + netcap.RootServesNote + ", so the agent will not use it"
-		c.Remedy = android.ServerRemedy
 	default:
 		c.State = Unreachable
 		c.Detail = fmt.Sprintf("the server listening on %s runs as another account on this machine (uid %d), so the agent will not use it", address, uid)
-		c.Remedy = android.ServerRemedy
 	}
 	return c
 }
@@ -424,7 +433,9 @@ func appiumEndpoint(ctx context.Context, env Env) Check {
 			c.State = Unreachable
 			c.portTaken = true
 			c.Detail = notOurs.Error() + lookedAt
-			c.Remedy = "start Appium yourself, as this account, on that port (appium --address 127.0.0.1) — the agent sends runs only to an Appium you run"
+			c.whose = localconn.WhoseAppium(address, err)
+			own := localconn.OtherAppiumURL(address)
+			c.Remedy = "start an Appium of your own beside it (" + localconn.OwnAppiumCommand(own) + "), then check it: " + command.Line("doctor --appium "+own)
 			return c
 		case errors.As(err, &elsewhere):
 			c.State = Unreachable
@@ -1000,6 +1011,7 @@ func iosWdaPort(ctx context.Context, env Env, outcomes []inventory.Outcome) Chec
 	}
 
 	var taken []string
+	var ports []int
 	var checked int
 	for _, outcome := range outcomes {
 		if outcome.Platform() != inventory.IOS || !outcome.IsAnswered() {
@@ -1014,6 +1026,7 @@ func iosWdaPort(ctx context.Context, env Env, outcomes []inventory.Outcome) Chec
 			case wda.RunnerUnknown:
 				// Something answered and it was not WebDriverAgent.
 				taken = append(taken, fmt.Sprintf("%d (%s)", port, device.ID))
+				ports = append(ports, int(port))
 			}
 		}
 	}
@@ -1027,8 +1040,8 @@ func iosWdaPort(ctx context.Context, env Env, outcomes []inventory.Outcome) Chec
 	case len(taken) > 0:
 		c.State = Missing
 		c.Detail = "something on this machine already holds port " + strings.Join(taken, ", ") + " and it is not WebDriverAgent"
-		c.Remedy = "free that port, or stop whatever is using it — a run for that phone asks Appium to listen there, " +
-			"and the run will fail at session start naming the same number"
+		c.Remedy = "see what holds it: " + localconn.HoldsCommand(env.System, ports...) + " (with sudo in front, it shows other accounts' programs too). " +
+			localconn.YoursOrTheirs + ". A run on that iPhone needs the port, and fails as it starts until it is free"
 	default:
 		c.State = Satisfied
 		c.Detail = fmt.Sprintf("the derived port is available for %d attached iPhone(s)", checked)

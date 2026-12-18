@@ -115,6 +115,10 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 	}
 
 	writeCapture(say, r.Capture, width)
+	if r.Workspace.Decision().Decided() {
+		say("")
+		say(m.Marked(ui.MarkNote, workspaceLine(r), m.Dim, width)...)
+	}
 	if opts.StateFolder != "" {
 		say("")
 		say(m.Marked(ui.MarkNote, "agent state folder: "+farm.OneLineForTerminal(opts.StateFolder)+" — this machine's node identity (node-id) "+
@@ -125,6 +129,20 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 		say(m.Dim("We do not install anything on your machine. This command reports; you decide."))
 	}
 	return write(w, b.String())
+}
+
+// workspaceLine is what the farm said this workspace tests, when, and what decided here: doctor --why's to say in full.
+func workspaceLine(r Report) string {
+	said := "your workspace tests " + r.Workspace.Decision().Phones() + " (the farm said so on " + r.Workspace.At.UTC().Format("2 January 2006, 15:04 UTC") + ")"
+	switch r.DecidedBy {
+	case platforms.Farm:
+		return said + ": that is what this computer is set for, because nobody chose here — " + platforms.Flag + " changes it"
+	case platforms.Told:
+		return said + "; what this computer is set for is your own choice, and it stands — " + platforms.Flag + " changes it"
+	case platforms.Skipped:
+		return said + "; " + "--skip decides this run"
+	}
+	return said
 }
 
 // checkLine is a check's one line: its name, the word for its state, and what was observed.
@@ -301,6 +319,11 @@ func fitForTerminal(r Report) Report {
 			commands[j] = farm.OneLineForTerminal(typed)
 		}
 		step.Commands = commands
+		ways := make([]Way, len(step.Ways))
+		for j, way := range step.Ways {
+			ways[j] = Way{Says: farm.ForTerminal(way.Says), Command: farm.OneLineForTerminal(way.Command)}
+		}
+		step.Ways = ways
 		steps[i] = step
 	}
 	r.Steps = steps

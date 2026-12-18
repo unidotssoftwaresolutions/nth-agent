@@ -21,6 +21,9 @@ func (env Env) inPlay(p inventory.Platform, outcomes []inventory.Outcome) bool {
 	if notHere(p, outcomes) != "" {
 		return false
 	}
+	if env.Platforms.Beside(p) {
+		return sawDevice(p, outcomes) // asked, and needed only if (scoped)
+	}
 	if env.Platforms.Decided() {
 		return env.Platforms.For(p)
 	}
@@ -32,23 +35,9 @@ func (env Env) inPlay(p inventory.Platform, outcomes []inventory.Outcome) bool {
 	return false
 }
 
-// sawDevice says whether a phone of p is attached: one to offer, one that cannot be used, or one withheld until a person
-// does something about it.
+// sawDevice says whether a phone of p is attached (platforms.Attached).
 func sawDevice(p inventory.Platform, outcomes []inventory.Outcome) bool {
-	for _, o := range outcomes {
-		if o.Platform() != p || !o.IsAnswered() {
-			continue
-		}
-		if len(o.Offerable()) > 0 || len(o.Unusable()) > 0 {
-			return true
-		}
-		for _, n := range o.Notes() {
-			if n.Withheld() {
-				return true
-			}
-		}
-	}
-	return false
+	return platforms.Attached(p, outcomes)
 }
 
 // notHere is why this system cannot serve p at all ("needs a Mac"), or "".
@@ -99,6 +88,8 @@ func scoped(env Env, p inventory.Platform, c Check, outcomes []inventory.Outcome
 	for _, each := range platforms.All {
 		switch {
 		case p != "" && p != each, notHere(each, outcomes) != "":
+		case env.Platforms.Beside(each):
+			maybe = maybe || sawDevice(each, outcomes)
 		case env.Platforms.Decided():
 			asked = asked || env.Platforms.For(each)
 		case sawDevice(each, outcomes):
@@ -172,6 +163,10 @@ func platformLines(env Env, r Report, outcomes []inventory.Outcome) []PlatformLi
 		switch {
 		case notHere(p, outcomes) != "":
 			line.Readiness, line.Says = NotOnThis, quiet
+		case env.Platforms.Beside(p) && sawDevice(p, outcomes):
+			line.Readiness, line.Says = OnlyIfYouTest, "attached, and "+quiet
+		case env.Platforms.Beside(p) && couldNotAsk(p, outcomes):
+			line.Readiness, line.Says = NotForThis, env.Platforms.NotChecked()
 		case env.Platforms.Decided() && !env.Platforms.For(p):
 			line.Readiness, line.Says = NotForThis, quiet
 		case !env.Platforms.Decided() && !sawDevice(p, outcomes):
@@ -206,6 +201,16 @@ func attached(p inventory.Platform, outcomes []inventory.Outcome) string {
 		return fmt.Sprintf("%d phones attached", len(names))
 	}
 	return strings.Join(names, ", ") + " attached"
+}
+
+// couldNotAsk says whether p's phones could not be asked about.
+func couldNotAsk(p inventory.Platform, outcomes []inventory.Outcome) bool {
+	for _, o := range outcomes {
+		if o.Platform() == p && o.IsCouldNotAsk() {
+			return true
+		}
+	}
+	return false
 }
 
 // things is a number and its noun, agreeing.

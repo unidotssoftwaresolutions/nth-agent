@@ -1,0 +1,6 @@
+· Android: not needed — your workspace tests iPhones
+· iPhone: needs a Mac
+Your workspace tests iPhones, which this computer cannot test. To set it for
+Android phones: npx nthcase-agent@latest doctor --platforms android
+
+19 checks made. All of them, and why: npx nthcase-agent@latest doctor --why

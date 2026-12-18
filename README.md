@@ -11,9 +11,10 @@ out, it says so instead of reporting an empty list.
 npx {{PACKAGE}}@latest doctor
 ```
 
-The first time, it asks which phones this computer will run tests on: Android, iPhone or both. Then it says whether the
-computer is ready for them and, if it is not, what to do, step by step, with the commands for your system. Run it again
-after each step. When everything is ready, its last line is the `connect` command to run.
+The first time, it asks which phones this computer will run tests on: Android, iPhone or both. It does not ask when
+`connect` has already heard from the farm which phones your workspace tests. Then it says whether the computer is ready for
+them and, if it is not, what to do, step by step, with the commands for your system. Run it again after each step. When
+everything is ready, its last line is the `connect` command to run.
 
 ## The commands
 
@@ -31,12 +32,20 @@ npx {{PACKAGE}}@latest notices      # the third-party licences this program carr
 `devices` and `doctor` both take `--json` for the same facts, machine-readable, and `--skip android|ios`
 to leave a platform alone for that run (it then reports *not asked*, which is a decision rather than a failure).
 
-**Which phones this computer is for is kept, once you have said it.** `doctor` and `connect` ask the first time they run
-in a terminal, and `--platforms android|iphone|both` on either one answers, or changes the answer, without the question.
-It is one word in the file `platforms`, in the agent's state folder (`doctor --why` says where that is), and it goes
-nowhere else. A phone this computer is not for is one line on every screen, and nothing it would need is called missing.
-A service or a CI job is never asked: until somebody says, the phones attached decide what is needed, and the rest is
-marked *needed only if you test* it.
+**Which phones this computer is for** is decided by the first of these that has an answer:
+
+1. `--skip`, for that run alone.
+2. Your own choice. `--platforms android|iphone|both` on `doctor` or `connect` makes it, or changes it, and it is kept: one
+   word in the file `platforms`, in the agent's state folder (`doctor --why` says where that is), which goes nowhere else.
+3. What your workspace tests, when the farm knows it. `connect` hears it and keeps it in the file `workspace-platforms`
+   beside the other, so `doctor` and `devices` use it too. It is dropped when the farm no longer says it, or after seven
+   days without hearing it.
+4. The question, in a terminal. `connect` asks it only after the farm was heard and did not say. A service or a CI job is
+   never asked: the phones attached then decide what is needed, and the rest is marked *needed only if you test* it.
+
+A phone this computer is not for is one line on every screen, and nothing it would need is called missing. What your
+workspace tests never takes a phone off offer: one of the other kind is still offered while it is attached, and it never
+stops `connect`. When it differs from your own choice, your choice stands; `doctor --why` and `--json` say both.
 
 The platform is a **field on a device**, never a verb: there is no `ios-devices`, no required
 `--platform`. Android comes from `adb`; iOS comes from `go-ios` talking to usbmuxd.
@@ -79,6 +88,11 @@ established the truth; **zero devices attached is a success**.
 **What you see:** one line per platform, ready or not; then numbered steps in the order to do them, each with its reason
 and the commands for your system; then what else is worth a look; and, when nothing is left, the `connect` line to run.
 `--why` prints every check instead, each with its reason and **what it did not establish**. `--json` carries all of it.
+
+**When another account on the computer holds something the agent needs**, adb's Android phones for one, the step says how to
+see which account it is. If it is yours, stop it there; if it is somebody else's, ask them. Stopping it from your own account
+is the last thing it names, with what that ends. A phone on the cable answers only one adb at a time, so a second adb of
+your own would not reach it.
 
 The checks are every requirement a run on this machine depends on, in this order: **unusable devices** (the
 phones it saw and cannot use, and why), **devices left out** (the ones it saw and does not offer because they are
@@ -533,7 +547,7 @@ they name and ask who runs it; one that points adb off this machine's `127.0.0.1
 | Flag | Environment fallback | Commands | What it is |
 |---|---|---|---|
 | `--json` | — | devices, doctor | the same facts, machine-readable |
-| `--platforms PHONES` | — | doctor, connect | which phones this computer is for: `android`, `iphone` or `both` (iPhones need a Mac); kept until you change it |
+| `--platforms PHONES` | — | doctor, connect | which phones this computer is for: `android`, `iphone` or `both` (iPhones need a Mac); kept until you change it, and it wins over what your workspace tests |
 | `--skip PLATFORM` | — | devices, doctor, connect | leave a platform alone for this run (repeatable; `android`, `ios`) — it reports *not asked*, and wins over `--platforms` |
 | `--offer-uncabled-devices` | — | devices, doctor, connect | offer phones reached over Wi-Fi or the network too; without it only phones on this machine's USB cable, and the emulators running on it, are offered |
 | `--appium URL` | `NTH_AGENT_APPIUM` | doctor, connect | the local Appium endpoint, on this machine — probed, or offered for runs; `doctor` without it looks on `http://127.0.0.1:4723`, `connect` uses none; used only when your account runs it |

@@ -1,0 +1,39 @@
+✓ Android: ready — no phone is attached yet
+✗ iPhone: not ready — 3 steps to go
+This computer is set for Android phones and iPhones, which your workspace tests.
+To change it: npx nthcase-agent@latest doctor --platforms android
+
+1. Install Xcode
+   Only Xcode can build the app that drives an iPhone.
+   → open "macappstore://apps.apple.com/app/xcode/id497799835"
+   → sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+   Install it from the page the first command opens, open Xcode once, then run
+   the second.
+
+2. Add your Apple ID to Xcode
+   An iPhone runs only apps that somebody signed. A free Apple ID is enough.
+   → In Xcode: Settings > Accounts, add your Apple ID, then Manage Certificates
+     > + > Apple Development.
+
+3. Build WebDriverAgent for your iPhone, and check it
+   It is the app that drives the iPhone, and it must carry your own Apple team's
+   signature.
+   → npx nthcase-agent@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner
+   → npx nthcase-agent@latest doctor --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner
+   Connect the iPhone by its cable first. The first command asks before it does
+   anything; built already? Run only the second.
+
+! Appium's own log may keep what your tests type, a password among it
+  Appium does not say how much it writes down. Started as below, it leaves those
+  lines out.
+  → appium --address 127.0.0.1 --log-level info
+! iOS WebDriverAgent port could not be read: this build has no way to ask what
+  is listening here
+  The agent could not tell whether this stops a run here.
+  → check by hand what holds each port: lsof -nP -iTCP -sTCP:LISTEN
+
+19 checks made, 4 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor

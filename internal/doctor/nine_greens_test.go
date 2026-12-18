@@ -186,7 +186,7 @@ func TestSeal5_AnAdvisoryMissingIsDistinctFromABlockingMissingWithoutColour(t *t
 	advisory := Check{Name: "iOS WebDriverAgent project", State: Missing, Advisory: true, Detail: "no team is set"}
 	report := Report{Checks: []Check{blocker, advisory}}
 	// On the short screen a blocker is a numbered step and an advisory is not (AN_AGENT_ANYONE_CAN_SET_UP)…
-	if short := render(t, report, Options{}); !strings.Contains(short, "1. "+blocker.Name) || !strings.Contains(short, "! "+advisory.Name) || strings.Contains(short, "2. ") {
+	if short := render(t, report, Options{}); !strings.Contains(short, "1. "+TitleOf(blocker)) || !strings.Contains(short, "! "+advisory.Name) || strings.Contains(short, "2. ") {
 		t.Fatalf("one step, and one thing to look at; got:\n%s", short)
 	}
 	// …and the whole report keeps what this seal has always held.

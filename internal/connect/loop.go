@@ -32,6 +32,11 @@ type Config struct {
 	AgentVersion string
 	// Platforms is which phones this computer is for, and who decided it: what the start banner says is served and left out.
 	Platforms platforms.Decision
+	// HearsWorkspace is told what the farm says this workspace tests (nil = it did not say) with every registration and
+	// heartbeat the farm took, and answers which phones this computer is for now (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS).
+	// It may ask the person, at a registration only. It can change what is SAID and, by the person's own answer, what is
+	// probed; it can never refuse or stop a run. nil = Platforms stands.
+	HearsWorkspace func(said []inventory.Platform, registering bool) platforms.Decision
 	// Probes produce this tick's truth — the same probes `devices` runs.
 	Probes func(ctx context.Context) []inventory.Outcome
 	// Interval is chosen AGAINST the farm's NodeTtlSeconds (30s): a third of it, so the farm gets
@@ -302,6 +307,7 @@ func Run(ctx context.Context, cfg Config) error {
 			leases.heard(answer.Leased, mark)
 			narrator.narrateWork(answer.HeartbeatWork)
 			narrator.newerRelease(cfg.AgentVersion, answer.NewerAgentVersion, cfg.Install)
+			narrator.workspace(hears(cfg, narrator, answer.WorkspacePlatforms, false))
 			narrator.recovered("heartbeat")
 			narrator.heartbeat()
 		case farm.CallUnauthorized:
@@ -532,8 +538,11 @@ func assembleReport(ctx context.Context, cfg Config, narrator *narrator, outcome
 		var elsewhere *localconn.NotOnThisMachine
 		switch {
 		case errors.As(err, &notOurs):
+			// AN APPIUM OF ONE'S OWN, BESIDE IT, costs nobody anything, so whose that one is need not even be asked.
+			// AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS). WAS: "on that port", which is taken.
+			own := localconn.OtherAppiumURL(cfg.Driver.AppiumURL)
 			narrator.driverDown(ui.Problem{What: fmt.Sprintf("the Appium endpoint at %s was not used: %s", cfg.Driver.AppiumURL, notOurs),
-				Do: "start Appium yourself, as this account, on that port (appium --address 127.0.0.1) — the agent sends runs only to an Appium you run"})
+				Do: "start an Appium of your own beside it (" + localconn.OwnAppiumCommand(own) + "), then start the agent with it: " + cfg.Install.Line("connect --appium "+own)})
 			return withCloud(report)
 		case errors.As(err, &elsewhere):
 			narrator.driverDown(ui.Problem{What: fmt.Sprintf("the Appium endpoint at %s was not used: %s", cfg.Driver.AppiumURL, elsewhere),
@@ -644,6 +653,10 @@ func registerWithBackoff(ctx context.Context, cfg Config, narrator *narrator) er
 			// THE ID THIS AGENT SENT, AND ONLY IT. Today's farm answers with the id it was sent; a server that
 			// answers with anything else — another id, or escape sequences in its place — is not printed, and this agent
 			// goes on as the node it is.
+			// WHICH PHONES THIS COMPUTER IS FOR, now that the farm was heard — and asked of the person only when the farm did
+			// not say. What was probed before an answer left a platform out is not narrated after it.
+			narrator.platforms = hears(cfg, narrator, confirmed.WorkspacePlatforms, true)
+			outcomes = without(narrator.platforms.Skips(), outcomes)
 			// THE START BANNER, once, at the first registration: the moment the agent knows whether a newer release is out.
 			narrator.banner(cfg, confirmed.NewerAgentVersion, outcomes)
 			if narrator.out.Verbose { // the banner says the agent is connected; which node it is, is a detail
@@ -687,7 +700,7 @@ func registerWithBackoff(ctx context.Context, cfg Config, narrator *narrator) er
 			narrator.stops(ui.Problem{
 				What: "the farm refused this node's identity: " + id + " is already registered at the farm, but not to the workspace of this agent's token.",
 				Why:  "This agent stops: nothing on this machine is offered under an identity the farm refuses.",
-				Do: "First stop every npx nthcase-agent connect running on this machine; then move " + file + " aside (rename it; do not " +
+				Do: "First stop every npx nthcase-agent connect you run on this machine; then move " + file + " aside (rename it; do not " +
 					"delete it) and start connect again: it registers this machine anew under your token's workspace. Or ask your operator."})
 			return fmt.Errorf("identity refused: %w", err)
 		case farm.CallBusy:
@@ -721,6 +734,27 @@ func registerWithBackoff(ctx context.Context, cfg Config, narrator *narrator) er
 		default:
 		}
 	}
+}
+
+// hears is which phones this computer is for after an answer of the farm's (Config.HearsWorkspace), and whether a person's
+// choice differs from what the workspace tests, said once under --verbose: the choice stands, so it is a detail.
+func hears(cfg Config, n *narrator, said []inventory.Platform, registering bool) platforms.Decision {
+	n.tests = platforms.Heard{Platforms: said}
+	if cfg.HearsWorkspace == nil {
+		return n.platforms
+	}
+	return cfg.HearsWorkspace(said, registering)
+}
+
+// without is outcomes with each platform a person left out said as not asked about.
+func without(skip map[inventory.Platform]bool, outcomes []inventory.Outcome) []inventory.Outcome {
+	kept := make([]inventory.Outcome, len(outcomes))
+	for i, o := range outcomes {
+		if kept[i] = o; skip[o.Platform()] && o.NotHereBecause() == "" {
+			kept[i] = inventory.NotAsked(o.Platform())
+		}
+	}
+	return kept
 }
 
 // stopping is a call that failed because this agent is stopping: Ctrl-C cancelled it in flight (NTH_AGENT_0_4_4 item 2). It
@@ -771,7 +805,9 @@ type narrator struct {
 	bannerSaid  bool               // the start banner is said once, at the first registration
 	pending     []func()           // what the drive path said before the banner, said right after it (later)
 	cloud       int                // the BrowserStack devices this agent offers beside its own (Config.CloudDevices)
-	platforms   platforms.Decision // which phones this computer is for (Config.Platforms)
+	platforms   platforms.Decision // which phones this computer is for now (Config.Platforms, then HearsWorkspace)
+	tests       platforms.Heard    // what the farm last said this workspace tests
+	differsSaid bool               // the person's choice differs from it, and that was said (--verbose)
 	appiumAsked bool               // where Appium listens was asked, the first time it answered (Driver.AlsoListensOn)
 }
 
@@ -904,20 +940,35 @@ func (n *narrator) banner(cfg Config, newer string, outcomes []inventory.Outcome
 	if newer != "" && olderThan(cfg.AgentVersion, newer) {
 		release = m.Look("· v" + strings.TrimPrefix(newer, "v") + " is out — how to update is below")
 	}
-	var serves, leftOut []string
+	var serves, beside, leftOut []string
 	for _, o := range outcomes {
 		phones := platforms.Phones(o.Platform())
 		switch {
 		case o.NotHereBecause() != "":
 			// A PLATFORM THIS SYSTEM CANNOT SERVE — iPhones without a Mac — said once, here, and never as a problem.
-			leftOut = append(leftOut, phones+" — "+o.NotHereBecause())
+			because := o.NotHereBecause()
+			if n.platforms.By == platforms.Farm && n.platforms.For(o.Platform()) {
+				because += ", and your workspace tests these"
+			}
+			leftOut = append(leftOut, phones+" — "+because)
+		case n.platforms.Beside(o.Platform()):
+			if platforms.Attached(o.Platform(), outcomes) {
+				beside = append(beside, "the "+phones+" attached here")
+			}
 		case !o.IsNotAsked():
 			serves = append(serves, phones)
-		case cfg.Platforms.By == platforms.Told:
-			leftOut = append(leftOut, phones+" — this computer is set for "+cfg.Platforms.Phones()+m.Dim(" · to change it: "+n.install.Line("doctor "+platforms.Flag+" both")))
+		case n.platforms.By == platforms.Told:
+			because := "this computer is set for " + n.platforms.Phones()
+			if n.tests.Misses(n.platforms) {
+				because = "your workspace tests these, and " + because
+			}
+			leftOut = append(leftOut, phones+" — "+because+m.Dim(" · to change it: "+n.install.Line("doctor "+platforms.Flag+" both")))
 		default:
 			leftOut = append(leftOut, phones+" — skipped for this run (--skip)")
 		}
+	}
+	if n.platforms.By == platforms.Farm {
+		serves = n.workspaceServes(serves, beside)
 	}
 	if n.cloud > 0 {
 		serves = append(serves, fmt.Sprintf("BrowserStack (%d device%s on your account)", n.cloud, plural(n.cloud)))
@@ -944,6 +995,44 @@ func (n *narrator) banner(cfg Config, newer string, outcomes []inventory.Outcome
 		say()
 	}
 	n.pending = nil
+}
+
+// workspaceServes is what this machine serves when the farm's word decided it: the phones the workspace tests, and where
+// that comes from. A phone of the other kind is served as well while it is attached, so nothing here says it is left out.
+func (n *narrator) workspaceServes(tested, beside []string) []string {
+	m := n.mode()
+	change := m.Dim(" (" + platforms.Flag + " changes it)")
+	if len(tested) == 0 { // the workspace tests only phones this system cannot serve
+		if len(beside) > 0 {
+			return beside
+		}
+		for _, p := range platforms.All {
+			if n.platforms.Beside(p) {
+				return []string{"nothing yet: your workspace tests " + n.platforms.Phones() + ", and only " + platforms.Phones(p) + " can be tested here"}
+			}
+		}
+	}
+	served := strings.Join(tested, " and ") + ", which your workspace tests" + change
+	if len(beside) > 0 {
+		served += ", and " + strings.Join(beside, " and ")
+	}
+	return []string{served}
+}
+
+// workspace is what the farm's heartbeats say this workspace tests, when that changes which phones this computer is for —
+// and, once and under --verbose, that a person's choice differs from it.
+func (n *narrator) workspace(now platforms.Decision) {
+	if n.out.Verbose && !n.differsSaid && n.tests.Differs(now) {
+		n.differsSaid = true
+		n.say("your workspace tests %s, and this computer is set for %s: your choice stands", n.tests.Decision().Phones(), now.Phones())
+	}
+	if now == n.platforms {
+		return
+	}
+	n.platforms = now
+	if now.By == platforms.Farm {
+		n.say("your workspace now tests %s, and this computer is set for them (%s changes it)", now.Phones(), platforms.Flag)
+	}
 }
 
 // later says what the drive path found once the banner is out: the registration's own report is built, and its driver
@@ -1010,6 +1099,8 @@ func (n *narrator) narrateOutcomes(outcomes []inventory.Outcome) {
 				n.problem(ui.Problem{Level: ui.LevelLook, What: fmt.Sprintf("%s [%s] — this phone is attached and cannot be used", u.ID, u.State),
 					Why: "It is not offered for runs until you do this.", Do: u.Remedy})
 			}
+		case o.IsCouldNotAsk() && n.platforms.Beside(o.Platform()):
+			n.say("%s: %s", platformName(o.Platform()), n.platforms.NotChecked())
 		case o.IsCouldNotAsk():
 			n.problem(ui.Problem{Level: ui.LevelLook, What: fmt.Sprintf("%s: could not check — %s", platformName(o.Platform()), o.Reason()),
 				Why: n.whyCouldNotCheck(o.Platform()),
@@ -1099,7 +1190,7 @@ func (n *narrator) offerSkipHints(outcomes []inventory.Outcome) {
 	now := n.now()
 	for _, o := range outcomes {
 		platform := o.Platform()
-		if !o.IsCouldNotAsk() {
+		if !o.IsCouldNotAsk() || n.platforms.Beside(platform) {
 			delete(n.failing, platform)
 			n.hinted[platform] = false
 			continue

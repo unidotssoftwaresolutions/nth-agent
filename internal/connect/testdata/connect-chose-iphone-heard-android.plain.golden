@@ -1,0 +1,7 @@
+· connecting to https://farm.example
+nth-agent v0.6.1 · the farm names no newer release
+Farm      https://farm.example
+Serves    iPhones
+Left out  Android phones — your workspace tests these, and this computer is set for iPhones · to change it: npx nthcase-agent@latest doctor --platforms both
+Stop      Ctrl-C — hands the phones back and tells the farm this machine is leaving
+Ready: 1 iOS device offered

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 )
 
 // WirePlatform is DevicePlatform's wire form ("Android"/"Ios" — C# member names).
@@ -338,6 +340,8 @@ type registerData struct {
 	NodeID string `json:"nodeId"`
 	// NewerAgentVersion is read raw, so a value of any other shape costs nothing but itself (see NewerAgentVersion).
 	NewerAgentVersion json.RawMessage `json:"newerAgentVersion"`
+	// WorkspacePlatforms is which phones the workspace tests, read raw for the same reason (see WorkspacePlatforms).
+	WorkspacePlatforms json.RawMessage `json:"workspacePlatforms"`
 }
 
 // heartbeatData carries the work lists. This slice PULLS NO WORK — but a non-empty list is a fact
@@ -351,6 +355,33 @@ type heartbeatData struct {
 	// LeasedDeviceIds is which of this node's devices are leased right now, by the local ids this agent published — read
 	// raw, so a value of any other shape costs nothing but itself (see LeasedDeviceIDs).
 	LeasedDeviceIds json.RawMessage `json:"leasedDeviceIds"`
+	// WorkspacePlatforms is what registerData's is, said on every heartbeat too.
+	WorkspacePlatforms json.RawMessage `json:"workspacePlatforms"`
+}
+
+// WorkspacePlatforms is the farm's workspacePlatforms as this agent uses it (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS):
+// each platform the workspace has an app for, in the order every screen names them, or nil when the farm did not say — the
+// field is missing, null, not a list of strings, or names nothing this agent knows. A word it does not know is passed over.
+// It never fails the call it came with.
+func WorkspacePlatforms(raw json.RawMessage) []inventory.Platform {
+	var items []json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	said := map[inventory.Platform]bool{}
+	for _, item := range items {
+		var word string
+		if json.Unmarshal(item, &word) == nil {
+			said[inventory.Platform(word)] = true
+		}
+	}
+	var known []inventory.Platform
+	for _, p := range []inventory.Platform{inventory.Android, inventory.IOS} {
+		if said[p] {
+			known = append(known, p)
+		}
+	}
+	return known
 }
 
 // LeasedDeviceIDs is the farm's leasedDeviceIds as this agent uses it: each id the farm named, or nil when the field is

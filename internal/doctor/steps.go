@@ -7,6 +7,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 )
 
@@ -28,16 +29,22 @@ type Step struct {
 	Commands []string `json:"commands,omitempty"`
 	// Note is what no command here can do: a page to open, a switch on the phone.
 	Note string `json:"note,omitempty"`
+	// Ways is said in place of one command when what to do depends on something only a person can find out — whose program
+	// it is. In order: the first costs nobody anything, and the last says what it costs.
+	Ways []Way `json:"ways,omitempty"`
 	// Checks are the checks this step settles, by name.
 	Checks []string `json:"checks,omitempty"`
 	// Platform is whose step it is, "" for both.
 	Platform inventory.Platform `json:"platform,omitempty"`
 }
 
-func (s Step) about(p inventory.Platform) bool { return s.Platform == "" || s.Platform == p }
+// Way is one line of a step's Ways, and the command for it when there is one.
+type Way struct {
+	Says    string `json:"says"`
+	Command string `json:"command,omitempty"`
+}
 
-// OtherAppiumURL is where the agent suggests an Appium of the person's own when 4723 is somebody else's.
-const OtherAppiumURL = "http://127.0.0.1:4725"
+func (s Step) about(p inventory.Platform) bool { return s.Platform == "" || s.Platform == p }
 
 // stepper builds the list: each step takes the checks it settles, and what is left over gets a step of its own.
 type stepper struct {
@@ -79,6 +86,7 @@ func stepsFor(env Env, checks []Check, outcomes []inventory.Outcome) []Step {
 	b.node()
 	b.appium(outcomes)
 	b.androidTools()
+	b.adbServer()
 	b.iphone(outcomes)
 	// What no step above settles, in the checks' own order and words.
 	for _, c := range checks {
@@ -89,7 +97,7 @@ func stepsFor(env Env, checks []Check, outcomes []inventory.Outcome) []Step {
 	}
 	// A platform asked for, whose phones could not be listed for a reason no check here found.
 	for _, o := range outcomes {
-		if !o.IsCouldNotAsk() || !env.Platforms.Decided() || b.settled["adb"] && o.Platform() == inventory.Android || b.settled["adb server"] && o.Platform() == inventory.Android {
+		if !o.IsCouldNotAsk() || !env.Platforms.Decided() || env.Platforms.Beside(o.Platform()) || b.settled["adb"] && o.Platform() == inventory.Android || b.settled["adb server"] && o.Platform() == inventory.Android {
 			continue
 		}
 		b.add(Step{Title: "Let the agent list your " + platforms.Phones(o.Platform()), Why: o.Reason(), Note: o.Remedy(), Platform: o.Platform()})
@@ -98,13 +106,51 @@ func stepsFor(env Env, checks []Check, outcomes []inventory.Outcome) []Step {
 	return b.steps
 }
 
-// ownStep is a check no step knows, as a step of its own, in the check's words.
+// ownStep is a check no step knows, as a step of its own: a title that says what to do (stops.go), what it stops, and what
+// was found. AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS). WAS: "<check name>: <everything the check found>" for a
+// title, which a person read as the name of something they had never heard of.
 func ownStep(c Check) Step {
-	title := c.Name + ": " + c.Detail
-	if c.Name == "unusable devices" {
-		title = "Make this phone usable: " + c.Detail
+	s := Step{Title: firstOf(TitleOf(c), "Settle this before a run"), Why: WhatItStops(c), Note: c.Remedy, Checks: []string{c.Name}, Platform: c.Platform}
+	if c.Detail != "" {
+		s.Why = strings.TrimSpace(s.Why + " What was found: " + strings.TrimSuffix(c.Detail, ".") + ".")
 	}
-	return Step{Title: title, Why: WhatItStops(c), Note: c.Remedy, Checks: []string{c.Name}, Platform: c.Platform}
+	return s
+}
+
+// adbServer is an adb server the agent will not use. Every fact of it — the account's number, the address — is in its check,
+// which doctor --why and --json carry whole.
+func (b *stepper) adbServer() {
+	var c Check
+	for _, each := range b.checks {
+		if each.server != nil && !each.Advisory && b.env.Platforms.For(inventory.Android) {
+			c = each
+		}
+	}
+	if c.server == nil {
+		return
+	}
+	s := Step{Title: "The agent cannot tell whose adb is running here", Checks: []string{c.Name}, Platform: c.Platform,
+		Why: "adb is the program that talks to Android phones. A phone on the cable answers only one adb at a time, and the agent uses only yours."}
+	if c.server.Pointed {
+		s.Title, s.Why, s.Note = "Let adb use this computer's own server", c.Detail+".", c.Remedy
+		b.add(s)
+		return
+	}
+	if c.server.Known {
+		s.Title = android.AnotherAccountHasThePhones
+		s.Why = "It runs adb, the program that talks to Android phones, and a phone on the cable answers only one adb at a time."
+	}
+	see := "See which account it is"
+	if n := localconn.WhoseNeeds(b.env.System); n != "" {
+		see += ", " + n
+	}
+	s.Ways = []Way{
+		{Says: see + ":", Command: localconn.WhoseCommand(b.env.System, c.server.UID, c.server.Known, c.server.Port)},
+		{Says: "If it is yours, or a tool you run under that account: stop it there."},
+		{Says: "If it is somebody else's: ask them to let the phones go."},
+		{Says: "Last, stop it from here. Careful: " + android.WhatThatEnds + ".", Command: android.StopTheirServer},
+	}
+	b.add(s)
 }
 
 func (b *stepper) node() {
@@ -137,7 +183,7 @@ func (b *stepper) appium(outcomes []inventory.Outcome) {
 		s := Step{Why: "Appium drives the phones; a driver teaches it one kind of phone.", Checks: []string{"Appium"}, Commands: []string{"npm install -g appium"}}
 		var names []string
 		for _, d := range drivers {
-			if b.env.Platforms.Decided() && !b.env.Platforms.For(d.platform) || !b.env.Platforms.Decided() && !sawDevice(d.platform, outcomes) {
+			if notHere(d.platform, outcomes) != "" || b.env.Platforms.Decided() && !b.env.Platforms.For(d.platform) || !b.env.Platforms.Decided() && !sawDevice(d.platform, outcomes) {
 				continue
 			}
 			names = append(names, platforms.Name(d.platform))
@@ -283,7 +329,8 @@ func (b *stepper) iphone(outcomes []inventory.Outcome) {
 // the farm is offered no iPhone whose signature this computer did not declare.
 func (b *stepper) signing(outcomes []inventory.Outcome) {
 	profile, stops := b.stops("iOS provisioning profile")
-	unsaid := b.env.IosWdaBundleID == "" && (b.env.Platforms.Decided() && b.env.inPlay(inventory.IOS, outcomes) || sawDevice(inventory.IOS, outcomes))
+	unsaid := b.env.IosWdaBundleID == "" && !b.env.Platforms.Beside(inventory.IOS) &&
+		(b.env.Platforms.Decided() && b.env.inPlay(inventory.IOS, outcomes) || sawDevice(inventory.IOS, outcomes))
 	if !stops && !unsaid && !b.missing("iOS WebDriverAgent project") {
 		return
 	}
@@ -318,9 +365,11 @@ func (b *stepper) startAppium() {
 	}
 	switch port := portOf(b.env.AppiumURL); {
 	case c.portTaken:
-		s.Title, s.Commands = "Start an Appium of your own, and leave it running", onPort(portOf(OtherAppiumURL))
-		s.Why = "The agent does not use what is on that port: " + c.Detail + "."
-		s.Note = "In a terminal of its own. Then check it: " + command.Line("doctor --appium "+OtherAppiumURL)
+		taken := firstOf(b.env.AppiumURL, DefaultAppiumURL)
+		own := localconn.OtherAppiumURL(taken)
+		s.Title, s.Commands = "Start an Appium of your own, and leave it running", onPort(portOf(own))
+		s.Why = firstOf(c.whose, "What is on port "+portOf(taken)+" did not answer as an Appium does, so the agent does not use it.")
+		s.Note = "In a terminal of its own. Then check it: " + command.Line("doctor --appium "+own)
 	case c.State != NotRunning:
 		s.Title, s.Why, s.Note, s.Commands = "Give the address of an Appium that answers", c.Detail+".", c.Remedy, nil
 	case port != "" && port != portOf(DefaultAppiumURL):

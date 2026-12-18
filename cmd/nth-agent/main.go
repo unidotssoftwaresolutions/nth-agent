@@ -34,6 +34,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/liveview"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/render"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/tunnel"
@@ -220,7 +221,7 @@ func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		func(ctx context.Context, port uint16) wda.RunnerStatus {
 			return wdaPortStatus(ctx, &http.Client{Timeout: wda.ProbeTimeout}, port, nil) // the kernel is asked first (wdaports.go)
 		})
-	env.Platforms = decision
+	env.Platforms, env.Workspace = decision, keptWord()
 	env.AppiumFromEnvironment = inv.first("--appium") == "" && env.AppiumURL != ""
 	report := doctor.Diagnose(ctx, env, outcomes)
 	// NETWORK CAPTURE ON THIS MACHINE, read from its state folder alone — the certificate, never the key.
@@ -359,10 +360,9 @@ func runConnect(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int 
 		return exitMistake
 	}
 
-	// WHICH PHONES THIS COMPUTER IS FOR, once the command line is known to be usable. An agent that only offers BrowserStack's
-	// devices drives none of its own, and is not asked about them.
-	decision, code := choosePlatforms(inv, choosing{in: stdin, out: stdout, errOut: stderr,
-		mayAsk: len(cloudSpecs) == 0 || appiumURL != "", within: askPlatformsFor})
+	// WHICH PHONES THIS COMPUTER IS FOR, once the command line is known to be usable: what a person said, or the farm's word
+	// from an earlier run. Nothing is asked here: the farm's answer to the registration may hold the answer (word, below).
+	decision, code := choosePlatforms(inv, choosing{out: stdout, errOut: stderr})
 	if code >= 0 {
 		return code
 	}
@@ -574,6 +574,12 @@ func runConnect(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int 
 
 	// WHETHER THE FARM KNOWS THIS NODE FROM THIS RUN: a goodbye is said only for a node this run registered.
 	var registered atomic.Bool
+	// …and the question, when nobody chose and the farm does not say: asked once, right after the first registration, when
+	// nothing here is on offer yet. An agent that only offers BrowserStack's devices drives none of its own, and is not asked.
+	word := &farmsWord{decided: decision, skip: skip, ask: func() platforms.Decision {
+		return askedOrSystem(choosing{in: stdin, out: stdout, errOut: stderr, stop: ctx.Done(),
+			mayAsk: len(cloudSpecs) == 0 || appiumURL != "", within: askPlatformsFor}, noColor)
+	}}
 	cfg := connect.Config{
 		// THE SAME STRING `--version` PRINTS, and the only place either reads it. A published binary carries its
 		// tag (stamped by release.yml's -ldflags); one somebody built themselves carries `dev`, which is the true
@@ -581,8 +587,14 @@ func runConnect(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int 
 		AgentVersion: version,
 		Client:       &farm.Client{BaseURL: farmURL, Token: token, HTTP: &http.Client{Timeout: 15 * time.Second}},
 		NodeID:       nodeID, NodeIDFile: state.NodeIDFile(configDir), // which a refused identity names (WHAT_THE_FIRST_TRY_SHOWED)
-		HostName:       hostName,
-		Platforms:      decision, // what the start banner says is served, and why anything is left out
+		HostName:  hostName,
+		Platforms: decision, // what the start banner says is served, and why anything is left out
+		HearsWorkspace: func(said []inventory.Platform, registering bool) platforms.Decision {
+			if registering {
+				registered.Store(true) // before the question: a stop while it is asked says goodbye too
+			}
+			return word.hears(said, registering)
+		},
 		Probes:         connect.ProbeSet(skip, android.AdbRunner, ios.UsbmuxdListerFor(offerUncabled), probeTimeout, offerUncabled),
 		CloudDevices:   cloudRows,
 		Interval:       connect.DefaultInterval,

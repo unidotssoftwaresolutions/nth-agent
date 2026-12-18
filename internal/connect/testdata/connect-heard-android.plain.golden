@@ -1,0 +1,6 @@
+· connecting to https://farm.example
+nth-agent v0.6.1 · the farm names no newer release
+Farm      https://farm.example
+Serves    Android phones, which your workspace tests (--platforms changes it)
+Stop      Ctrl-C — hands the phones back and tells the farm this machine is leaving
+Ready: 2 Android devices offered

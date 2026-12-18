@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 )
 
 // THE_PHONE_THE_DOCTOR_SAW_AND_NEVER_MENTIONED — Diagnose received every probe's Unusable devices and read them
@@ -24,7 +25,7 @@ func TestAnUnusableDeviceIsNamedWithItsVerbatimStateAndTheProbesOwnRemedy(t *tes
 			[]inventory.Unusable{inventory.NewUnusable("4b0f92aa", "unauthorized", theProbesSentence)}),
 	}
 
-	c := unusableDevices(outcomes)
+	c := unusableDevices(outcomes, platforms.Decision{})
 
 	if !strings.Contains(c.Detail, "4b0f92aa") {
 		t.Fatalf("the device the probe saw must be NAMED — that is the whole slice; got %q", c.Detail)
@@ -67,7 +68,7 @@ func TestAStateThisBuildHasNeverSeenSurvivesVerbatimAndNoRemedyIsInvented(t *tes
 			[]inventory.Unusable{inventory.NewUnusable("00008120", "quantum-flux handshake pending", "")}),
 	}
 
-	c := unusableDevices(outcomes)
+	c := unusableDevices(outcomes, platforms.Decision{})
 
 	if !strings.Contains(c.Detail, `"quantum-flux handshake pending"`) {
 		t.Fatalf("an unknown state survives the trip and is shown, never flattened to \"other\"; got %q", c.Detail)
@@ -90,7 +91,7 @@ func TestTheOnlyDeviceOfAPlatformBeingUnusableBlocksARun(t *testing.T) {
 			[]inventory.Unusable{inventory.NewUnusable("4b0f92aa", "unauthorized", "tap Allow on the phone")}),
 	}
 
-	c := unusableDevices(outcomes)
+	c := unusableDevices(outcomes, platforms.Decision{})
 
 	if c.State != Missing || c.Advisory {
 		t.Fatalf("a platform whose EVERY seen device is unusable has nothing for a run to use — that blocks; got %v advisory=%v", c.State, c.Advisory)
@@ -106,7 +107,7 @@ func TestAStuckDeviceBesideAUsableOneIsAdvisoryNotABlocker(t *testing.T) {
 			[]inventory.Unusable{inventory.NewUnusable("4b0f92aa", "offline", "re-plug the cable")}),
 	}
 
-	c := unusableDevices(outcomes)
+	c := unusableDevices(outcomes, platforms.Decision{})
 
 	if c.State != Missing || !c.Advisory {
 		t.Fatalf("a machine that can still run on the other phone is not stopped — TRUE AND WORTH SAYING; got %v advisory=%v", c.State, c.Advisory)
@@ -123,7 +124,7 @@ func TestAPlatformStuckWhollyBlocksEvenWhenTheOtherPlatformIsFine(t *testing.T) 
 			[]inventory.Unusable{inventory.NewUnusable("4b0f92aa", "unauthorized", "tap Allow on the phone")}),
 	}
 
-	if c := unusableDevices(outcomes); !c.Blocks() {
+	if c := unusableDevices(outcomes, platforms.Decision{}); !c.Blocks() {
 		t.Fatal("an Android run on this machine finds no device; an offerable iPhone does not change that")
 	}
 }
@@ -137,7 +138,7 @@ func TestAMachineWithNothingToSayReportsNotRequiredNeverSatisfied(t *testing.T) 
 		"probe could not ask": {inventory.CouldNotAsk(inventory.Android, "adb missing", "install adb")},
 		"nothing asked":       nil,
 	} {
-		c := unusableDevices(outcomes)
+		c := unusableDevices(outcomes, platforms.Decision{})
 		if c.State != NotRequired {
 			t.Fatalf("%s: there was no question, so nothing was passed — want NotRequired, got %v", name, c.State)
 		}
@@ -176,13 +177,14 @@ func TestABlockedMachinesBottomLineNamesTheStuckPhone(t *testing.T) {
 		inventory.Answered(inventory.Android, nil,
 			[]inventory.Unusable{inventory.NewUnusable("4b0f92aa", "unauthorized", "tap Allow on the phone")}),
 	}
-	flat := unwrapped(render(t, Report{Checks: []Check{unusableDevices(outcomes)}}, Options{}))
+	flat := unwrapped(render(t, Report{Checks: []Check{unusableDevices(outcomes, platforms.Decision{})}}, Options{}))
 
 	// AMENDED (AN_AGENT_THAT_SPEAKS_PLAINLY): the bottom line became the first line, and reads "1 thing stops runs on this
 	// machine" where it read "One thing stops a run happening on this machine".
 	// AMENDED again (AN_AGENT_ANYONE_CAN_SET_UP): it is the first step of the short screen. WAS: "1 thing stops runs on this
 	// machine", which --why still leads with.
-	if !strings.Contains(flat, "1. Make this phone usable: ") {
+	// AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS): the phone and its state are what was found, under the title.
+	if !strings.Contains(flat, "1. Get this phone ready to use ") {
 		t.Fatalf("the bottom line must stop claiming nothing is wrong; got:\n%s", flat)
 	}
 	if !strings.Contains(flat, "4b0f92aa") || !strings.Contains(flat, "tap Allow on the phone") {

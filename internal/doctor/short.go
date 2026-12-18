@@ -3,9 +3,11 @@ package doctor
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
@@ -34,15 +36,21 @@ func setFor(by platforms.By, r Report) (says, change string) {
 		phones = "no phones of its own"
 	}
 	switch by {
+	case platforms.Farm:
+		return farmSetFor(r)
 	case platforms.Told:
+		says := "This computer is set for " + phones + "."
 		if elsewhere {
-			return "This computer is set for " + phones + ".", ""
+			return says + missed(r), ""
 		}
 		other := "android"
 		if len(ready) == 1 {
 			other = "both"
 		}
-		return "This computer is set for " + phones + ".", command.Line("doctor " + platforms.Flag + " " + other)
+		if wants := missed(r); wants != "" {
+			return says + wants, command.Line("doctor " + platforms.Flag + " " + r.Workspace.Decision().Word())
+		}
+		return says, command.Line("doctor " + platforms.Flag + " " + other)
 	case platforms.Skipped:
 		return "This run is about " + phones + " (--skip).", ""
 	case platforms.System:
@@ -52,6 +60,50 @@ func setFor(by platforms.By, r Report) (says, change string) {
 		return "Nobody has said whether this computer is for " + phones + ".", command.Line("doctor " + platforms.Flag + " android")
 	}
 	return "Nobody has said which phones this computer is for.", command.Line("doctor " + platforms.Flag + " android")
+}
+
+// farmSetFor is setFor when the farm's word decided it: these are the phones this workspace tests, and nobody here chose.
+// Where this system can serve none of them, that is the first thing to know.
+func farmSetFor(r Report) (says, change string) {
+	var here, cannot []string
+	other := "both"
+	for _, line := range r.Platforms {
+		switch {
+		case line.Readiness == NotOnThis && r.Workspace.Decision().For(line.Platform):
+			cannot, other = append(cannot, platforms.Phones(line.Platform)), "android"
+		case line.Readiness == NotOnThis:
+			other = ""
+		case line.Readiness != NotForThis && line.Readiness != OnlyIfYouTest:
+			here = append(here, platforms.Phones(line.Platform))
+		}
+	}
+	if len(here) == 0 && len(cannot) > 0 {
+		return "Your workspace tests " + strings.Join(cannot, " and ") + ", which this computer cannot test.",
+			command.Line("doctor " + platforms.Flag + " " + other)
+	}
+	says = "This computer is set for " + strings.Join(here, " and ") + ", which your workspace tests."
+	if len(here) == len(platforms.All) {
+		other = "android"
+	}
+	if other == "" || len(cannot) > 0 {
+		return says, ""
+	}
+	return says, command.Line("doctor " + platforms.Flag + " " + other)
+}
+
+// missed is said beside a person's choice only when it covers none of the phones the workspace tests: no test of that
+// workspace can run here, which is worth one sentence. The choice stands. Any smaller difference is doctor --why's to say.
+func missed(r Report) string {
+	chosen := platforms.Decision{By: r.DecidedBy}
+	for _, line := range r.Platforms {
+		if line.Readiness != NotForThis && line.Readiness != NotOnThis {
+			chosen.Android, chosen.IOS = chosen.Android || line.Platform == inventory.Android, chosen.IOS || line.Platform == inventory.IOS
+		}
+	}
+	if !r.Workspace.Misses(chosen) {
+		return ""
+	}
+	return " Your workspace tests " + r.Workspace.Decision().Phones() + "."
 }
 
 func short(w io.Writer, r Report, opts Options) error {
@@ -89,6 +141,9 @@ func short(w io.Writer, r Report, opts Options) error {
 		says, change := setFor(r.DecidedBy, r)
 		if change != "" {
 			label := " To change it: "
+			if strings.HasSuffix(says, "cannot test.") {
+				label = " To set it for Android phones: "
+			}
 			if r.DecidedBy == platforms.Undecided {
 				label = " To say so: "
 				if strings.Contains(says, "which phones") {
@@ -116,6 +171,12 @@ func short(w io.Writer, r Report, opts Options) error {
 			say(m.Indented(indent, step.Why, m.Dim, width)...)
 		}
 		commands(indent, step.Commands...)
+		for _, way := range step.Ways {
+			say(m.Indented(indent, way.Says, nil, width)...)
+			if way.Command != "" {
+				commands(indent, way.Command)
+			}
+		}
 		if step.Note != "" {
 			if len(step.Commands) == 0 {
 				say(m.DoLine(indent, step.Note, width)...)
@@ -130,6 +191,7 @@ func short(w io.Writer, r Report, opts Options) error {
 		switch {
 		case c.State == Unknown && (c.Later || c.OnlyIf != ""):
 			later++
+		case inAStep(steps, c.Name): // said above, with what to do
 		case c.Blocks(), c.Later, c.OnlyIf != "", c.State == NotRequired, c.State == Satisfied && !c.Advisory:
 		default:
 			if looks == 0 {
@@ -190,10 +252,20 @@ func withEveryStop(r Report) []Step {
 	return steps
 }
 
+// inAStep says whether a step settles the check of that name.
+func inAStep(steps []Step, name string) bool {
+	for _, s := range steps {
+		if slices.Contains(s.Checks, name) {
+			return true
+		}
+	}
+	return false
+}
+
 // anyPhone says whether a phone can run a test now: each one has a live-view check of its own.
 func anyPhone(r Report) bool {
 	for _, c := range r.Checks {
-		if strings.HasPrefix(c.Name, "live view ") {
+		if strings.HasPrefix(c.Name, "live view ") && c.OnlyIf == "" {
 			return true
 		}
 	}

@@ -44,7 +44,7 @@ func TestDevicesOnWindowsShowsTheEmulatorAndThatIOSNeedsAMac(t *testing.T) {
 	flat := strings.Join(strings.Fields(text), " ")
 	if !strings.Contains(flat, "! SM-A546B: no live view — no mirror port was free on this machine "+
 		"Runs on it are still driven; nobody can watch them live. "+
-		"→ free 31002 — node.exe (process 4242) holds it: stop it, then restart the agent") {
+		"→ node.exe (process 4242) holds port 31002. If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent") {
 		t.Fatalf("a live view that cannot open is said in three parts, with this system's remedy:\n%s", text)
 	}
 	if strings.Contains(text, "what to do:") || strings.Contains(text, "✗ iPhone") {

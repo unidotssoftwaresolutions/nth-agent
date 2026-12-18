@@ -29,6 +29,9 @@ type computer struct {
 	set    platforms.Decision
 	appium error // what asking for Appium's status answers
 	phones []inventory.Offerable
+	apples []inventory.Offerable
+	heard  platforms.Heard // what the farm said this workspace tests
+	adbUID int             // the other account that runs adb's server, 0 for none
 }
 
 var refused = errors.New("dial tcp 127.0.0.1:4723: connect: connection refused")
@@ -44,17 +47,20 @@ func (m computer) look(name string) (string, error) {
 
 func (m computer) outcomes() []inventory.Outcome {
 	droid := inventory.NotAsked(inventory.Android)
-	if !m.set.Decided() || m.set.Android {
+	if !m.set.Skips()[inventory.Android] {
 		droid = inventory.CouldNotAsk(inventory.Android, "adb was not found", "see doctor")
 		if _, err := m.look("adb"); err == nil {
 			droid = inventory.Answered(inventory.Android, m.phones, nil)
+		}
+		if m.adbUID != 0 {
+			droid = inventory.CouldNotAsk(inventory.Android, "another account has them", "see whose")
 		}
 	}
 	apple := inventory.NotAsked(inventory.IOS)
 	if m.system != "darwin" {
 		apple = inventory.NotHere(inventory.IOS, ios.NeedsAMac)
-	} else if !m.set.Decided() || m.set.IOS {
-		apple = inventory.Answered(inventory.IOS, nil, nil)
+	} else if !m.set.Skips()[inventory.IOS] {
+		apple = inventory.Answered(inventory.IOS, m.apples, nil)
 	}
 	return []inventory.Outcome{droid, apple}
 }
@@ -70,7 +76,7 @@ func (m computer) env() Env {
 			}
 			return false
 		}}
-	return Env{System: m.system, Platforms: m.set, LookPath: m.look, SDK: &sdk,
+	return Env{System: m.system, Platforms: m.set, Workspace: m.heard, LookPath: m.look, SDK: &sdk,
 		Run: func(_ context.Context, name string, args ...string) (string, error) {
 			switch {
 			case name == "appium" && len(args) > 0 && args[0] == "driver":
@@ -80,7 +86,14 @@ func (m computer) env() Env {
 			}
 			return "", nil
 		},
-		DialTimeout:      func(_, _ string, _ time.Duration) (net.Conn, error) { return nil, refused },
+		DialTimeout: func(_, _ string, _ time.Duration) (net.Conn, error) {
+			if m.adbUID != 0 {
+				here, _ := net.Pipe()
+				return here, nil
+			}
+			return nil, refused
+		},
+		AdbServerOwner:   func(net.Conn) (int, bool) { return m.adbUID, true },
 		AppiumStatus:     func(context.Context, string) error { return m.appium },
 		IosIdentities:    func(context.Context) ([]ios.Identity, error) { return nil, nil },
 		IosDeveloperMode: func(context.Context) ([]DeveloperModeReading, error) { return nil, nil },

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
@@ -19,8 +20,12 @@ import (
 // ── WHICH PHONES THIS COMPUTER IS FOR, ASKED ONCE (AN_AGENT_ANYONE_CAN_SET_UP) ───────────────────────────────────────
 //
 // What decides it, in order: --platforms, typed now and kept; --skip, for this run; the answer kept in the state folder;
-// on Linux and Windows the system itself, which serves Android phones only; and, at a terminal, the question. With none of
-// them — a service, CI — it stays undecided, and what is attached says what is needed.
+// the farm's word, when the farm knows which phones this workspace tests; on Linux and Windows the system itself, which
+// serves Android phones only; and, at a terminal, the question. With none of them — a service, CI — it stays undecided, and
+// what is attached says what is needed.
+//
+// A QUESTION THE FARM CAN ANSWER IS NOT ASKED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS). connect registers first, and
+// the farm's answer to that is where its word is; only when it holds none is the person asked, then and there (farmsWord).
 
 // thisSystem is runtime.GOOS, and choiceIn the folder the answer is kept under. TEST SEAMS.
 var (
@@ -38,7 +43,8 @@ type choosing struct {
 	out    io.Writer
 	errOut io.Writer
 	mayAsk bool
-	within time.Duration // 0 = as long as it takes
+	within time.Duration   // 0 = as long as it takes
+	stop   <-chan struct{} // closed when the run is stopped, which ends the question without a word; nil = never
 }
 
 // choosePlatforms is which phones this computer is for, and the exit code when the command line cannot be used (-1: go on).
@@ -73,18 +79,93 @@ func choosePlatforms(inv *invocation, c choosing) (platforms.Decision, int) {
 			Android: !skip[inventory.Android] && (!kept || decision.Android),
 			IOS:     mac && !skip[inventory.IOS] && (!kept || decision.IOS)}, -1
 	}
-	if decision.Decided() || !c.mayAsk || !ui.AtTerminal(c.in, c.out) {
+	if !decision.Decided() {
+		decision = keptWord().Decision()
+	}
+	if decision.Decided() {
 		return decision, -1
 	}
-	if !mac {
-		return platforms.Decision{By: platforms.System, Android: true}, -1
+	return askedOrSystem(c, noColor), -1
+}
+
+// askedOrSystem is the end of the order: nobody chose and the farm did not say. Undecided when nobody is there to ask.
+func askedOrSystem(c choosing, noColor bool) platforms.Decision {
+	if !c.mayAsk || !ui.AtTerminal(c.in, c.out) {
+		return platforms.Decision{}
+	}
+	if thisSystem != "darwin" {
+		return platforms.Decision{By: platforms.System, Android: true}
 	}
 	answer, ok := askPlatforms(c)
 	if !ok {
-		return platforms.Decision{}, -1
+		return platforms.Decision{}
 	}
 	keepPlatforms(answer, c.errOut, noColor)
-	return answer, -1
+	return answer
+}
+
+// ── WHAT THE FARM SAYS THIS WORKSPACE TESTS (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS) ───────────────────────────
+
+// keptWord is the farm's latest word as connect kept it, or none: doctor and devices read it without connecting.
+func keptWord() platforms.Heard {
+	configDir, err := choiceIn()
+	if err != nil {
+		return platforms.Heard{}
+	}
+	return state.LoadWorkspace(configDir, time.Now())
+}
+
+// writeWordAgain is how old the kept word's time may grow while the farm keeps saying the same: it is said on every
+// heartbeat, and a file written every ten seconds would say no more than one written every hour.
+const writeWordAgain = time.Hour
+
+// farmsWord is what connect does with each answer of the farm: it keeps the word for doctor and devices, and says which
+// phones this computer is for now. It runs on connect's one loop.
+type farmsWord struct {
+	decided platforms.Decision // before the farm was heard (choosePlatforms)
+	skip    map[inventory.Platform]bool
+	ask     func() platforms.Decision // when nobody chose and the farm did not say; asked once
+	asked   bool
+	kept    platforms.Heard
+	wrote   bool // this run wrote or removed the file, so kept is what is in it
+}
+
+// hears is one answer: said is the farm's word, empty when it gave none, and registering when it is a registration's.
+func (f *farmsWord) hears(said []inventory.Platform, registering bool) platforms.Decision {
+	f.keep(said, time.Now())
+	if by := f.decided.By; by == platforms.Skipped || by == platforms.Told {
+		return f.decided // a person's word is never overridden
+	}
+	if word := (platforms.Heard{Platforms: said}).Decision(); word.Decided() {
+		return word
+	}
+	if f.decided.By == platforms.Farm {
+		f.decided = platforms.Decision{} // the word kept from an earlier run, which the farm no longer gives
+	}
+	if !registering || f.asked || f.ask == nil {
+		return f.decided
+	}
+	f.asked = true
+	f.decided = f.ask()
+	for p := range f.decided.Skips() {
+		f.skip[p] = true // the probes read this set every time (connect.ProbeSet)
+	}
+	return f.decided
+}
+
+// keep writes the word when it changed or its time is old. Not being able to stops nothing and is not said: doctor then
+// asks the person, as it did before it could read one, and the next answer tries again.
+func (f *farmsWord) keep(said []inventory.Platform, now time.Time) {
+	if f.wrote && slices.Equal(said, f.kept.Platforms) && (len(said) == 0 || now.Sub(f.kept.At) < writeWordAgain) {
+		return
+	}
+	configDir, err := choiceIn()
+	if err == nil {
+		err = state.KeepWorkspace(configDir, said, now)
+	}
+	if err == nil {
+		f.kept, f.wrote = platforms.Heard{Platforms: said, At: now}, true
+	}
 }
 
 // keptPlatforms is the answer in the state folder, as far as this system can serve it; undecided when there is none.
@@ -154,6 +235,9 @@ func askPlatforms(c choosing) (platforms.Decision, bool) {
 			return a.decision, true
 		}
 	case <-timeout:
+	case <-c.stop:
+		fmt.Fprintln(c.out)
+		return platforms.Decision{}, false
 	}
 	fmt.Fprint(c.out, "\nNo answer, so nothing was kept: the phones attached now decide.\n\n")
 	return platforms.Decision{}, false

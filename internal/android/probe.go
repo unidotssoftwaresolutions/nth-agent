@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
@@ -42,7 +43,8 @@ func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
 	out, err := p.Run(ctx, "devices", "-l")
 	if err != nil && isServerRefused(err) {
 		// WHO RUNS adb's SERVER, not adb itself: adb was not run, or its answer was not used (adbserver.go).
-		return inventory.CouldNotAsk(inventory.Android, fmt.Sprintf("adb could not be asked: %s", err), ServerRemedy)
+		reason, remedy := serverRefusal(err, runtime.GOOS)
+		return inventory.CouldNotAsk(inventory.Android, reason, remedy)
 	}
 	if errors.Is(err, exec.ErrNotFound) {
 		// NOT INSTALLED is a computer that is not set up yet, and one thing answers it: doctor, which lists everything Android
@@ -57,7 +59,7 @@ func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
 		return inventory.CouldNotAsk(inventory.Android,
 			fmt.Sprintf("adb could not be asked: %s", informativeReason(err.Error(), out)),
 			"Check `adb devices` runs in your shell: install Android platform-tools, put adb on PATH, "+
-				"and if it says the server didn't ACK, run `adb kill-server && adb start-server`.")
+				"and if it says the server didn't ACK, restart it: "+restartOwnServer+".")
 	}
 	offerable, unusable, uncabled := parse(out)
 	offerable, unusable = p.emulatorsThisAccountRuns(offerable, unusable)
@@ -279,7 +281,8 @@ func remedyFor(state string) string {
 	case strings.HasPrefix(state, "offline"):
 		return "Unplug and re-plug the cable (or reboot the device); adb sees it but cannot talk to it."
 	case strings.HasPrefix(state, "no permissions"):
-		return "This host cannot open the USB device: on Linux add the udev rule for the vendor id, then `adb kill-server`."
+		return "This host cannot open the USB device: on Linux add the udev rule for the vendor id, then " +
+			"restart your adb: " + restartOwnServer + "."
 	case strings.HasPrefix(state, "authorizing"):
 		return "The device is still deciding — leave it plugged in and unlocked for a moment, then re-run."
 	case strings.HasPrefix(state, "recovery"), strings.HasPrefix(state, "sideload"), strings.HasPrefix(state, "bootloader"):

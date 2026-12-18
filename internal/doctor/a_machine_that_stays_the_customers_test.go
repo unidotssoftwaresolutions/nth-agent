@@ -23,7 +23,7 @@ func TestAnAdbServerAnotherAccountRunsIsNotReportedAsWorking(t *testing.T) {
 	if server.State == doctor.Satisfied || !server.State.Blocking() {
 		t.Fatalf("another account's adb server stops this machine's Android phones being asked about, got %q: %s", server.State, server.Detail)
 	}
-	if !strings.Contains(server.Detail, "another account on this machine (uid 1002)") || !strings.Contains(server.Remedy, "adb start-server") {
+	if !strings.Contains(server.Detail, "another account on this machine (uid 1002)") || !strings.HasPrefix(server.Remedy, "First see which account it is") {
 		t.Fatalf("the check says whose it is and what to do: %q / %q", server.Detail, server.Remedy)
 	}
 }
@@ -68,7 +68,7 @@ func TestAnAppiumAnotherAccountRunsIsNamedForWhatItIs(t *testing.T) {
 		remedy string
 	}{
 		{"another account", &localconn.NotThisAccount{What: "your Appium", Address: "127.0.0.1:4723", UID: 1002, Found: true},
-			"runs as another account on this machine (uid 1002)", "start Appium yourself"},
+			"runs as another account on this machine (uid 1002)", "start an Appium of your own beside it (appium --address 127.0.0.1 --port 4725"},
 		{"not on this machine", &localconn.NotOnThisMachine{What: "your Appium", Host: "10.0.0.9"},
 			"only on this machine", "--appium http://127.0.0.1:4723"},
 	} {

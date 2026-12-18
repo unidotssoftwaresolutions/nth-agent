@@ -36,7 +36,8 @@ func TestAnAppiumAnotherAccountRunsOffersNothingAndSaysWhose(t *testing.T) {
 	}
 	for _, want := range []string{
 		"the Appium endpoint at http://127.0.0.1:4723 was not used: the program on 127.0.0.1:4723 runs as another account on this machine (uid 1002)",
-		"start Appium yourself, as this account, on that port",
+		// AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS). WAS: "start Appium yourself, as this account, on that port", which is taken.
+		"start an Appium of your own beside it (appium --address 127.0.0.1 --port 4725",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("connect says %q, got:\n%s", want, out.String())
@@ -96,7 +97,7 @@ func TestThe404AdviceSaysToStopTheRunningConnectFirst(t *testing.T) {
 	cfg := config(server, &out, 1)
 	_ = connect.Run(context.Background(), cfg)
 	text := out.String()
-	stop := strings.Index(text, "stop every npx nthcase-agent connect running on this machine")
+	stop := strings.Index(text, "stop every npx nthcase-agent connect you run on this machine")
 	// AMENDED (what the first try showed): the identity is moved aside, never deleted. WAS: "remove the node-id file".
 	remove := strings.Index(text, "move the node-id file")
 	if stop < 0 || remove < 0 || stop > remove {

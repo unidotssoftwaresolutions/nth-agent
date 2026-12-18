@@ -105,6 +105,9 @@ type Check struct {
 	// held by a program the agent will not use: the two answers whose step is not their check's usual one (steps.go).
 	rightTeam string
 	portTaken bool
+	// server is an adb server the agent will not use, and whose says whose Appium was found and not used, in one sentence.
+	server *android.ServerTrouble
+	whose  string
 }
 
 // Report is every check, in the order they matter.
@@ -112,7 +115,11 @@ type Report struct {
 	// Platforms is each platform in a line: whether this computer is ready to test it (platforms.go).
 	Platforms []PlatformLine `json:"platforms,omitempty"`
 	// DecidedBy is who said which platforms this computer is for: you, skip, system, or attached when nobody did.
+	// farm when the farm said which phones this workspace tests and nobody here chose.
 	DecidedBy platforms.By `json:"decidedBy,omitempty"`
+	// Workspace is what the farm last said this workspace tests, and when connect heard it. Zero = it did not say, or not in
+	// the last seven days. It is here beside a person's own choice too, which it never overrides.
+	Workspace platforms.Heard `json:"workspace,omitzero"`
 	// Steps is what to do about it, in the order to do it (steps.go).
 	Steps []Step `json:"steps,omitempty"`
 	// Next is the one command that comes next, "" while there are steps to do.
@@ -141,6 +148,8 @@ type Env struct {
 	// Platforms is which phones this computer is for, and who decided it. The zero value is undecided: what is attached
 	// then says what is needed.
 	Platforms platforms.Decision
+	// Workspace is the farm's latest word on which phones this workspace tests (state.LoadWorkspace). The zero value is none.
+	Workspace platforms.Heard
 	// LookPath resolves a binary on PATH (os/exec.LookPath).
 	LookPath func(string) (string, error)
 	// Run executes a read-only command and returns its combined output. Used ONLY for version/inventory reads.

@@ -36,7 +36,7 @@ func TestARefusedIdentityNamesItsFileAndSaysToMoveItAside(t *testing.T) {
 			t.Fatalf("the refused identity must say %q:\n%s", must, out.String())
 		}
 	}
-	stop, move := strings.Index(text, "stop every npx nthcase-agent connect running on this machine"), strings.Index(text, "move "+file)
+	stop, move := strings.Index(text, "stop every npx nthcase-agent connect you run on this machine"), strings.Index(text, "move "+file)
 	if stop < 0 || stop > move {
 		t.Fatalf("the advice says to stop the running connect before moving the identity:\n%s", out.String())
 	}

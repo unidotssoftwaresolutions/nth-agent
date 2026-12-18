@@ -68,7 +68,9 @@ func TestARegister404SaysTheOneCauseAndKeepsTheAgentsOwnSteps(t *testing.T) {
 		"this agent's token.\n"
 	// AMENDED (what the first try showed): the identity is moved aside, never deleted, and the line says what happens then.
 	// WAS: "then remove the node-id file in the agent's config folder to mint a fresh identity, or contact your operator."
-	want := "  → First stop every npx nthcase-agent connect running on this machine; then move the node-id " +
+	// AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS): it asks to stop only the connects of the person reading it.
+	// WAS: "every … connect running on this machine", another account's among them.
+	want := "  → First stop every npx nthcase-agent connect you run on this machine; then move the node-id " +
 		"file in the agent's config folder aside (rename it; do not delete it) and start connect again: it registers this " +
 		"machine anew under your token's workspace. Or ask your operator.\n"
 	if !strings.Contains(out.String(), what) || !strings.HasSuffix(out.String(), want) || strings.Count(out.String(), "refused this node's identity") != 1 {

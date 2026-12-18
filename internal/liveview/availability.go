@@ -5,6 +5,7 @@ import (
 	"runtime"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
 )
 
@@ -94,15 +95,17 @@ func Judge(f Facts) Availability {
 	return available
 }
 
-// FreePortRemedy is how to free port on system: on macOS and Linux, the `lsof` that names what holds it; on Windows, the
-// program itself, named by the owner lookup (netcap.ListenerProcess), or the `netstat` line that names it when Windows
-// would not say.
+// FreePortRemedy is what to do about a port something else holds on system: on macOS and Linux, the `lsof` that names it; on
+// Windows, the program itself, named by the owner lookup (netcap.ListenerProcess), or the `netstat` line that names it when
+// Windows would not say. Then whose it is decides (localconn.YoursOrTheirs).
+// AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS). WAS: "free %d" and "stop it", whoever ran it.
 func FreePortRemedy(system string, port int, holder func(int) (int, string, bool)) string {
 	if system == "" {
 		system = runtime.GOOS
 	}
 	if system != "windows" {
-		return fmt.Sprintf("free %d (lsof -nP -iTCP:%d -sTCP:LISTEN names what holds it), then restart the agent", port, port)
+		return fmt.Sprintf("see what holds port %d: %s (with sudo in front, it shows other accounts' programs too). %s. Then restart the agent",
+			port, localconn.HoldsCommand(system, port), localconn.YoursOrTheirs)
 	}
 	if holder == nil {
 		holder = netcap.ListenerProcess
@@ -111,9 +114,9 @@ func FreePortRemedy(system string, port int, holder func(int) (int, string, bool
 		if program == "" {
 			program = "a program"
 		}
-		return fmt.Sprintf("free %d — %s (process %d) holds it: stop it, then restart the agent", port, program, pid)
+		return fmt.Sprintf("%s (process %d) holds port %d. %s. Then restart the agent", program, pid, port, localconn.YoursOrTheirs)
 	}
-	return fmt.Sprintf("free %d (netstat -ano -p tcp | findstr :%d names the process that holds it), then restart the agent", port, port)
+	return fmt.Sprintf("see which process holds port %d: %s. %s. Then restart the agent", port, localconn.HoldsCommand(system, port), localconn.YoursOrTheirs)
 }
 
 // Line is ONE PHONE'S LIVE VIEW IN ONE LINE — the words `devices` prints and `doctor` carries, so the two surfaces

@@ -65,7 +65,7 @@ func goldenLiveView(_ inventory.Platform, id string) liveview.Availability {
 	if id == "emulator-5554" {
 		return liveview.Availability{Available: true, Port: 35120, Reason: "its mirror is 127.0.0.1:35120, reserved on this machine for this phone"}
 	}
-	return liveview.Availability{Reason: "no mirror port was free on this machine", Remedy: "free 31002 (lsof -nP -iTCP:31002 -sTCP:LISTEN names what holds it), then restart the agent"}
+	return liveview.Availability{Reason: "no mirror port was free on this machine", Remedy: "see what holds port 31002: lsof -nP -iTCP:31002 -sTCP:LISTEN (with sudo in front, it shows other accounts' programs too). If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent"}
 }
 
 func TestGoldenDevicesOfferedAndLeftOutPlain(t *testing.T) {

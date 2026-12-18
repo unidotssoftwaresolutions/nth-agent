@@ -23,33 +23,69 @@ func WhatItStops(c Check) string {
 		return whatItCosts(c)
 	}
 	for _, s := range stops {
-		if c.Name == s.name || (strings.HasSuffix(s.name, " ") && strings.HasPrefix(c.Name, s.name)) {
+		if s.names(c) {
 			return s.sentence
 		}
 	}
 	return ""
 }
 
-// stops is each blocker's sentence, by check name. A name ending in a space is a prefix: "Appium driver " is every driver.
-var stops = []struct{ name, sentence string }{
-	{"adb", "Without adb, this machine's Android phones cannot be listed or driven."},
-	{"adb server", "Until it answers, this machine's Android phones cannot be listed or driven."},
-	{"Appium", "Without Appium, no phone on this machine can be driven in a run."},
-	{"Appium endpoint", "Until this Appium answers, no phone on this machine is offered for a run."},
-	{"Appium driver ", "Without this driver, Appium cannot drive these phones in a run."},
-	{"Node.js", "Without Node.js, Appium cannot run, so no phone on this machine can be driven."},
-	{"Android SDK", "Without it, Appium cannot start a session on this machine's Android phones or emulators."},
-	{"Java", "Without it, Appium cannot install its server on this machine's Android phones or emulators."},
-	{"Xcode command-line tools", "Without them, WebDriverAgent cannot be built, so no run on this machine's iPhones can start."},
-	{"iOS Developer Mode", "An iPhone with Developer Mode off cannot be driven in a run."},
-	{"iOS provisioning profile", "Without one, WebDriverAgent cannot be signed, so no run on this machine's iPhones can start."},
-	{"iOS WebDriverAgent project", "WebDriverAgent cannot be built from it, so no run on this machine's iPhones can start."},
-	{"iOS WebDriverAgent port", "A run on that iPhone cannot start while something else holds the port."},
-	{"iOS signing identity", "Without it, WebDriverAgent cannot be signed on this Mac, so no run on its iPhones can start."},
-	{"unusable devices", "Those phones are not offered for a run until this is done."},
-	{"devices left out", "Those phones are not offered for a run."},
-	{"live view", "A run on this phone cannot be watched live."},
-	{"live view ", "A run on this phone cannot be watched live."},
+// TitleOf is a blocker's title where no step of its own names it (steps.go): what to do, in words somebody who never heard of
+// the check can act on. Never the check's name with its detail behind it; the census reads a missing one as a defect.
+func TitleOf(c Check) string {
+	for _, s := range stops {
+		if s.names(c) {
+			return s.title
+		}
+	}
+	return ""
+}
+
+// stop is one blocker: its check's name, its title as a step, and what it stops.
+type stop struct{ name, title, sentence string }
+
+func (s stop) names(c Check) bool {
+	return c.Name == s.name || strings.HasSuffix(s.name, " ") && strings.HasPrefix(c.Name, s.name)
+}
+
+// stops is each blocker's title and sentence, by check name. A name ending in a space is a prefix: "Appium driver " is every driver.
+var stops = []stop{
+	{"adb", "Install adb, the program that talks to Android phones",
+		"Without adb, this machine's Android phones cannot be listed or driven."},
+	{"adb server", "Get adb answering for you",
+		"Until it answers, this machine's Android phones cannot be listed or driven."},
+	{"Appium", "Install Appium",
+		"Without Appium, no phone on this machine can be driven in a run."},
+	{"Appium endpoint", "Give the agent an Appium that answers",
+		"Until this Appium answers, no phone on this machine is offered for a run."},
+	{"Appium driver ", "Install Appium's driver for these phones",
+		"Without this driver, Appium cannot drive these phones in a run."},
+	{"Node.js", "Install Node.js",
+		"Without Node.js, Appium cannot run, so no phone on this machine can be driven."},
+	{"Android SDK", "Tell Appium where the Android tools are",
+		"Without it, Appium cannot start a session on this machine's Android phones or emulators."},
+	{"Java", "Install Java",
+		"Without it, Appium cannot install its server on this machine's Android phones or emulators."},
+	{"Xcode command-line tools", "Install Xcode",
+		"Without them, WebDriverAgent cannot be built, so no run on this machine's iPhones can start."},
+	{"iOS Developer Mode", "Turn on Developer Mode on the iPhone",
+		"An iPhone with Developer Mode off cannot be driven in a run."},
+	{"iOS provisioning profile", "Sign the app that drives your iPhone",
+		"Without one, WebDriverAgent cannot be signed, so no run on this machine's iPhones can start."},
+	{"iOS WebDriverAgent project", "Give the app that drives your iPhone your Apple team",
+		"WebDriverAgent cannot be built from it, so no run on this machine's iPhones can start."},
+	{"iOS WebDriverAgent port", "Free the port that runs on this iPhone use",
+		"A run on that iPhone cannot start while something else holds the port."},
+	{"iOS signing identity", "Add your Apple ID to Xcode",
+		"Without it, WebDriverAgent cannot be signed on this Mac, so no run on its iPhones can start."},
+	{"unusable devices", "Get this phone ready to use",
+		"Those phones are not offered for a run until this is done."},
+	{"devices left out", "Connect these phones by USB cable",
+		"Those phones are not offered for a run."},
+	{"live view", "Make runs on this phone watchable",
+		"A run on this phone cannot be watched live."},
+	{"live view ", "Make runs on this phone watchable",
+		"A run on this phone cannot be watched live."},
 }
 
 // whatItCosts is what a true fact that stops nothing still costs — the advisory checks' "why it matters".

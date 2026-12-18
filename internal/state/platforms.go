@@ -24,21 +24,26 @@ func LoadPlatforms(configDir string) string {
 
 // SavePlatforms keeps word, whole or not at all.
 func SavePlatforms(configDir, word string) error {
-	dir := Folder(configDir)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("keeping the choice: %w", err)
-	}
-	temp, err := os.CreateTemp(dir, ".platforms-*") // created 0600
-	if err != nil {
-		return fmt.Errorf("keeping the choice: %w", err)
-	}
-	defer os.Remove(temp.Name())
-	_, writeErr := temp.WriteString(word + "\n")
-	if err := errors.Join(writeErr, temp.Close()); err != nil {
-		return fmt.Errorf("keeping the choice: %w", err)
-	}
-	if err := os.Rename(temp.Name(), PlatformsFile(configDir)); err != nil {
+	if err := writeWhole(configDir, PlatformsFile(configDir), []byte(word+"\n")); err != nil {
 		return fmt.Errorf("keeping the choice: %w", err)
 	}
 	return nil
+}
+
+// writeWhole puts data in path, a file of Folder, whole or not at all: written beside it, then renamed over it.
+func writeWhole(configDir, path string, data []byte) error {
+	dir := Folder(configDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*") // created 0600
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp.Name())
+	_, writeErr := temp.Write(data)
+	if err := errors.Join(writeErr, temp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), path)
 }

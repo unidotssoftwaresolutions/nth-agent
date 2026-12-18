@@ -107,9 +107,89 @@ func CheckServer(ctx context.Context, getenv func(string) string, owner localcon
 	return ServerGuard{Owner: owner}.Before(ctx, getenv)
 }
 
-// ServerRemedy is what a person does about a server CheckServer refused.
-const ServerRemedy = "Stop the adb server that is not yours (`adb kill-server` as the account that runs it, or ask its owner), " +
-	"then run `adb start-server` as yourself — or unset the variable that points adb elsewhere."
+// ── WHAT TO DO ABOUT A SERVER THE AGENT WILL NOT USE (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS) ──────────────────
+//
+// AMENDED. WAS: one sentence for every refusal, that began "Stop the adb server that is not yours (`adb kill-server` …)". A
+// person who followed it on a shared computer ended every test another account was running there, and nothing had said so.
+//
+// A SECOND adb SERVER IS NOT A WAY ROUND IT, so none is offered. A phone on the cable answers one server at a time on every
+// system: adb opens its USB interface for itself alone (USBInterfaceOpen on a Mac, USBDEVFS_CLAIMINTERFACE on Linux,
+// WinUsb_Initialize on Windows), and a second server skips a phone the first one holds, and takes one the first lets go.
+// An emulator is reached over TCP, so a second server could list it; but Appium's Android driver asks the server on 5037
+// unless a session names another port, and this agent names none, so a run would still go to the first one.
+
+// AnotherAccountHasThePhones is that refusal in a title's words.
+const AnotherAccountHasThePhones = "Another account on this computer is using its Android phones"
+
+// StopTheirServer stops the server that is listening, whoever runs it: adb asks the server to end, and the server does not
+// ask who wants it to. WhatThatEnds is said before it, every time.
+const (
+	StopTheirServer = "adb kill-server"
+	WhatThatEnds    = "it ends whatever that account is running on its phones"
+)
+
+// ServerTrouble is a refusal of CheckServer's or of ServerAddress's, for ServerRemedy.
+type ServerTrouble struct {
+	UID   int  // the account that runs the server,
+	Known bool // …when the kernel named one
+	Port  int
+	// Address is where it listens, "" when a check asked only by port.
+	Address string
+	// Pointed: an environment variable points adb away from this computer's own server.
+	Pointed bool
+}
+
+// WhoseServer reads err as a program on adb's port that is not this account's, or that it cannot be told.
+func WhoseServer(err error) (ServerTrouble, bool) {
+	var notOurs *localconn.NotThisAccount
+	if !errors.As(err, &notOurs) {
+		return ServerTrouble{}, false
+	}
+	return ServerTrouble{UID: notOurs.UID, Known: notOurs.Found && notOurs.UID != 0, Port: localconn.PortOf(notOurs.Address), Address: notOurs.Address}, true
+}
+
+// Remedy is what a person does about it on system, in one paragraph, in the order that costs nobody anything they did not
+// expect (localconn/whose.go).
+func (t ServerTrouble) Remedy(system string) string {
+	if t.Pointed {
+		return "Unset that variable in the terminal you start the agent from, and start it again: adb then uses its own server on this computer."
+	}
+	needs := ""
+	if n := localconn.WhoseNeeds(system); n != "" {
+		needs = ", " + n
+	}
+	return fmt.Sprintf("First see which account it is (`%s`%s). If it is yours, or a tool you run under that account, stop it there. "+
+		"If it is somebody else's, ask them to let the phones go. Stop it from here only as a last step, because %s: `%s`.",
+		localconn.WhoseCommand(system, t.UID, t.Known, t.Port), needs, WhatThatEnds, StopTheirServer)
+}
+
+// restartOwnServer restarts this account's own server, which costs this account's own runs.
+const restartOwnServer = "`adb kill-server`, then `adb start-server` (this ends whatever you are running on your Android phones now)"
+
+// serverRefusal is a refusal as the Android probe says it: the plain words first, then the facts.
+func serverRefusal(err error, system string) (reason, remedy string) {
+	var gone *serverGone
+	var pointed *serverPointed
+	trouble, whose := WhoseServer(err)
+	switch {
+	case whose && trouble.Known:
+		return fmt.Sprintf("%s (adb's server on %s runs as uid %d)", lowerFirst(AnotherAccountHasThePhones), trouble.Address, trouble.UID), trouble.Remedy(system)
+	case whose:
+		return fmt.Sprintf("adb could not be asked: %s", err), trouble.Remedy(system)
+	case errors.As(err, &pointed):
+		return fmt.Sprintf("adb could not be asked: %s", err), ServerTrouble{Pointed: true}.Remedy(system)
+	case errors.As(err, &gone):
+		return fmt.Sprintf("adb could not be asked: %s", err), "Nothing needs stopping. Run `adb start-server` as yourself; the agent asks again by itself."
+	}
+	return fmt.Sprintf("adb could not be asked: %s", err), "Restart your own adb: " + restartOwnServer + "."
+}
+
+func lowerFirst(text string) string { return strings.ToLower(text[:1]) + text[1:] }
+
+// serverPointed is a variable that points adb at a server the agent cannot tell is this account's.
+type serverPointed struct{ refusal string }
+
+func (e *serverPointed) Error() string { return e.refusal }
 
 func runAdbAsThisAccount(ctx context.Context, owner localconn.Owner, args ...string) (string, error) {
 	return runAdbGuarded(ctx, ServerGuard{Owner: owner}, execAdb, args...)
@@ -137,7 +217,7 @@ func (g ServerGuard) After(ctx context.Context, getenv func(string) string, answ
 func (g ServerGuard) check(ctx context.Context, getenv func(string) string, answered bool) error {
 	address, localhost, refusal := serverAddress(getenv)
 	if refusal != "" {
-		return errors.New(refusal)
+		return &serverPointed{refusal}
 	}
 	host, portText, _ := net.SplitHostPort(address)
 	port, _ := strconv.Atoi(portText)

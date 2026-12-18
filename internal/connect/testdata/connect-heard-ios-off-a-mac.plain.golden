@@ -1,0 +1,7 @@
+· connecting to https://farm.example
+nth-agent v0.6.1 · the farm names no newer release
+Farm      https://farm.example
+Serves    nothing yet: your workspace tests iPhones, and only Android phones can be tested here
+Left out  iPhones — needs a Mac, and your workspace tests these
+Stop      Ctrl-C — hands the phones back and tells the farm this machine is leaving
+Connected, with nothing to offer yet: no usable phone is attached

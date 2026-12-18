@@ -73,11 +73,14 @@ func TestAnAdbServerAnotherAccountRunsIsNeverAsked(t *testing.T) {
 	if ran(mark) {
 		t.Fatal("adb was run against a server another account runs")
 	}
-	if want := "runs as another account on this machine (uid 1002), so the agent will not use it as adb's server"; !strings.Contains(outcome.Reason(), want) {
+	// AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS): what is happening first, then the facts. WAS: "runs as another account on this
+	// machine (uid 1002), so the agent will not use it as adb's server".
+	if want := "another account on this computer is using its Android phones (adb's server on 127.0.0.1:"; !strings.HasPrefix(outcome.Reason(), want) || !strings.Contains(outcome.Reason(), "runs as uid 1002") {
 		t.Fatalf("the reason says why in plain words (%q), got %q", want, outcome.Reason())
 	}
-	if !strings.Contains(outcome.Remedy(), "adb start-server") {
-		t.Fatalf("the remedy says what to do, got %q", outcome.Remedy())
+	// WAS: "adb start-server", after advice that began with stopping that account's server.
+	if !strings.HasPrefix(outcome.Remedy(), "First see which account it is") || !strings.Contains(outcome.Remedy(), "ask them") {
+		t.Fatalf("the remedy begins with whose it is, got %q", outcome.Remedy())
 	}
 }
 

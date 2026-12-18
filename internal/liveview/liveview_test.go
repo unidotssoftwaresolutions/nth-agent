@@ -196,7 +196,7 @@ func TestEachPhonesLiveViewIsJudgedFromFacts(t *testing.T) {
 	}
 	// …and every "no" a person can act on carries the action, in the one line.
 	no := liveview.Judge(liveview.Facts{Platform: inventory.Android, Reservation: nothingFree, Drivers: both})
-	if no.Remedy == "" || !strings.Contains(no.Line(), "what to do: free 39990") {
+	if no.Remedy == "" || !strings.Contains(no.Line(), "what to do: see what holds port 39990") {
 		t.Fatalf("a held port names what to free: %q", no.Line())
 	}
 }

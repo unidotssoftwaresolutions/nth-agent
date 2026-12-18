@@ -15,7 +15,9 @@ Pixel_8_API_35
 
 \x1b[33m!\x1b[0m \x1b[33mPixel 8: no live view — no mirror port was free on this machine\x1b[0m
   \x1b[2mRuns on it are still driven; nobody can watch them live.\x1b[0m
-  \x1b[1m→\x1b[0m free 31002 (lsof -nP -iTCP:31002 -sTCP:LISTEN names what holds it), then restart the agent
+  \x1b[1m→\x1b[0m see what holds port 31002: lsof -nP -iTCP:31002 -sTCP:LISTEN (with sudo in front, it shows other
+    accounts' programs too). If it is yours, close it. If it is somebody else's, ask them first:
+    stopping it ends what they are running. Then restart the agent
 \x1b[31m✗\x1b[0m \x1b[31mAndroid phone R5CT32ABCDE is unauthorized\x1b[0m
   \x1b[2mIt is not offered for runs until you do this.\x1b[0m
   \x1b[1m→\x1b[0m Tap Allow on the phone's USB debugging prompt, then re-run.

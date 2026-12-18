@@ -172,6 +172,8 @@ func StyledFor(w io.Writer, m ui.Mode, d platforms.Decision, outcomes []inventor
 			say(m.Marked(ui.MarkNote, d.Quiet(o.Platform(), o.NotHereBecause()), m.Dim, width)...)
 		case o.IsNotAsked():
 			say(m.Marked(ui.MarkNote, platform+": not checked on this host (the probe is switched off — this is not a report about your devices).", m.Dim, width)...)
+		case o.IsCouldNotAsk() && d.Beside(o.Platform()):
+			say(m.Marked(ui.MarkNote, platform+": "+d.NotChecked(), m.Dim, width)...)
 		case o.IsCouldNotAsk() && !d.Decided():
 			problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: platform + ": could not check — " + text(o.Reason()),
 				Why: "This matters only if you test " + platforms.Phones(o.Platform()) + " on this computer.",

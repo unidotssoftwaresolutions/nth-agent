@@ -55,7 +55,7 @@ func TestTheDoctorSaysEachPhonesLiveViewInOneLineAndNeverAsABlocker(t *testing.T
 		t.Fatalf("a phone with a reserved port and a driver that opens it is ready: %+v", samsung)
 	}
 	if iphone.State != doctor.Missing || !iphone.Advisory || iphone.Blocks() ||
-		!strings.Contains(iphone.Detail, "no mirror port was free") || !strings.Contains(iphone.Remedy, "free 31002") {
+		!strings.Contains(iphone.Detail, "no mirror port was free") || !strings.Contains(iphone.Remedy, "holds port 31002") {
 		t.Fatalf("a phone with no free port is MISSING, does not stop a run, and says what to free: %+v", iphone)
 	}
 	if doctor.ExitCode(report) != 0 {
@@ -144,7 +144,7 @@ func TestDevicesAndDoctorSayTheSameSentenceAboutTheSamePhone(t *testing.T) {
 	if err := render.JSON(&machineReadable, outcomes, judge); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"available": true`, `"port": 35118`, `"available": false`, `"remedy": "free 31002`} {
+	for _, want := range []string{`"available": true`, `"port": 35118`, `"available": false`, `"remedy": "see what holds port 31002`} {
 		if !strings.Contains(machineReadable.String(), want) {
 			t.Fatalf("`devices --json` carries the same facts (%s):\n%s", want, machineReadable.String())
 		}
