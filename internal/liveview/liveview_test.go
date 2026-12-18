@@ -162,7 +162,7 @@ func TestEachPhonesLiveViewIsJudgedFromFacts(t *testing.T) {
 	}{
 		{"android, driver and port", liveview.Facts{Platform: inventory.Android, Reservation: reserved, Drivers: both}, true, []string{"127.0.0.1:35118"}},
 		{"ios, 11.9.0 and port", liveview.Facts{Platform: inventory.IOS, Reservation: reserved, Drivers: both}, true, []string{"127.0.0.1:35118"}},
-		{"no port free", liveview.Facts{Platform: inventory.Android, Reservation: nothingFree, Drivers: both}, false,
+		{"no port free", liveview.Facts{Platform: inventory.Android, Reservation: nothingFree, Drivers: both, System: "darwin"}, false,
 			[]string{"no mirror port was free", "32 candidates", "39990 to 30021", "wrapping within 30000-39999"}},
 		{"uiautomator2 missing", liveview.Facts{Platform: inventory.Android, Reservation: reserved, Drivers: drivers("- xcuitest@11.9.0 [installed (npm)]")}, false,
 			[]string{"uiautomator2 driver is not installed"}},
@@ -194,8 +194,9 @@ func TestEachPhonesLiveViewIsJudgedFromFacts(t *testing.T) {
 	if !judged.Available || !strings.Contains(judged.Unchecked, "not on PATH") || !strings.Contains(judged.Line(), "was not checked") {
 		t.Fatalf("an unread driver list must leave the port's answer standing and say what it did not check: %+v / %q", judged, judged.Line())
 	}
-	// …and every "no" a person can act on carries the action, in the one line.
-	no := liveview.Judge(liveview.Facts{Platform: inventory.Android, Reservation: nothingFree, Drivers: both})
+	// …and every "no" a person can act on carries the action, in the one line. Judged for a Mac wherever this runs; each
+	// system's own words are TestTheFreePortRemedyIsThisSystems'.
+	no := liveview.Judge(liveview.Facts{Platform: inventory.Android, Reservation: nothingFree, Drivers: both, System: "darwin"})
 	if no.Remedy == "" || !strings.Contains(no.Line(), "what to do: see what holds port 39990") {
 		t.Fatalf("a held port names what to free: %q", no.Line())
 	}

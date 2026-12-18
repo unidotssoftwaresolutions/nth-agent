@@ -23,8 +23,11 @@ func reservations(udid string) liveview.Reservation {
 	return liveview.Reservation{Derived: 31002, Tried: liveview.DefaultTries}
 }
 
+// watchableMachine is a Mac wherever the test runs: who holds a port is said in the words of the system judged for
+// (AN_AGENT_0_6_1_WHOSE_TESTS_PASS_ON_WINDOWS). WAS: no system named, so the words were the host's.
 func watchableMachine() doctor.Env {
 	env := equippedMachine().env()
+	env.System = "darwin"
 	env.MirrorPortFor = reservations
 	return env
 }
@@ -115,7 +118,7 @@ func TestDevicesAndDoctorSayTheSameSentenceAboutTheSamePhone(t *testing.T) {
 
 	drivers := liveview.Drivers{Read: true, Installed: liveview.ParseDriverList("- uiautomator2@7.5.2 [installed (npm)]\n- xcuitest@11.9.0 [installed (npm)]")}
 	judge := func(platform inventory.Platform, udid string) liveview.Availability {
-		return liveview.Judge(liveview.Facts{Platform: platform, Reservation: reservations(udid), Drivers: drivers})
+		return liveview.Judge(liveview.Facts{Platform: platform, Reservation: reservations(udid), Drivers: drivers, System: env.System})
 	}
 	var listing bytes.Buffer
 	if err := render.Human(&listing, outcomes, judge); err != nil {

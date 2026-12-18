@@ -130,7 +130,7 @@ func liveViews(ctx context.Context, env Env, outcomes []inventory.Outcome) []Che
 			checks = append(checks, c)
 			continue
 		}
-		judged := liveview.Judge(liveview.Facts{Platform: p.platform, Reservation: env.MirrorPortFor(p.id), Drivers: drivers})
+		judged := liveview.Judge(liveview.Facts{Platform: p.platform, Reservation: env.MirrorPortFor(p.id), Drivers: drivers, System: env.System})
 		// THE SAME SENTENCE `devices` PRINTS (Availability.Reason), in the doctor's own shape: the headline says ready
 		// or missing, the remedy gets its own "what to do" line, and what a yes did not check joins the limits.
 		c.Detail = judged.Reason

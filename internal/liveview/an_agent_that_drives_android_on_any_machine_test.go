@@ -25,7 +25,7 @@ func TestTheFreePortRemedyIsThisSystems(t *testing.T) {
 		{"linux", nil, "see what holds port 31002: lsof -nP -iTCP:31002 -sTCP:LISTEN (with sudo in front, it shows other accounts' programs too). If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent"},
 		{"windows", holder, "node.exe (process 4242) holds port 31002. If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent"},
 		{"windows", unnamed, "a program (process 4242) holds port 31002. If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent"},
-		{"windows", nobody, "see which process holds port 31002: netstat -ano -p tcp | findstr :31002. If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent"},
+		{"windows", nobody, "see what holds port 31002: netstat -ano -p tcp | findstr :31002. If it is yours, close it. If it is somebody else's, ask them first: stopping it ends what they are running. Then restart the agent"},
 	} {
 		if got := liveview.FreePortRemedy(c.system, 31002, c.holder); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.system, got, c.want)

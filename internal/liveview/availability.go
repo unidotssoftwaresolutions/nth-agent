@@ -99,6 +99,8 @@ func Judge(f Facts) Availability {
 // Windows, the program itself, named by the owner lookup (netcap.ListenerProcess), or the `netstat` line that names it when
 // Windows would not say. Then whose it is decides (localconn.YoursOrTheirs).
 // AMENDED (AN_AGENT_THAT_HEARS_WHAT_ITS_WORKSPACE_TESTS). WAS: "free %d" and "stop it", whoever ran it.
+// AMENDED (AN_AGENT_0_6_1_WHOSE_TESTS_PASS_ON_WINDOWS): where a command is given, every system's words open alike. WAS: "see
+// which process holds port %d" on Windows alone.
 func FreePortRemedy(system string, port int, holder func(int) (int, string, bool)) string {
 	if system == "" {
 		system = runtime.GOOS
@@ -116,7 +118,7 @@ func FreePortRemedy(system string, port int, holder func(int) (int, string, bool
 		}
 		return fmt.Sprintf("%s (process %d) holds port %d. %s. Then restart the agent", program, pid, port, localconn.YoursOrTheirs)
 	}
-	return fmt.Sprintf("see which process holds port %d: %s. %s. Then restart the agent", port, localconn.HoldsCommand(system, port), localconn.YoursOrTheirs)
+	return fmt.Sprintf("see what holds port %d: %s. %s. Then restart the agent", port, localconn.HoldsCommand(system, port), localconn.YoursOrTheirs)
 }
 
 // Line is ONE PHONE'S LIVE VIEW IN ONE LINE — the words `devices` prints and `doctor` carries, so the two surfaces
