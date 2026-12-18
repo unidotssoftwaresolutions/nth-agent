@@ -4,8 +4,36 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
-## 0.5.9
+## 0.6.0
 
+- **`doctor` is one short screen.** It says in a line for each platform whether this computer is ready, then what to do,
+  numbered, in the order to do it: Node.js, Appium, the driver, then the Android SDK or Xcode, each with the reason and the
+  commands for your system. When nothing is left, its last line is the `connect` command to run. `--why` prints every check
+  as before, and `--json` still carries every fact, with the platforms and the steps added.
+- **It asks once which phones this computer is for.** The first time `doctor` or `connect` runs in a terminal it asks:
+  Android, iPhone or both. The answer is kept on this computer, `--platforms android|iphone|both` changes it, and `--skip`
+  still wins for one run. A phone this computer is not for is one line, and nothing it would need is called missing. A
+  service or a CI job is never asked: what no phone attached needs is marked "needed only if you test" it, and no longer
+  makes `doctor` exit 1.
+- **`doctor` finds an Appium it was not told about.** With no `--appium` it looks on `http://127.0.0.1:4723`, where Appium
+  listens unless told otherwise, and says what it found there. It tries no other address, and `connect` still uses only the
+  Appium you name.
+- **`connect` asks for the token.** In a terminal with none given, it asks, and does not show what you type; `connect` and
+  `upload` ask for a BrowserStack access key the same way once you give the user name. No page tells you to type a secret
+  into your shell any more. A service still reads `NTH_AGENT_TOKEN`.
+- **`connect` starts in a few lines:** what it offers, what is left out and why, and how to stop. `--verbose` adds the rest.
+- **On Linux, as on Windows, iPhones need a Mac**, said in one line. Linux was shown checks for Xcode it can never pass.
+- **`--help` is one screen.** Every option, with its reasons, is in the README under "Every option, in full".
+- **On some Macs the agent could not use its own computer's programs.** Started by a Node.js that carries no developer's
+  signature, Homebrew's for one, on a recent macOS, the system shows the agent only its own connections, so it could not
+  tell which account runs adb or Appium and refused both, and could take a port somebody held for a free one. It now sees
+  that the answer was cut and asks another way. A program whose account it still cannot tell is refused, as before.
+- **A Mac without Xcode is told so.** The stand-in macOS keeps at `/usr/bin/xcodebuild` was read as Xcode.
+- **A report never makes the farm refuse the whole computer.** The farm refuses a registration or a heartbeat when one
+  list or text in it is too long, and what a phone or a tool says can be: every phone of the computer then went off offer.
+  Each report is now cut to the farm's limits before it is sent, and `connect` says once what was cut.
+- **Go and a library are raised past six flaws in Go's vulnerability database.** The agent is built with Go 1.27.5, and
+  `golang.org/x/net` is 0.64.0. govulncheck finds nothing.
 - **A phone locked behind its code is not offered.** An Android phone whose screen lock needs a PIN, a pattern or a
   password stayed on offer after it locked — its screen timed out, somebody pressed the power key, or a test's `lock`
   step locked it — and every run placed on it stopped before its first step, since no test can enter the code. On every

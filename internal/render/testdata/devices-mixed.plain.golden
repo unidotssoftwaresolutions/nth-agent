@@ -1,5 +1,5 @@
 ✓ Android: 3 usable, 1 attached but unusable
-✗ iOS: could not check
+! iPhone: could not check
 
 NAME             PLATFORM          OS  STATE
 SM-A546B         Android           14  ready to offer
@@ -27,6 +27,6 @@ Pixel_8_API_35
   this one is left out.
   → connect it by USB cable, or offer it too: start connect with
     --offer-uncabled-devices
-✗ iOS: could not check — usbmuxd did not answer within 20s
-  No iOS phone on this machine can be listed or offered until this is fixed.
+! iPhone: could not check — usbmuxd did not answer within 20s
+  This matters only if you test iPhones on this computer.
   → unplug the iPhone and plug it back in, then re-run

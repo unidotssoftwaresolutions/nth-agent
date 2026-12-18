@@ -24,11 +24,11 @@ func TestDevicesAndTheFarmSayTheSameAboutIphones(t *testing.T) {
 		devices  string // what devices says about iOS
 		caveat   bool   // whether the registration carries the signing sentence
 	}{
-		{"no iPhone at all", inventory.Answered(inventory.IOS, nil, nil), false, "iOS: no devices attached", false},
+		{"no iPhone at all", inventory.Answered(inventory.IOS, nil, nil), false, "iPhone: no devices attached", false},
 		{"an iPhone only on Wi-Fi, left out", inventory.WithLeftOut(inventory.Answered(inventory.IOS, nil, nil),
-			[]inventory.LeftOut{{ID: "00008110-0000C0FFEE0000B2", How: "reached over Wi-Fi"}}), false, "iOS: 0 usable", false},
-		{"an iPhone on the cable, no identity", onTheCable, false, "iOS: 1 usable", true},
-		{"an iPhone on the cable, an identity", onTheCable, true, "iOS: 1 usable", false},
+			[]inventory.LeftOut{{ID: "00008110-0000C0FFEE0000B2", How: "reached over Wi-Fi"}}), false, "iPhone: 0 usable", false},
+		{"an iPhone on the cable, no identity", onTheCable, false, "iPhone: 1 usable", true},
+		{"an iPhone on the cable, an identity", onTheCable, true, "iPhone: 1 usable", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			outcomes := []inventory.Outcome{android, c.ios}

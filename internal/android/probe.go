@@ -3,9 +3,12 @@ package android
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
 )
@@ -40,6 +43,12 @@ func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
 	if err != nil && isServerRefused(err) {
 		// WHO RUNS adb's SERVER, not adb itself: adb was not run, or its answer was not used (adbserver.go).
 		return inventory.CouldNotAsk(inventory.Android, fmt.Sprintf("adb could not be asked: %s", err), ServerRemedy)
+	}
+	if errors.Is(err, exec.ErrNotFound) {
+		// NOT INSTALLED is a computer that is not set up yet, and one thing answers it: doctor, which lists everything Android
+		// needs here in order. WAS: the remedy below, whose `adb kill-server` is no help to somebody who has no adb.
+		return inventory.CouldNotAsk(inventory.Android, "the Android tools are not installed on this computer (adb was not found)",
+			"see what to install, in order: "+command.Line("doctor"))
 	}
 	if err != nil {
 		// EVERY failure lands here as CouldNotAsk, never as an empty list: adb missing from PATH, the

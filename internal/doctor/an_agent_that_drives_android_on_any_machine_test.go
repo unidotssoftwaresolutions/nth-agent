@@ -181,7 +181,12 @@ func TestTheAndroidChecksAreNotNeededWithNoAndroidDevice(t *testing.T) {
 	env, _ := sdkMachine("windows", nil)
 	report := doctor.Diagnose(context.Background(), env, []inventory.Outcome{inventory.Answered(inventory.Android, nil, nil)})
 	for _, name := range []string{"Node.js", "Android SDK", "Java"} {
-		if got := find(t, report, name); got.State != doctor.NotRequired || got.Detail != "no Android device was seen on this machine" {
+		// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): Appium, and so Node.js, is needed for either phone. WAS: one sentence for all three.
+		want := "no Android device was seen on this machine"
+		if name == "Node.js" {
+			want = "no phone was seen on this machine"
+		}
+		if got := find(t, report, name); got.State != doctor.NotRequired || got.Detail != want {
 			t.Errorf("%s with no Android phone or emulator: %+v", name, got)
 		}
 	}
@@ -210,10 +215,18 @@ func TestOnWindowsEveryIOSCheckIsNotApplicable(t *testing.T) {
 		t.Fatalf("instrument guard: %d iOS checks read", seen)
 	}
 	var out strings.Builder
-	if err := doctor.Human(&out, report, doctor.Options{}); err != nil {
+	if err := doctor.Human(&out, report, doctor.Options{Why: true}); err != nil { // AMENDED: every check is --why's. WAS: Options{}.
 		t.Fatal(err)
 	}
 	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), "· iOS Developer Mode: not needed on this machine — n/a on Windows: iOS needs a Mac") {
 		t.Fatalf("doctor marks iOS n/a on Windows:\n%s", out.String())
+	}
+	// And the short screen says it once, in one line (AN_AGENT_ANYONE_CAN_SET_UP).
+	out.Reset()
+	if err := doctor.Human(&out, report, doctor.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out.String(), "iPhone") != 1 || !strings.Contains(out.String(), "· iPhone: needs a Mac") || strings.Contains(out.String(), "iOS") {
+		t.Fatalf("iPhones are one quiet line on Windows:\n%s", out.String())
 	}
 }

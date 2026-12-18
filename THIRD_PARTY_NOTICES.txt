@@ -10,7 +10,7 @@ This list is made from what is linked into each program a release builds
 
 Contents
 
-  Go: the standard library and runtime (go1.27.4), and internal/zstd   BSD-3-Clause, Go's patent grant
+  Go: the standard library and runtime (go1.27.5), and internal/zstd   BSD-3-Clause, Go's patent grant
   mitmproxy 12.2.3: is_mostly_bin, ported into internal/netcap         MIT
   github.com/Masterminds/semver v1.5.0                                 MIT
   github.com/andybalholm/brotli v1.2.7                                 MIT
@@ -21,15 +21,15 @@ Contents
   github.com/grandcat/zeroconf v1.0.0                                  MIT
   github.com/miekg/dns v1.1.57                                         BSD-3-Clause, copyright notices
   go.mozilla.org/pkcs7 v0.9.0                                          MIT
-  golang.org/x/crypto v0.59.0                                          BSD-3-Clause, Go's patent grant
-  golang.org/x/net v0.62.0                                             BSD-3-Clause, Go's patent grant
+  golang.org/x/crypto v0.60.0                                          BSD-3-Clause, Go's patent grant
+  golang.org/x/net v0.64.0                                             BSD-3-Clause, Go's patent grant
   golang.org/x/sys v0.50.0                                             BSD-3-Clause, Go's patent grant
   golang.org/x/text v0.44.0                                            BSD-3-Clause, Go's patent grant
   howett.net/plist v1.0.1                                              BSD-2-Clause-Views and BSD-3-Clause
   software.sslmate.com/src/go-pkcs12 v0.7.2                            BSD-3-Clause
 
 ================================================================================
-Go: the standard library and runtime (go1.27.4), and internal/zstd
+Go: the standard library and runtime (go1.27.5), and internal/zstd
 Licence: BSD-3-Clause (LICENSE), Go's patent grant (PATENTS)
 
 Every Go program carries Go's standard library and runtime. internal/zstd is Go's own zstd decoder, copied
@@ -379,7 +379,7 @@ SOFTWARE.
 
 
 ================================================================================
-Module: golang.org/x/crypto v0.59.0
+Module: golang.org/x/crypto v0.60.0
 Licence: BSD-3-Clause (LICENSE), Go's patent grant (PATENTS)
 
 ----- LICENSE -----
@@ -436,7 +436,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-Module: golang.org/x/net v0.62.0
+Module: golang.org/x/net v0.64.0
 Licence: BSD-3-Clause (LICENSE), Go's patent grant (PATENTS)
 
 ----- LICENSE -----

@@ -70,7 +70,7 @@ func TestTheDoctorSaysWhatDebugWritesInItsThreeParts(t *testing.T) {
 	report := doctor.Report{Checks: []doctor.Check{{Name: "Appium endpoint", State: doctor.Satisfied, Detail: "http://127.0.0.1:4723"}, logLevel}}
 
 	var out bytes.Buffer
-	if err := doctor.Human(&out, report, doctor.Options{Mode: ui.Mode{ASCII: true}}); err != nil {
+	if err := doctor.Human(&out, report, doctor.Options{Why: true, Mode: ui.Mode{ASCII: true}}); err != nil {
 		t.Fatal(err)
 	}
 	// Read as words: the screen folds its lines at its own width.

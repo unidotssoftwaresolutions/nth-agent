@@ -20,12 +20,12 @@
   \x1b[33mTEAM7QZ4X2 — this does not stop a run here\x1b[0m
   \x1b[2mBoth builds that run here pass your team themselves, which overrides what the project stores.\x1b[0m
   \x1b[1m→\x1b[0m run 'nth-agent setup-ios'
+  \x1b[2mnot established: this reads what the PROJECT stores; a build that passes DEVELOPMENT_TEAM on the\x1b[0m
+  \x1b[2mcommand line overrides all of it\x1b[0m
 \x1b[32m✓\x1b[0m adb: ready — Android Debug Bridge version 1.0.41
 \x1b[32m✓\x1b[0m iOS Developer Mode: ready — on for 2 attached device(s)
 \x1b[32m✓\x1b[0m iOS WebDriverAgent port: ready — the derived port is available
+  \x1b[2mnot established: this checks THIS machine only, and only right now\x1b[0m
 \x1b[2m·\x1b[0m \x1b[2miOS signing identity: not needed on this machine — no iOS device was seen on this machine\x1b[0m
-
-2 checks that do not stop a run state what they did NOT establish — run
-`npx nthcase-agent@latest doctor --why` to read them.
 
 \x1b[2mWe do not install anything on your machine. This command reports; you decide.\x1b[0m

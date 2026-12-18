@@ -41,18 +41,19 @@ type Probe struct {
 	// OfferUncabled offers phones usbmuxd reaches over the network too — inventory.OfferUncabledFlag. False, the default,
 	// offers only phones on a USB cable and names the others as left out.
 	OfferUncabled bool
-	// System is the system this agent runs on (runtime.GOOS). On Windows the probe never runs: see NeedsAMac.
+	// System is the system this agent runs on (runtime.GOOS). Anywhere but macOS the probe never runs: see NeedsAMac.
 	System string
 }
 
-// NeedsAMac is why iOS is not asked on Windows, in the words every screen says it in: "iOS: needs a Mac". Driving an
-// iPhone takes WebDriverAgent, which only Xcode builds and signs, and Appium's xcuitest driver runs only on macOS; a
-// Windows machine has neither, and Apple's device service there is not one this agent talks to. On Linux the probe still
-// lists iPhones over usbmuxd, as before; this agent does not claim it can drive them there.
+// NeedsAMac is why iPhones are not asked about anywhere but on a Mac, in the words every screen says it in: "iPhone: needs
+// a Mac". Driving an iPhone takes WebDriverAgent, which only Xcode builds and signs, and Appium's xcuitest driver runs only
+// on macOS. AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): Linux is said the same as Windows. WAS: on Linux the probe asked usbmuxd,
+// so a Linux computer with no iPhone in sight was told to install usbmuxd, and one with an iPhone offered it to a farm whose
+// runs it could not drive.
 const NeedsAMac = "needs a Mac"
 
 func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
-	if p.System == "windows" {
+	if p.System != "" && p.System != "darwin" {
 		return inventory.NotHere(inventory.IOS, NeedsAMac)
 	}
 	if !p.Enabled {

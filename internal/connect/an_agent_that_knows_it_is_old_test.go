@@ -49,7 +49,7 @@ func TestAStartWithAppiumDoesNotSayDevicesAreNotOffered(t *testing.T) {
 		t.Fatalf("a start with --appium says its devices are not offered while the tunnel it dials after registering has "+
 			"not opened yet — that is the order things start in, not a fault:\n%s", transcript)
 	}
-	if !strings.Contains(transcript, "has not connected yet") || !strings.Contains(transcript, "the drive path is ready") {
+	if !strings.Contains(transcript, "has not connected yet") || !strings.Contains(transcript, "Ready: ") {
 		t.Fatalf("the start still says the tunnel opens after registration, and then that the drive path is ready:\n%s", transcript)
 	}
 }

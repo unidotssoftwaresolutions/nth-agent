@@ -125,10 +125,10 @@ func TestASlowFirstProbeDoesNotShortenTheSecondsBudget(t *testing.T) {
 	// AMENDED (AN_AGENT_THAT_PASSES_ON_WINDOWS): the second probe is the iOS lister, and on Windows the iOS probe is never
 	// run (TestOnWindowsTheIOSProbeNeverRuns) — so on windows-latest it was never called, and its remaining budget read as
 	// the zero it was declared with: "0s of a 200ms budget". The budget is this seal's subject, not the system, so both
-	// probes run on a system that asks both; and a probe never called is said as that, never read as a budget.
+	// probes run on a system that asks both (a Mac, AN_AGENT_ANYONE_CAN_SET_UP); and a probe never called is said as that, never read as a budget.
 	var secondRemaining time.Duration
 	secondRan := false
-	probes := connect.ProbeSetFor("linux", nil,
+	probes := connect.ProbeSetFor("darwin", nil,
 		func(ctx context.Context, _ ...string) (string, error) {
 			time.Sleep(firstProbeSpends) // a slow adb
 			return "List of devices attached\n\n", nil

@@ -58,7 +58,8 @@ func TestConnectWithNoTokenAsksOnlyForTheToken(t *testing.T) {
 // command names a farm, and the line upload prints to go on with connect names none either.
 func TestEveryLineAboutTheFarmSaysItIsOptional(t *testing.T) {
 	entry := ""
-	lines := strings.Split(usage(), "\n")
+	// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): the entry is in the README's "Every option, in full". WAS: in usage().
+	lines := strings.Split(readmeSection(t, "## Every option, in full"), "\n")
 	for i, line := range lines {
 		if strings.HasPrefix(strings.TrimSpace(line), "--farm URL") {
 			entry = line
@@ -71,7 +72,7 @@ func TestEveryLineAboutTheFarmSaysItIsOptional(t *testing.T) {
 		}
 	}
 	if !strings.Contains(entry, "optional") || !strings.Contains(entry, theFarmOnOffer) {
-		t.Fatalf("the usage's --farm entry must say it is optional and name %s:\n%s", theFarmOnOffer, entry)
+		t.Fatalf("the README's --farm entry must say it is optional and name %s:\n%s", theFarmOnOffer, entry)
 	}
 	readme, err := os.ReadFile(filepath.Join(repoRoot(t), "README.md"))
 	if err != nil {

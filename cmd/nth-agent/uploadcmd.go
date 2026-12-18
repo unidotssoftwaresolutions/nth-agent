@@ -28,13 +28,16 @@ var uploaderFor = func() browserstack.Uploader {
 }
 
 // runUpload puts a build on the customer's BrowserStack account and tells them what to do with the id.
-func runUpload(inv *invocation, stdout, stderr io.Writer) int {
+func runUpload(inv *invocation, askKey func() string, stdout, stderr io.Writer) int {
 	// THE KEY IS READ HERE AND GOES ONE PLACE: the Authorization header browserstack.Uploader builds. It is not
 	// printed by any line below — the success line prints the bs:// id, which is not a secret — and the key-read
 	// census names this file for exactly this read.
 	creds := browserstack.Credentials{
 		User: firstNonEmpty(inv.first("--browserstack-user"), os.Getenv("NTH_AGENT_BROWSERSTACK_USER")),
 		Key:  firstNonEmpty(inv.first("--browserstack-key"), os.Getenv("NTH_AGENT_BROWSERSTACK_KEY")),
+	}
+	if creds.User != "" && creds.Key == "" {
+		creds.Key = askKey()
 	}
 	switch {
 	case creds.Partial():

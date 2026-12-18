@@ -32,9 +32,13 @@ func TestDoctorExplainsCaptureOnce(t *testing.T) {
 	for name, r := range map[string]Report{"capture off": offReport, "capture on": withCapture(t)} {
 		for _, why := range []bool{false, true} {
 			out := strings.Join(strings.Fields(render(t, r, Options{Why: why})), " ")
+			want := 1
+			if name == "capture off" && !why {
+				want = 0 // AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): a capture nobody turned on is --why's to explain. WAS: 1.
+			}
 			for _, f := range eachOnce {
-				if n := strings.Count(out, f.words); n != 1 {
-					t.Errorf("%s (--why %v): doctor says %s %d times (%q); once is enough:\n%s", name, why, f.fact, n, f.words, out)
+				if n := strings.Count(out, f.words); n != want {
+					t.Errorf("%s (--why %v): doctor says %s %d times (%q); want %d:\n%s", name, why, f.fact, n, f.words, want, out)
 				}
 			}
 		}

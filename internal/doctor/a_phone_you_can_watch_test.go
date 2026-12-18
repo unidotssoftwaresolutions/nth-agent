@@ -63,7 +63,7 @@ func TestTheDoctorSaysEachPhonesLiveViewInOneLineAndNeverAsABlocker(t *testing.T
 	}
 
 	var human bytes.Buffer
-	doctor.Human(&human, report, doctor.Options{})
+	doctor.Human(&human, report, doctor.Options{Why: true}) // AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): every check is --why's
 	for _, line := range []string{"live view R5CT64M346B: ready", "live view 00008030: missing (does not stop a run)"} {
 		if !strings.Contains(human.String(), line) {
 			t.Fatalf("the doctor's output must carry %q:\n%s", line, human.String())

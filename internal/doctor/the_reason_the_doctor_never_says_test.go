@@ -99,7 +99,8 @@ func TestTheDefaultOutputWithholdsEveryReasonAndTheCountLineAccountsForIt(t *tes
 		t.Fatalf("a reason is reference and prints only behind %s; got:\n%s", WhyFlag, text)
 	}
 	// THE PROMISE: nothing is silently gone — the new kind of withheld thing is named, with the flag.
-	if !strings.Contains(flat, "why it is required") {
+	// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): one line counts every check and names the flag. WAS: "why it is required".
+	if !strings.Contains(flat, "5 checks made") || !strings.Contains(flat, "All of them, and why: ") {
 		t.Fatalf("the count line must account for the withheld reasons; got:\n%s", text)
 	}
 	if !strings.Contains(flat, WhyFlag) {
@@ -111,22 +112,13 @@ func TestAReportWithReasonsAndNoCaveatsStillAdvertisesTheFlag(t *testing.T) {
 	r := Report{Checks: []Check{{Name: "green", State: Satisfied, Need: "reason-on-a-green"}}}
 	flat := unwrapped(render(t, r, Options{}))
 
-	if !strings.Contains(flat, "why it is required") || !strings.Contains(flat, WhyFlag) {
+	if !strings.Contains(flat, "1 check made. All of them, and why: ") || !strings.Contains(flat, WhyFlag) {
 		t.Fatalf("reasons withheld with no caveats withheld is still something withheld; got:\n%s", flat)
 	}
 }
 
-func TestSealTwosSentenceSurvivesWordForWordWhenOnlyCaveatsAreWithheld(t *testing.T) {
-	// tonight()'s fixture carries no Need values (it is HISTORY, verbatim), so the sentence the existing seals
-	// pin must come out unchanged — this test states that dependency in words where the next editor will look.
-	flat := unwrapped(render(t, tonight(), Options{}))
-	if !strings.Contains(flat, "2 checks that do not stop a run state what they did NOT establish — run") {
-		t.Fatalf("with no Need in the report the count line must be byte-what-it-was; got:\n%s", flat)
-	}
-	if strings.Contains(flat, "why it is required") {
-		t.Fatal("a report with no reasons must not claim to be withholding any")
-	}
-}
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): TestSealTwosSentenceSurvivesWordForWordWhenOnlyCaveatsAreWithheld is retired with the
+// sentence it pinned; the line above counts every check, whatever each one carries.
 
 // ── an Unknown with a reason is still an Unknown ────────────────────────────────────────────────────────────
 

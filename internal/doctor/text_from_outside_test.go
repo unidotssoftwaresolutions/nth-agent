@@ -18,8 +18,10 @@ func TestDoctorPrintsNoEscapeAPhoneOrAToolSupplied(t *testing.T) {
 		Capture: &capture.Status{Lines: []string{"network capture: on", "  phone set up: R5CT30ABCDE (Pix\x1b]52;c;aGk=\x07el \u009b2J8)"}},
 	}
 	var out bytes.Buffer
-	if err := Human(&out, report, Options{}); err != nil {
-		t.Fatal(err)
+	for _, opts := range []Options{{}, {Why: true}} { // both screens (AN_AGENT_ANYONE_CAN_SET_UP)
+		if err := Human(&out, report, opts); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, bad := range []string{"\x1b", "\x07", "\u009b"} {
 		if strings.Contains(out.String(), bad) {

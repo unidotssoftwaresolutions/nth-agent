@@ -34,7 +34,7 @@ func TestDevicesOnWindowsShowsTheEmulatorAndThatIOSNeedsAMac(t *testing.T) {
 	for _, want := range []string{
 		"Pixel_8_API_35  Android emulator  15  ready to offer",
 		"SM-A546B        Android           14  ready to offer",
-		"· iOS: needs a Mac\n",
+		"· iPhone: needs a Mac\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("devices says %q:\n%s", want, text)
@@ -47,7 +47,7 @@ func TestDevicesOnWindowsShowsTheEmulatorAndThatIOSNeedsAMac(t *testing.T) {
 		"→ free 31002 — node.exe (process 4242) holds it: stop it, then restart the agent") {
 		t.Fatalf("a live view that cannot open is said in three parts, with this system's remedy:\n%s", text)
 	}
-	if strings.Contains(text, "what to do:") || strings.Contains(text, "✗ iOS") {
+	if strings.Contains(text, "what to do:") || strings.Contains(text, "✗ iPhone") {
 		t.Fatalf("no inline what-to-do, and iOS on Windows is no failure:\n%s", text)
 	}
 

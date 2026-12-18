@@ -160,8 +160,9 @@ func TestNothingReleasedOrPublishedIsBuiltFromACache(t *testing.T) {
 // ── Go: the toolchain line, given to setup-go exactly, carried by every binary, and asked about by govulncheck ──────────────
 
 // toolchainFloor is the newest Go 1.27 release when this was written (go.dev/doc/devel/release). go.mod may name a newer one,
-// never an older one. AMENDED (N1b): raised to go1.27.4, Go's security release of November 2026. WAS: go1.27.3.
-const toolchainFloor = "go1.27.4"
+// never an older one. AMENDED (0.6.0): raised to go1.27.5, which fixes GO-2026-7037, 7038, 7039, 7049, 7051 and 7052.
+// WAS: go1.27.4.
+const toolchainFloor = "go1.27.5"
 
 var toolchainLine = regexp.MustCompile(`(?m)^toolchain (go(\d+)\.(\d+)\.(\d+))\s*$`)
 var goLine = regexp.MustCompile(`(?m)^go (\d+)\.(\d+)(?:\.(\d+))?\s*$`)
@@ -243,9 +244,9 @@ func TestTheGoStepReadsTheToolchainLineAndRefusesAGoModWithout(t *testing.T) {
 		gomod, want string
 		ok          bool
 	}{
-		{"module x\n\ngo 1.27.0\n\ntoolchain go1.27.4\n", "version=1.27.4", true}, // AMENDED (N1b) WAS: go1.27.3, version=1.27.3
+		{"module x\n\ngo 1.27.0\n\ntoolchain go1.27.5\n", "version=1.27.5", true}, // AMENDED (0.6.0) WAS: go1.27.4, version=1.27.4
 		{"module x\n\ngo 1.27.0\n", "refusing", false},
-		{"module x\n\ngo 1.27.0\n\ntoolchain go1.27.4-rc\n", "refusing", false}, // AMENDED (N1b) WAS: go1.27.3-rc
+		{"module x\n\ngo 1.27.0\n\ntoolchain go1.27.5-rc\n", "refusing", false}, // AMENDED (0.6.0) WAS: go1.27.4-rc
 		{"module x\n\ngo 1.27.0\n\ntoolchain default\n", "refusing", false},
 	} {
 		dir := t.TempDir()

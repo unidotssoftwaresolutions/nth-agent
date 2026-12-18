@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -66,13 +67,17 @@ func render(t *testing.T, r Report, opts Options) string {
 	return out.String()
 }
 
-// ── seal 1 — a blocking check's caveat is printed by default ────────────────────────────────────────────────
+// ── seal 1 — a blocking check's caveat is one flag away, beside the blocker ─────────────────────────────────
+//
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP). WAS: TestSeal1_ABlockingChecksCaveatIsPrintedByDefault. The default screen says what
+// to do, in order; a paragraph on what a check could not establish is read by somebody asking why, and --why prints it.
 
-func TestSeal1_ABlockingChecksCaveatIsPrintedByDefault(t *testing.T) {
-	text := render(t, tonight(), Options{})
-
-	if !strings.Contains(unwrapped(text), theRealCaveat) {
-		t.Fatalf("a failing check's caveat is DIAGNOSIS and prints by default; got:\n%s", text)
+func TestSeal1_ABlockingChecksCaveatIsPrintedWithWhy(t *testing.T) {
+	if text := render(t, tonight(), Options{Why: true}); !strings.Contains(unwrapped(text), theRealCaveat) {
+		t.Fatalf("a failing check's caveat is DIAGNOSIS and prints with %s; got:\n%s", WhyFlag, text)
+	}
+	if text := render(t, tonight(), Options{}); strings.Contains(unwrapped(text), theRealCaveat) {
+		t.Fatalf("the short screen says what to do, and leaves the caveat to %s; got:\n%s", WhyFlag, text)
 	}
 }
 
@@ -90,9 +95,11 @@ func TestSeal2_AGreenChecksCaveatIsWithheldAndTheCountLineNamesTheFlag(t *testin
 	if strings.Contains(flat, "a build that passes DEVELOPMENT_TEAM on the command line overrides all of it") {
 		t.Fatalf("an advisory check stops nothing, so its caveat is reference too; got:\n%s", text)
 	}
-	// THE PROMISE: never silently gone. The count must be there, must be right, and must name the flag.
-	if !strings.Contains(flat, "2 checks that do not stop a run state what they did NOT establish") {
-		t.Fatalf("the count line must state how many were withheld; got:\n%s", text)
+	// THE PROMISE: never silently gone. The count must be there, must be right, and must name the flag. AMENDED
+	// (AN_AGENT_ANYONE_CAN_SET_UP): it counts every check made. WAS: "2 checks that do not stop a run state what they did
+	// NOT establish".
+	if !strings.Contains(flat, fmt.Sprintf("%d checks made", len(tonight().Checks))) {
+		t.Fatalf("the count line must state how many checks there are; got:\n%s", text)
 	}
 	if !strings.Contains(flat, WhyFlag) {
 		t.Fatalf("the count line must name the flag, or a reader cannot reach the paragraphs; got:\n%s", text)
@@ -177,7 +184,13 @@ func TestSeal4_JsonOutputIsByteIdenticalToBeforeThisSlice(t *testing.T) {
 func TestSeal5_AnAdvisoryMissingIsDistinctFromABlockingMissingWithoutColour(t *testing.T) {
 	blocker := Check{Name: "iOS provisioning profile", State: Missing, Detail: "no profile covers it"}
 	advisory := Check{Name: "iOS WebDriverAgent project", State: Missing, Advisory: true, Detail: "no team is set"}
-	text := render(t, Report{Checks: []Check{blocker, advisory}}, Options{})
+	report := Report{Checks: []Check{blocker, advisory}}
+	// On the short screen a blocker is a numbered step and an advisory is not (AN_AGENT_ANYONE_CAN_SET_UP)…
+	if short := render(t, report, Options{}); !strings.Contains(short, "1. "+blocker.Name) || !strings.Contains(short, "! "+advisory.Name) || strings.Contains(short, "2. ") {
+		t.Fatalf("one step, and one thing to look at; got:\n%s", short)
+	}
+	// …and the whole report keeps what this seal has always held.
+	text := render(t, report, Options{Why: true})
 
 	lines := map[string]string{}
 	for _, line := range strings.Split(text, "\n") {
@@ -221,7 +234,10 @@ func TestSeal6_UnknownRendersAsNeitherFailureNorPass(t *testing.T) {
 	}}
 
 	for _, colour := range []bool{false, true} {
-		text := render(t, r, Options{Mode: ui.Mode{Color: colour}})
+		if short := stripANSI(render(t, r, Options{Mode: ui.Mode{Color: colour}})); !strings.Contains(short, "! Appium endpoint could not be read") {
+			t.Fatalf("colour=%v: the short screen says an unknown as one, in words; got:\n%s", colour, short)
+		}
+		text := render(t, r, Options{Why: true, Mode: ui.Mode{Color: colour}})
 		// Found on the STRIPPED text and kept RAW: with colour on, the name is wrapped in escape codes, so
 		// "Appium endpoint:" is not a contiguous substring of the line it appears on.
 		var line string

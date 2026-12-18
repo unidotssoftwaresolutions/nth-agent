@@ -39,7 +39,7 @@ func TestConnectSaysOnceThatItsAppiumListensBeyondThisComputer(t *testing.T) {
 	if asked != 1 {
 		t.Fatalf("where Appium listens is asked once, at the start: asked %d times", asked)
 	}
-	if !strings.Contains(text, "the drive path is ready") {
+	if !strings.Contains(text, "Ready: ") {
 		t.Fatalf("it is a look, not a stop: the devices are still offered:\n%s", text)
 	}
 }

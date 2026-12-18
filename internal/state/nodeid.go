@@ -1,4 +1,4 @@
-// Package state persists the ONE fact the agent keeps between runs: its node id.
+// Package state persists what the agent keeps between runs: its node id, and which phones this computer is for.
 package state
 
 import (

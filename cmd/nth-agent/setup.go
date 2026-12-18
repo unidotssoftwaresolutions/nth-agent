@@ -37,8 +37,8 @@ var setupSystem = runtime.GOOS
 
 func runSetupIos(inv *invocation, stdin io.Reader, stdout, stderr io.Writer, build wda.Runner) int {
 	// iPhones need a Mac (AN_AGENT_THAT_DRIVES_ANDROID_ON_ANY_MACHINE): said plainly, before anything is looked for.
-	if setupSystem == "windows" {
-		refuse(stderr, false, ui.Problem{What: "setup-ios builds WebDriverAgent with Xcode, and this machine runs Windows",
+	if setupSystem != "darwin" { // WAS "windows" alone: on Linux it looked for Xcode first
+		refuse(stderr, false, ui.Problem{What: "setup-ios builds WebDriverAgent with Xcode, and this computer is not a Mac",
 			Why: "iPhones need a Mac: only Xcode builds and signs WebDriverAgent, and it runs only on macOS.",
 			Do:  "run setup-ios on a Mac — this machine serves Android phones and emulators: " + command.Line("doctor")})
 		return 1

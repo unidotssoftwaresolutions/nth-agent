@@ -25,13 +25,13 @@ The other checks
   Both builds that run here pass your team themselves, which overrides what the
   project stores.
   → run 'nth-agent setup-ios'
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line overrides all of it
 ✓ adb: ready — Android Debug Bridge version 1.0.41
 ✓ iOS Developer Mode: ready — on for 2 attached device(s)
 ✓ iOS WebDriverAgent port: ready — the derived port is available
+  not established: this checks THIS machine only, and only right now
 · iOS signing identity: not needed on this machine — no iOS device was seen on
   this machine
-
-2 checks that do not stop a run state what they did NOT establish — run
-`npx nthcase-agent@latest doctor --why` to read them.
 
 We do not install anything on your machine. This command reports; you decide.

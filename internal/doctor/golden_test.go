@@ -43,7 +43,8 @@ func golden(t *testing.T, name, got string) {
 
 func TestGoldenDoctorWithAMixOfFindingsPlain(t *testing.T) {
 	var out strings.Builder
-	if err := Human(&out, tonight(), Options{}); err != nil {
+	// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): the whole report is --why; the default is the short screen (short_test.go). WAS: Options{}.
+	if err := Human(&out, tonight(), Options{Why: true}); err != nil {
 		t.Fatal(err)
 	}
 	golden(t, "doctor-mixed.plain.golden", out.String())

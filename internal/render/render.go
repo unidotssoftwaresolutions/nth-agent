@@ -11,6 +11,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/farm"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/liveview"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
@@ -145,6 +146,12 @@ func Human(w io.Writer, outcomes []inventory.Outcome, liveView LiveViewFor) erro
 // unusable device is a row with its state and a problem with its remedy; a usable one carries its live view when the
 // caller established it.
 func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveViewFor) error {
+	return StyledFor(w, m, platforms.Decision{}, outcomes, liveView)
+}
+
+// StyledFor is Styled on a computer whose phones were decided (internal/platforms): a platform it is not for is one quiet
+// line, and one nobody asked for that could not be checked is a look, never what stops this computer.
+func StyledFor(w io.Writer, m ui.Mode, d platforms.Decision, outcomes []inventory.Outcome, liveView LiveViewFor) error {
 	width := m.Report()
 	var b strings.Builder
 	say := func(lines ...string) {
@@ -159,12 +166,17 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 	// stands in a cell or a sentence; text keeps its own line breaks.
 	one, text := farm.OneLineForTerminal, farm.ForTerminal
 	for _, o := range outcomes {
-		platform := PlatformName(o.Platform())
+		platform, system := platforms.Name(o.Platform()), PlatformName(o.Platform()) // a line says iPhone; the PLATFORM column, iOS
 		switch {
-		case o.NotHereBecause() != "":
-			say(m.Marked(ui.MarkNote, platform+": "+o.NotHereBecause(), m.Dim, width)...)
+		case o.NotHereBecause() != "", o.IsNotAsked() && d.Decided():
+			say(m.Marked(ui.MarkNote, d.Quiet(o.Platform(), o.NotHereBecause()), m.Dim, width)...)
 		case o.IsNotAsked():
 			say(m.Marked(ui.MarkNote, platform+": not checked on this host (the probe is switched off — this is not a report about your devices).", m.Dim, width)...)
+		case o.IsCouldNotAsk() && !d.Decided():
+			problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: platform + ": could not check — " + text(o.Reason()),
+				Why: "This matters only if you test " + platforms.Phones(o.Platform()) + " on this computer.",
+				Do:  text(o.Remedy())}, width, false)...)
+			say(m.Marked(ui.MarkLook, platform+": could not check", m.Look, width)...)
 		case o.IsCouldNotAsk():
 			problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelStop, What: platform + ": could not check — " + text(o.Reason()),
 				Why: "No " + platform + " phone on this machine can be listed or offered until this is fixed.", Do: text(o.Remedy())}, width, false)...)
@@ -190,7 +202,7 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 				if state == "" {
 					state = "not offered"
 				}
-				rows = append(rows, []ui.Cell{{Text: shown.Name()}, {Text: platform}, {Text: orDash(one(n.Device.OsVersion))}, {Text: "left out: " + state, Paint: m.Look}})
+				rows = append(rows, []ui.Cell{{Text: shown.Name()}, {Text: system}, {Text: orDash(one(n.Device.OsVersion))}, {Text: "left out: " + state, Paint: m.Look}})
 				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: text(n.What), Why: text(n.Why), Do: text(n.Do)}, width, false)...)
 			}
 			for _, d := range o.Offerable() {
@@ -198,11 +210,11 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 				// virtual device's name, any other phone by its model, or its id.
 				shown := d
 				shown.Model, shown.ID, shown.AVD = one(d.Model), one(d.ID), one(d.AVD)
-				name, kind := shown.Name(), platform
+				name, kind := shown.Name(), system
 				if d.Emulator {
 					// AN EMULATOR ON THIS MACHINE is offered like a phone on the cable, and said to be one: "emulator" beside
 					// the platform.
-					kind = platform + " emulator"
+					kind = system + " emulator"
 				}
 				rows = append(rows, []ui.Cell{{Text: name}, {Text: kind}, {Text: orDash(one(d.OsVersion))}, {Text: "ready to offer", Paint: m.Good}})
 				if liveView == nil {
@@ -219,14 +231,14 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 					Why: "Runs on it are still driven; nobody can watch them live.", Do: text(judged.Remedy)}, width, false)...)
 			}
 			for _, u := range o.Unusable() {
-				rows = append(rows, []ui.Cell{{Text: deviceName("", one(u.ID))}, {Text: platform}, {Text: "—"}, {Text: "left out: " + one(u.State), Paint: m.Stop}})
-				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelStop, What: fmt.Sprintf("%s phone %s is %s", platform, one(u.ID), one(u.State)),
+				rows = append(rows, []ui.Cell{{Text: deviceName("", one(u.ID))}, {Text: system}, {Text: "—"}, {Text: "left out: " + one(u.State), Paint: m.Stop}})
+				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelStop, What: fmt.Sprintf("%s %s is %s", onePhone(o.Platform()), one(u.ID), one(u.State)),
 					Why: "It is not offered for runs until you do this.", Do: text(u.Remedy)}, width, false)...)
 			}
 			// NOT ON THE CABLE (A_MACHINE_THAT_STAYS_THE_CUSTOMERS, decision 1): seen, ready, and not offered.
 			for _, d := range o.LeftOut() {
-				rows = append(rows, []ui.Cell{{Text: deviceName("", one(d.ID))}, {Text: platform}, {Text: "—"}, {Text: "left out: not on a USB cable", Paint: m.Look}})
-				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: fmt.Sprintf("%s phone %s is %s", platform, one(d.ID), one(d.How)),
+				rows = append(rows, []ui.Cell{{Text: deviceName("", one(d.ID))}, {Text: system}, {Text: "—"}, {Text: "left out: not on a USB cable", Paint: m.Look}})
+				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: fmt.Sprintf("%s %s is %s", onePhone(o.Platform()), one(d.ID), one(d.How)),
 					Why: "The agent offers phones on a USB cable and the emulators on this machine, so this one is left out.",
 					Do:  "connect it by USB cable, or offer it too: start connect with " + inventory.OfferUncabledFlag}, width, false)...)
 			}
@@ -252,6 +264,14 @@ func Styled(w io.Writer, m ui.Mode, outcomes []inventory.Outcome, liveView LiveV
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// onePhone is one phone of p, before its id: "Android phone", "iPhone".
+func onePhone(p inventory.Platform) string {
+	if p == inventory.IOS {
+		return platforms.Name(p)
+	}
+	return platforms.Name(p) + " phone"
 }
 
 // PlatformName is a platform as a person writes it: Android, iOS.

@@ -70,7 +70,7 @@ func TestEveryProblemTheDoctorCanPrintSaysWhatToDo(t *testing.T) {
 			}
 			// AND THE RENDERED REPORT CARRIES IT ON AN ARROW LINE OF ITS OWN.
 			var out strings.Builder
-			if err := doctor.Human(&out, doctor.Report{Checks: []doctor.Check{c}}, doctor.Options{}); err != nil {
+			if err := doctor.Human(&out, doctor.Report{Checks: []doctor.Check{c}}, doctor.Options{Why: true}); err != nil {
 				t.Fatal(err)
 			}
 			if c.Remedy != "" && !strings.Contains(out.String(), "  → ") {
@@ -154,6 +154,7 @@ func TestAdbsInstallStepIsTheOneForThisSystem(t *testing.T) {
 }
 
 // THE MOST IMPORTANT THING FIRST: the first line of the report is its answer — red with the count, or green.
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): that report is --why. The short screen starts with a line per platform (short_test.go).
 func TestTheReportStartsWithItsAnswer(t *testing.T) {
 	reports := problemMachines()
 	reports["all green"] = doctor.Report{Checks: []doctor.Check{{Name: "adb", Need: "n", State: doctor.Satisfied}}}
@@ -165,7 +166,7 @@ func TestTheReportStartsWithItsAnswer(t *testing.T) {
 		"all green": "Ready: nothing here stops a run",
 	} {
 		var out strings.Builder
-		if err := doctor.Human(&out, reports[name], doctor.Options{}); err != nil {
+		if err := doctor.Human(&out, reports[name], doctor.Options{Why: true}); err != nil {
 			t.Fatal(err)
 		}
 		first, _, _ := strings.Cut(out.String(), "\n")
@@ -174,7 +175,7 @@ func TestTheReportStartsWithItsAnswer(t *testing.T) {
 		}
 	}
 	var coloured strings.Builder
-	_ = doctor.Human(&coloured, problemMachines()["bare"], doctor.Options{Mode: ui.Mode{Color: true}})
+	_ = doctor.Human(&coloured, problemMachines()["bare"], doctor.Options{Why: true, Mode: ui.Mode{Color: true}})
 	if !strings.HasPrefix(coloured.String(), "\033[1m\033[31m") {
 		t.Fatalf("a machine that cannot run starts in bold red: %q", coloured.String()[:40])
 	}

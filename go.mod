@@ -19,7 +19,7 @@ go 1.27.0
 // THE GO A RELEASE IS BUILT WITH. The go line above is the oldest Go this module builds with; this line is the Go every
 // workflow installs and every release binary carries (release.yml refuses one that carries another). Raise it with each Go
 // point release: go.dev/doc/devel/release.
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/andybalholm/brotli v1.2.7
@@ -36,9 +36,9 @@ require (
 	github.com/grandcat/zeroconf v1.0.0 // indirect
 	github.com/miekg/dns v1.1.57 // indirect
 	go.mozilla.org/pkcs7 v0.9.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect

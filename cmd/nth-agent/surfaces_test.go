@@ -123,125 +123,46 @@ func usageBlockOf(source string) string {
 	return rest
 }
 
-// ── INJECTIONS 1 AND 2: the two mouths must say the same thing, and the failure must name which one ──────────
-
-func TestBothSurfacesTellOneStoryAboutSettingACredential(t *testing.T) {
-	found := map[string][]string{}
-	for _, s := range surfaces(t) {
-		commands := credentialCommandsIn(s.content, s.fenced)
-		// VACUITY FIRST: a surface that stopped showing how to set a credential at all would satisfy "they
-		// agree" perfectly, and is exactly how this seal would rot.
-		if len(commands) == 0 {
-			t.Fatalf("%s shows no command that sets a credential at all — a surface that says nothing agrees "+
-				"with everything, and this seal would then be guarding nothing", s.name)
-		}
-		found[s.name] = commands
-	}
-
-	var names []string
-	for name := range found {
-		names = append(names, name)
-	}
-	first := found[names[0]]
-	for _, name := range names[1:] {
-		other := found[name]
-		if !sameSet(first, other) {
-			t.Fatalf("THE TWO SURFACES DISAGREE ABOUT HOW TO SET A CREDENTIAL, and a customer meets the README "+
-				"first.\n  %s shows:\n    %s\n  %s shows:\n    %s\nOne product, one story: whichever is right, "+
-				"both must say it.", names[0], strings.Join(first, "\n    "), name, strings.Join(other, "\n    "))
-		}
-	}
-}
-
-func sameSet(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	counts := map[string]int{}
-	for _, s := range a {
-		counts[s]++
-	}
-	for _, s := range b {
-		counts[s]--
-	}
-	for _, n := range counts {
-		if n != 0 {
-			return false
-		}
-	}
-	return true
-}
-
-// ── INJECTION 4: a form that asks for a secret without naming it is what put a machine password on screen ────
-
-func TestEveryCommandThatAsksForASecretNamesWhatItIsAskingFor(t *testing.T) {
-	for _, s := range surfaces(t) {
-		for _, command := range credentialCommandsIn(s.content, s.fenced) {
-			if !strings.Contains(command, "read -rs") {
-				continue // not a prompted read; the inline seal below is what covers those
-			}
-			if !strings.HasPrefix(command, "printf '") || !strings.Contains(command, ": ' &&") {
-				t.Fatalf("%s asks for a secret without naming it on screen:\n    %s\nA bare read -rs prints "+
-					"NOTHING — the cursor sits on an empty line, and on 2026-09-03 a person read that as his "+
-					"machine's password prompt and typed his login password into it. The prompt must come from "+
-					"printf (no single read serves both bash and zsh) and must say which secret it wants.",
-					s.name, command)
-			}
-		}
-	}
-}
-
-// ── INJECTION 1's other half: neither surface may teach the form the other one argues against ────────────────
-
-func TestNoSurfaceShowsASecretBeingSetInline(t *testing.T) {
-	for _, s := range surfaces(t) {
-		for _, command := range credentialCommandsIn(s.content, s.fenced) {
-			for _, variable := range secretVars {
-				if strings.Contains(command, variable+"=") {
-					t.Fatalf("%s shows a secret being set inline:\n    %s\nThat writes the value verbatim into "+
-						"the shell's HISTORY FILE, which outlives the process, the terminal and the reboot — "+
-						"the longer-lived of the two exposures, and the one this product's own usage text "+
-						"already argues against. One product cannot have two mouths on this.", s.name, command)
-				}
-			}
-		}
-	}
-}
-
-// ── THE WARNING THE FORM CANNOT DO WITHOUT, because the form CANNOT be made paste-safe ───────────────────────
+// ── NOBODY IS TOLD TO SET A SECRET IN A SHELL ────────────────────────────────────────────────────────────────
 //
-// MEASURED, 2026-09-03: pasted as part of a block, `read` consumes the NEXT LINE of the paste as its input — the
-// key became the literal text of the following `export …` line and BrowserStack refused it. Making the whole
-// form ONE line fixes that case; it does not fix pasting the line together with whatever a person pastes after
-// it, and nothing in a shell can. So the warning is required, and Item 1 requires it ON the line.
-
-func TestThePasteWarningRidesOnTheCommandItselfAndNotAParagraphNearby(t *testing.T) {
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): `connect` and `upload` ask for the secret themselves, in the terminal, without
+// showing what is typed (internal/ui, AskSecret). WAS: both surfaces taught one long `printf … && read -rs … && export …`
+// line, and five seals held the two copies to each other and to the warnings the form needed. A line nobody is given
+// cannot be pasted wrong, and the whole first account above was a person meeting that line. So the rule is simpler:
+// neither surface shows a command that sets a secret, in any form.
+func TestNoSurfaceTellsAPersonToSetASecretInAShell(t *testing.T) {
 	for _, s := range surfaces(t) {
-		for _, command := range credentialCommandsIn(s.content, s.fenced) {
-			if !strings.Contains(command, "read -rs") {
-				continue
-			}
-			if !strings.Contains(command, "# paste this line ALONE") {
-				t.Fatalf("%s shows a read form with no paste warning ON IT:\n    %s\nA warning in a paragraph "+
-					"above is not on the line a person copies, and this form cannot be made paste-safe: read "+
-					"takes whatever follows it as the value.", s.name, command)
-			}
-			// ⚠️ THE PROPERTY IS THAT THE EXPORT IS ON THE SAME LINE AS THE READ, and it is asserted directly.
-			// An earlier version counted `&&` instead, and injection 4 — which removes the PROMPT, dropping one
-			// `&&` with it — printed "splits the form across statements", a cause that had not happened. A
-			// failure message is a claim, and a proxy for a property is not that property.
-			if !strings.Contains(command, "export ") {
-				t.Fatalf("%s splits the form across statements:\n    %s\nThe export must be on the SAME line as "+
-					"the read — the measured failure was a two-line block whose read swallowed the second line "+
-					"as the key.", s.name, command)
+		if strings.TrimSpace(s.content) == "" {
+			t.Fatalf("instrument guard: %s read as nothing", s.name)
+		}
+		if commands := credentialCommandsIn(s.content, s.fenced); len(commands) != 0 {
+			t.Errorf("%s shows a command that sets a secret:\n    %s\nThe agent asks for it, hidden, in the terminal",
+				s.name, strings.Join(commands, "\n    "))
+		}
+		for _, form := range []string{"read -rs", "Read-Host"} {
+			if strings.Contains(s.content, form) {
+				t.Errorf("%s still teaches %q", s.name, form)
 			}
 		}
 	}
 }
 
-// ── INJECTION 5: the reason must survive a later simplification ──────────────────────────────────────────────
+// …and the README says that the agent asks, for each of the two secrets: a page that only stopped showing the line would
+// leave a person with no way to give one.
+func TestTheReadmeSaysTheAgentAsksForEachSecret(t *testing.T) {
+	customer, _, _ := strings.Cut(readmeText(t), readmeBoundary)
+	for _, said := range []string{"**It asks for the token.**", "**It asks for the access key**", "does not show what you type"} {
+		if !strings.Contains(fold(customer), said) {
+			t.Errorf("the README does not say %q", said)
+		}
+	}
+}
 
-func TestTheSecurityArgumentSurvivesOnBothSurfaces(t *testing.T) {
+// ── THE REASON must survive a later simplification ───────────────────────────────────────────────────────────
+//
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): held on the README alone, where --help's security text moved word for word. It is
+// there twice, in the section about connect and in "Every option, in full", and each says the whole of it.
+func TestTheSecurityArgumentSurvivesInTheReadme(t *testing.T) {
 	// BOTH EXPOSURES, BY THEIR EFFECTS rather than by a phrase, so a rewording cannot quietly drop one. This
 	// reads prose ON PURPOSE and it is the one place that is right: the claim here is that an ARGUMENT is
 	// PRESENT, not that a command matches it.
@@ -250,43 +171,41 @@ func TestTheSecurityArgumentSurvivesOnBothSurfaces(t *testing.T) {
 		{"the history-file exposure", "HISTORY FILE"},
 		{"the refusal of 'prefer the variable' as a complete answer", "on its own would be poor advice"},
 	}
-	for _, s := range surfaces(t) {
+	reference := fold(readmeSection(t, "## Every option, in full"))
+	elsewhere := strings.Replace(fold(readmeText(t)), reference, "", 1)
+	for name, text := range map[string]string{"the README's option reference": reference, "the README's connect section": elsewhere} {
 		for _, r := range required {
-			if !strings.Contains(s.content, r.needle) {
-				t.Fatalf("%s no longer states %s. The form is only as good as the reason for it, and a later "+
-					"simplification must not be able to delete the reason and leave the ritual.", s.name, r.what)
+			if !strings.Contains(text, r.needle) {
+				t.Errorf("%s no longer states %s: a later simplification must not delete the reason", name, r.what)
 			}
 		}
 	}
 }
 
-// ── THE THIRD COPY, which is not a customer surface but drifts the same way ──────────────────────────────────
-
-func TestTheCopyOfTheFormInTheLiveTestDoesNotDrift(t *testing.T) {
-	root := repoRoot(t)
-	body, err := os.ReadFile(filepath.Join(root, "internal", "browserstack", "live_test.go"))
+// ── THE ONE SHELL FORM LEFT, which a maintainer runs and no customer sees ────────────────────────────────────
+//
+// `go test` has no terminal to ask at, so the live test's instructions keep the form. It stays as safe as it was made: it
+// names what it asks for, it exports on the same line as the read, and it says to paste the line alone (2026-09-03: a
+// bare `read -rs` was taken for a machine's password prompt, and a two-line paste gave the second line as the key).
+func TestTheFormInTheLiveTestNamesWhatItAsksForAndIsOneLine(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "browserstack", "live_test.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Derived from the README rather than typed here — a third copy sealed against a fourth copy would be the
-	// same defect with more steps.
-	readme, err := os.ReadFile(filepath.Join(root, "README.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var form string
-	for _, command := range credentialCommandsIn(string(readme), true) {
-		if strings.Contains(command, "NTH_AGENT_BROWSERSTACK_KEY") && strings.Contains(command, "read -rs") {
-			form = command
+	found := 0
+	for _, line := range strings.Split(string(body), "\n") {
+		command := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "//"))
+		if !strings.HasPrefix(command, "printf ") || !strings.Contains(command, "read -rs") {
+			continue
+		}
+		found++
+		if !strings.HasPrefix(command, "printf '") || !strings.Contains(command, ": ' &&") ||
+			!strings.Contains(command, "export ") || !strings.Contains(command, "# paste this line ALONE") {
+			t.Errorf("the live test's form lost a part that keeps it safe:\n    %s", command)
 		}
 	}
-	if form == "" {
-		t.Fatal("the README no longer shows a prompted form for the BrowserStack key")
-	}
-	if !strings.Contains(strings.Join(strings.Fields(string(body)), " "), strings.TrimPrefix(form, "printf ")) {
-		t.Fatalf("internal/browserstack/live_test.go tells a maintainer to run a form the surfaces no longer "+
-			"show. It is not a customer surface, which is why it is a separate seal — but a stale copy of a "+
-			"SECURITY instruction is the same defect wearing different clothes. The surfaces say:\n    %s", form)
+	if found != 1 {
+		t.Fatalf("instrument guard: found %d of the one form the live test shows", found)
 	}
 }
 

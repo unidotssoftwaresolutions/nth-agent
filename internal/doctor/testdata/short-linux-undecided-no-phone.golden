@@ -1,0 +1,7 @@
+· Android: no phone attached — needed only if you test Android phones
+· iPhone: needs a Mac
+Nobody has said whether this computer is for Android phones. To say so:
+npx nthcase-agent@latest doctor --platforms android
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why

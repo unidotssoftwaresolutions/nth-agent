@@ -155,7 +155,8 @@ func TestAMissingBinaryIsMissingAndSaysHowToGetIt(t *testing.T) {
 // The rule the inventory vocabulary already turns on, read onto this command: an UNKNOWN is neither a pass nor a
 // fault. Reporting one as a failure would train a reader to ignore the exit code.
 func TestACheckThatCouldNotEstablishItsAnswerIsNotAFailure(t *testing.T) {
-	// Everything is present; nobody said where Appium is. That is not a broken machine.
+	// Everything is present; this build cannot read the machine's SDK. That is not a broken machine. AMENDED
+	// (AN_AGENT_ANYONE_CAN_SET_UP): the unknown was the Appium endpoint when nobody gave one, and the agent looks now.
 	m := machine{
 		onPath:    map[string]string{"adb": "/usr/bin/adb", "appium": "/usr/local/bin/appium"},
 		run:       map[string]string{"appium driver list --installed": "- uiautomator2@4.2.3 [installed (npm)]"},
@@ -163,36 +164,41 @@ func TestACheckThatCouldNotEstablishItsAnswerIsNotAFailure(t *testing.T) {
 	}
 	report := doctor.Diagnose(context.Background(), m.env(), androidSeen())
 
-	endpoint := find(t, report, "Appium endpoint")
-	if endpoint.State != doctor.Unknown {
-		t.Fatalf("no endpoint was given, so nothing was established, got %q", endpoint.State)
+	sdk := find(t, report, "Android SDK")
+	if sdk.State != doctor.Unknown {
+		t.Fatalf("nothing here could read it, so nothing was established, got %q", sdk.State)
 	}
-	if endpoint.State.Blocking() {
+	if sdk.State.Blocking() {
 		t.Fatal("'I could not tell' must never block — it is not a fault")
 	}
 	if doctor.ExitCode(report) != 0 {
 		t.Fatal("an unknown is not a failure: the exit code stays 0 and the output carries the uncertainty")
 	}
-	if !strings.Contains(endpoint.Detail, "no endpoint was given") {
-		t.Fatalf("the output must say WHAT could not be established, got %q", endpoint.Detail)
+	if !strings.Contains(sdk.Detail, "cannot read ANDROID_HOME") {
+		t.Fatalf("the output must say WHAT could not be established, got %q", sdk.Detail)
 	}
 }
 
-// WE DO NOT GO LOOKING FOR AN APPIUM WE WERE NOT TOLD ABOUT. Guessing an endpoint and dialling it is a different
-// decision from reporting one.
-func TestNoEndpointIsGuessedWhenNoneWasGiven(t *testing.T) {
+// WITH NO --appium, ONE ADDRESS IS ASKED, AND THE ANSWER SAYS SO (AN_AGENT_ANYONE_CAN_SET_UP). AMENDED. WAS:
+// TestNoEndpointIsGuessedWhenNoneWasGiven, which held that none is asked. A person whose Appium runs where every Appium runs
+// was told the agent could not establish it; now 127.0.0.1:4723 is asked, and nothing else: no scan, no other port.
+func TestWithNoEndpointGivenOnlyAppiumsOwnAddressIsAsked(t *testing.T) {
 	var dialled []string
-	env := machine{onPath: map[string]string{"appium": "/usr/local/bin/appium"}}.env()
+	m := machine{onPath: map[string]string{"appium": "/usr/local/bin/appium"}}
+	env := m.env()
 	inner := env.AppiumStatus
 	env.AppiumStatus = func(ctx context.Context, url string) error {
 		dialled = append(dialled, url)
 		return inner(ctx, url)
 	}
 
-	doctor.Diagnose(context.Background(), env, androidSeen())
+	endpoint := find(t, doctor.Diagnose(context.Background(), env, androidSeen()), "Appium endpoint")
 
-	if len(dialled) != 0 {
-		t.Fatalf("no endpoint was configured, so none may be probed — dialled %v", dialled)
+	if len(dialled) != 1 || dialled[0] != doctor.DefaultAppiumURL {
+		t.Fatalf("one address is asked, Appium's own default — dialled %v", dialled)
+	}
+	if !strings.Contains(endpoint.Detail, "127.0.0.1:4723") {
+		t.Fatalf("the answer says where it looked: %+v", endpoint)
 	}
 }
 
@@ -304,7 +310,9 @@ func TestAPlatformThatCouldNotBeAskedIsStillInPlay(t *testing.T) {
 // is the only thing that knows whether stdout is a terminal and what the person typed. These tests assert what
 // the output SAYS, and every one of their assertions is about text that colour never touches, so the plain view
 // is the right view for them; the dressing has its own seals in nine_greens_test.go.
-var plainView = doctor.Options{}
+//
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): with --why, which is where every check is said now. WAS: doctor.Options{}.
+var plainView = doctor.Options{Why: true}
 
 func TestTheHumanOutputSeparatesTheThreeStatesInWords(t *testing.T) {
 	m := machine{
@@ -318,7 +326,7 @@ func TestTheHumanOutputSeparatesTheThreeStatesInWords(t *testing.T) {
 	}
 	text := out.String()
 
-	for _, want := range []string{"INSTALLED, NOT RUNNING", "MISSING", "could not establish", "We do not install anything on your machine"} {
+	for _, want := range []string{"NOT RUNNING", "MISSING", "could not establish", "We do not install anything on your machine"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the output must contain %q, got:\n%s", want, text)
 		}

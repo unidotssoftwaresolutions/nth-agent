@@ -162,7 +162,7 @@ func TestPlatformIsInPlayAnswersExactlyAsItAlwaysDid(t *testing.T) {
 		"no outcome at all":      {nil, false},
 		"other platform's phone": {[]inventory.Outcome{inventory.Answered(inventory.IOS, []inventory.Offerable{offerable("a")}, nil)}, false},
 	} {
-		if got := platformIsInPlay(inventory.Android, tc.outcomes); got != tc.want {
+		if got := (Env{}).inPlay(inventory.Android, tc.outcomes); got != tc.want {
 			t.Fatalf("%s: platformIsInPlay = %v, want %v — this helper's answer scopes every iOS check and must not "+
 				"move because the outcomes gained a second reader", name, got, tc.want)
 		}
@@ -180,7 +180,9 @@ func TestABlockedMachinesBottomLineNamesTheStuckPhone(t *testing.T) {
 
 	// AMENDED (AN_AGENT_THAT_SPEAKS_PLAINLY): the bottom line became the first line, and reads "1 thing stops runs on this
 	// machine" where it read "One thing stops a run happening on this machine".
-	if !strings.Contains(flat, "1 thing stops runs on this machine") {
+	// AMENDED again (AN_AGENT_ANYONE_CAN_SET_UP): it is the first step of the short screen. WAS: "1 thing stops runs on this
+	// machine", which --why still leads with.
+	if !strings.Contains(flat, "1. Make this phone usable: ") {
 		t.Fatalf("the bottom line must stop claiming nothing is wrong; got:\n%s", flat)
 	}
 	if !strings.Contains(flat, "4b0f92aa") || !strings.Contains(flat, "tap Allow on the phone") {

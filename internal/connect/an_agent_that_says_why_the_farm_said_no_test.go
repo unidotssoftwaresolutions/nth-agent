@@ -160,7 +160,11 @@ func limitConfig(f *limitFarm, out io.Writer, w *waits, interval, base, ceiling 
 // AMENDED (AN_AGENT_THAT_SPEAKS_PLAINLY): every line the loop says starts with its mark now (✓ ! ✗ ·), so the mark is
 // taken off before a line is compared — these seals hold the SENTENCE; the mark has seals of its own in internal/ui.
 func afterRegistration(out string) []string {
-	_, rest, _ := strings.Cut(out, "registered as node "+limitNode+"\n")
+	// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): read from the start's last line; "registered as node" is a --verbose line now. WAS: after that line.
+	_, rest, found := strings.Cut(out, "then restart with --appium URL\n")
+	if !found {
+		_, rest, _ = strings.Cut(out, "tells the farm this machine is leaving\n")
+	}
 	var lines []string
 	for _, line := range strings.Split(rest, "\n") {
 		if strings.TrimSpace(line) != "" {

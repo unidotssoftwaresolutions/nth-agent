@@ -198,6 +198,8 @@ func TestEveryReadOfTheSigningIdentityIsClassified(t *testing.T) {
 		// your team's". It is sent nowhere: no finding, no registration, no URL.
 		// WHAT_THE_FIRST_TRY_SHOWED, decision A6: classified like every other reader.
 		"wdaidentity.go": "reads the declared WDA BUNDLE ID — never the team — to judge what answers on an iPhone's WebDriverAgent port, and names it in the sentence for one that is not it: on this machine's terminal, as doctor's checks.go echoes it, and in the not-usable row and the refusals the farm reads, which already holds it (the registration declares it, and the runner sends it back as updatedWDABundleId)",
+		// AN_AGENT_ANYONE_CAN_SET_UP: classified like every other reader.
+		"steps.go": "puts the declared team and bundle id into the command doctor tells a person to copy (setup-ios, doctor, connect) — back to the person who typed them, on their own terminal, as setup.go's plan does; nothing here is sent",
 		// A_REPORT_TOO_LONG_TO_HEAR: classified like every other reader.
 		"fit.go":        "copies the registration's identity onto the fitted copy, each field cut only past the farm's own cap, into the same one exit (client.go's registration body); a Cut names the FIELD and two lengths, never a value",
 		"identities.go": "READS this Mac's code-signing identities (`security find-identity`) and each certificate's OU — the team; consumed only by the doctor check that names the certificate-code trap, printed only in the operator's own terminal, never sent",

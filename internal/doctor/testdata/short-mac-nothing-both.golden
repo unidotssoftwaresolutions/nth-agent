@@ -1,0 +1,62 @@
+✗ Android: not ready — 5 steps to go
+✗ iPhone: not ready — 6 steps to go
+This computer is set for Android phones and iPhones. To change it:
+npx nthcase-agent@latest doctor --platforms android
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Download the installer from https://nodejs.org/en/download and open it,
+     then open a new terminal.
+
+2. Install Appium and its Android and iPhone drivers
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+   → appium driver install xcuitest
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Library/Android/sdk"' >> ~/.zshrc
+   → echo 'export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"' >> ~/.zshrc
+   Then open a new terminal: it is the first one that has them.
+
+5. Install Xcode
+   Only Xcode can build the app that drives an iPhone.
+   → open "macappstore://apps.apple.com/app/xcode/id497799835"
+   → sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+   Install it from the page the first command opens, open Xcode once, then run
+   the second.
+
+6. Add your Apple ID to Xcode
+   An iPhone runs only apps that somebody signed. A free Apple ID is enough.
+   → In Xcode: Settings > Accounts, add your Apple ID, then Manage Certificates
+     > + > Apple Development.
+
+7. Build WebDriverAgent for your iPhone, and check it
+   It is the app that drives the iPhone, and it must carry your own Apple team's
+   signature.
+   → npx nthcase-agent@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner
+   → npx nthcase-agent@latest doctor --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner
+   Connect the iPhone by its cable first. The first command asks before it does
+   anything; built already? Run only the second.
+
+8. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! iOS WebDriverAgent port could not be read: this build has no way to ask what
+  is listening here
+  The agent could not tell whether this stops a run here.
+  → check by hand what holds each port: lsof -nP -iTCP -sTCP:LISTEN
+
+19 checks made, 7 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor

@@ -1,0 +1,35 @@
+✗ Android: not ready — 5 steps to go
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → winget install OpenJS.NodeJS.LTS
+   Then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor

@@ -23,9 +23,10 @@ func nodeJS(ctx context.Context, env Env, outcomes []inventory.Outcome) Check {
 		Name: "Node.js",
 		Need: "Appium is a Node.js program, and npm installs it and its drivers",
 	}
-	if !platformIsInPlay(inventory.Android, outcomes) {
+	// BOTH PLATFORMS NEED IT. WAS: asked for Android alone, so a Mac with an iPhone and no Node.js was told nothing.
+	if !env.inPlay(inventory.Android, outcomes) && !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.Android, outcomes)
+		c.Detail = "no phone was seen on this machine"
 		return c
 	}
 	path, err := env.LookPath("node")
@@ -33,6 +34,7 @@ func nodeJS(ctx context.Context, env Env, outcomes []inventory.Outcome) Check {
 		if _, appium := appiumOnPath(env); appium {
 			// Appium answered from PATH and node did not: this build cannot tell what runs it, which is not a missing node.
 			c.State = Unknown
+			c.Later = true
 			c.Detail = "node is not on PATH, and Appium is"
 			c.Remedy = "nothing, probably — run `node --version` in the terminal you start Appium from to see which one it uses"
 			return c
@@ -87,9 +89,9 @@ func androidSDK(env Env, outcomes []inventory.Outcome) Check {
 			"without it no Android session starts",
 		Limits: "this reads the agent's own environment; Appium reads the one it was started in, so start both from the same kind of terminal",
 	}
-	if !platformIsInPlay(inventory.Android, outcomes) {
+	if !env.inPlay(inventory.Android, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.Android, outcomes)
+		c.Detail = env.notSeen(inventory.Android, outcomes)
 		return c
 	}
 	if env.SDK == nil {
@@ -160,9 +162,9 @@ func java(ctx context.Context, env Env, outcomes []inventory.Outcome) Check {
 			"and finds Java through JAVA_HOME",
 		Limits: "this reads the agent's own environment; Appium reads the one it was started in, so start both from the same kind of terminal",
 	}
-	if !platformIsInPlay(inventory.Android, outcomes) {
+	if !env.inPlay(inventory.Android, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.Android, outcomes)
+		c.Detail = env.notSeen(inventory.Android, outcomes)
 		return c
 	}
 	if env.SDK == nil {

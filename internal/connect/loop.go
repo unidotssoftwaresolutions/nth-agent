@@ -17,6 +17,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/liveview"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
@@ -29,6 +30,8 @@ type Config struct {
 	// AgentVersion is what `--version` prints — a published binary's tag, or `dev`. Empty declares nothing, which
 	// is what every agent built before this field existed sends. See farm.DeclareAgentVersion.
 	AgentVersion string
+	// Platforms is which phones this computer is for, and who decided it: what the start banner says is served and left out.
+	Platforms platforms.Decision
 	// Probes produce this tick's truth — the same probes `devices` runs.
 	Probes func(ctx context.Context) []inventory.Outcome
 	// Interval is chosen AGAINST the farm's NodeTtlSeconds (30s): a third of it, so the farm gets
@@ -232,7 +235,7 @@ func Run(ctx context.Context, cfg Config) error {
 	if console == nil {
 		console = ui.NewConsole(cfg.Out, ui.Mode{})
 	}
-	narrator := &narrator{out: console, hintAfter: cfg.HintAfter, now: cfg.Now, install: cfg.Install, cloud: len(cfg.CloudDevices)}
+	narrator := &narrator{out: console, hintAfter: cfg.HintAfter, now: cfg.Now, install: cfg.Install, cloud: len(cfg.CloudDevices), platforms: cfg.Platforms}
 	if narrator.now == nil {
 		narrator.now = time.Now
 	}
@@ -643,7 +646,9 @@ func registerWithBackoff(ctx context.Context, cfg Config, narrator *narrator) er
 			// goes on as the node it is.
 			// THE START BANNER, once, at the first registration: the moment the agent knows whether a newer release is out.
 			narrator.banner(cfg, confirmed.NewerAgentVersion, outcomes)
-			narrator.good("registered as node %s", cfg.NodeID)
+			if narrator.out.Verbose { // the banner says the agent is connected; which node it is, is a detail
+				narrator.good("registered as node %s", cfg.NodeID)
+			}
 			narrator.connected()
 			if confirmed.NodeID != "" && !strings.EqualFold(confirmed.NodeID, cfg.NodeID) {
 				narrator.problem(ui.Problem{Level: ui.LevelLook,
@@ -756,17 +761,18 @@ type narrator struct {
 	hinted      map[inventory.Platform]bool
 	driverWasUp *bool
 	wdaSaid     bool
-	identities  identityState   // what answers on each iPhone's WebDriverAgent port (wdaidentity.go)
-	saidDown    bool            // the reports now declare TunnelDown, and that was said
-	leftOutSaid map[string]bool // each left-out phone is named once per run (sayLeftOut)
-	notesSaid   map[string]said // each device note said, while it stays true (sayNotes)
-	newerSaid   string          // the newer release last said (newerRelease), so each is said once
-	saidAnswer  string          // the line last said for an answer the farm did not take a call with (sayOnChange); "" = none
-	install     Install         // how this agent was started: every command it says is spelled from it (Config.Install)
-	bannerSaid  bool            // the start banner is said once, at the first registration
-	pending     []func()        // what the drive path said before the banner, said right after it (later)
-	cloud       int             // the BrowserStack devices this agent offers beside its own (Config.CloudDevices)
-	appiumAsked bool            // where Appium listens was asked, the first time it answered (Driver.AlsoListensOn)
+	identities  identityState      // what answers on each iPhone's WebDriverAgent port (wdaidentity.go)
+	saidDown    bool               // the reports now declare TunnelDown, and that was said
+	leftOutSaid map[string]bool    // each left-out phone is named once per run (sayLeftOut)
+	notesSaid   map[string]said    // each device note said, while it stays true (sayNotes)
+	newerSaid   string             // the newer release last said (newerRelease), so each is said once
+	saidAnswer  string             // the line last said for an answer the farm did not take a call with (sayOnChange); "" = none
+	install     Install            // how this agent was started: every command it says is spelled from it (Config.Install)
+	bannerSaid  bool               // the start banner is said once, at the first registration
+	pending     []func()           // what the drive path said before the banner, said right after it (later)
+	cloud       int                // the BrowserStack devices this agent offers beside its own (Config.CloudDevices)
+	platforms   platforms.Decision // which phones this computer is for (Config.Platforms)
+	appiumAsked bool               // where Appium listens was asked, the first time it answered (Driver.AlsoListensOn)
 }
 
 // clean is a line's text made fit for a terminal: an error in it folded to one line first (its text can be a farm's or a
@@ -882,7 +888,8 @@ func (n *narrator) refused(err error) {
 }
 
 // banner is the start of a run, said once, at the first registration, in at most six lines: the version and whether a
-// newer one is out, where this agent is connected and as which node, what this machine can serve, and how to stop it.
+// newer one is out, where this agent is connected, what this machine serves, what it leaves out and why, and how to stop it.
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): the node's id is a detail, said with --verbose. WAS: on every start.
 func (n *narrator) banner(cfg Config, newer string, outcomes []inventory.Outcome) {
 	if n.bannerSaid {
 		return
@@ -897,14 +904,19 @@ func (n *narrator) banner(cfg Config, newer string, outcomes []inventory.Outcome
 	if newer != "" && olderThan(cfg.AgentVersion, newer) {
 		release = m.Look("· v" + strings.TrimPrefix(newer, "v") + " is out — how to update is below")
 	}
-	var serves, notHere []string
+	var serves, leftOut []string
 	for _, o := range outcomes {
+		phones := platforms.Phones(o.Platform())
 		switch {
 		case o.NotHereBecause() != "":
-			// A PLATFORM THIS SYSTEM CANNOT SERVE — iOS on Windows — said once, here, and never as a problem.
-			notHere = append(notHere, platformName(o.Platform())+": "+o.NotHereBecause())
+			// A PLATFORM THIS SYSTEM CANNOT SERVE — iPhones without a Mac — said once, here, and never as a problem.
+			leftOut = append(leftOut, phones+" — "+o.NotHereBecause())
 		case !o.IsNotAsked():
-			serves = append(serves, platformName(o.Platform()))
+			serves = append(serves, phones)
+		case cfg.Platforms.By == platforms.Told:
+			leftOut = append(leftOut, phones+" — this computer is set for "+cfg.Platforms.Phones()+m.Dim(" · to change it: "+n.install.Line("doctor "+platforms.Flag+" both")))
+		default:
+			leftOut = append(leftOut, phones+" — skipped for this run (--skip)")
 		}
 	}
 	if n.cloud > 0 {
@@ -912,18 +924,22 @@ func (n *narrator) banner(cfg Config, newer string, outcomes []inventory.Outcome
 	}
 	served := strings.Join(serves, ", ")
 	if served == "" {
-		served = "nothing — every platform is skipped (--skip)"
+		served = "nothing"
 	}
-	for _, line := range notHere {
-		served += m.Dim(" · " + line)
+	node := ""
+	if n.out.Verbose {
+		node = m.Dim(" · node " + clean("%s", cfg.NodeID))
 	}
 	label := func(name string) string { return m.Dim(fmt.Sprintf("%-10s", name)) }
-	n.out.Say(
-		"nth-agent "+clean("%s", version)+" "+release,
-		label("Farm")+clean("%s", cfg.Client.BaseURL)+m.Dim(" · node "+clean("%s", cfg.NodeID)),
-		label("Serves")+served,
-		label("Stop")+"Ctrl-C "+m.Dim("— hands the phones back and tells the farm this machine is leaving"),
-	)
+	lines := []string{
+		"nth-agent " + clean("%s", version) + " " + release,
+		label("Farm") + clean("%s", cfg.Client.BaseURL) + node,
+		label("Serves") + served,
+	}
+	for _, each := range leftOut {
+		lines = append(lines, label("Left out")+each)
+	}
+	n.out.Say(append(lines, label("Stop")+"Ctrl-C "+m.Dim("— hands the phones back and tells the farm this machine is leaving"))...)
 	for _, say := range n.pending {
 		say()
 	}
@@ -980,9 +996,14 @@ func (n *narrator) narrateOutcomes(outcomes []inventory.Outcome) {
 		switch {
 		case o.IsAnswered():
 			line := fmt.Sprintf("%s: %d usable, %d attached but unusable", platformName(o.Platform()), len(o.Offerable()), len(o.Unusable()))
-			if len(o.Offerable()) > 0 {
+			// AT THE START, a platform with no phone, or whose phones the headline just counted, is a detail (--verbose).
+			// Every later change is said.
+			known := n.last == nil && (len(o.Offerable())+len(o.Unusable()) == 0 || len(o.Unusable()) == 0 && n.driverWasUp != nil && *n.driverWasUp)
+			switch {
+			case known && !n.out.Verbose:
+			case len(o.Offerable()) > 0:
 				n.good("%s", line)
-			} else {
+			default:
 				n.say("%s", line)
 			}
 			for _, u := range o.Unusable() {
@@ -991,15 +1012,24 @@ func (n *narrator) narrateOutcomes(outcomes []inventory.Outcome) {
 			}
 		case o.IsCouldNotAsk():
 			n.problem(ui.Problem{Level: ui.LevelLook, What: fmt.Sprintf("%s: could not check — %s", platformName(o.Platform()), o.Reason()),
-				Why: fmt.Sprintf("No %s phone on this machine is listed or offered until this is fixed.", platformName(o.Platform())),
+				Why: n.whyCouldNotCheck(o.Platform()),
 				Do:  o.Remedy()})
 		case o.NotHereBecause() != "":
 			// Said once, in the banner.
 		default:
-			n.say("%s: not checked on this host", platformName(o.Platform()))
+			// Said once, in the banner, with who decided it.
 		}
 	}
 	n.last = outcomes
+}
+
+// whyCouldNotCheck is what a platform that could not be asked about means here: what stops its phones on a computer set for
+// them, and a thing to look at only if they are tested here when nobody said so.
+func (n *narrator) whyCouldNotCheck(p inventory.Platform) string {
+	if !n.platforms.Decided() {
+		return "This matters only if you test " + platforms.Phones(p) + " on this computer."
+	}
+	return fmt.Sprintf("No %s phone on this machine is listed or offered until this is fixed.", platformName(p))
 }
 
 // sayLeftOut names, ONCE per phone per run, each phone a probe saw and did not offer because it is not on this machine's
@@ -1138,7 +1168,9 @@ func (n *narrator) driverUp(outcomes []inventory.Outcome) {
 		n.driverWasUp = &up
 		n.later(func() {
 			n.ready(outcomes)
-			n.good("the drive path is ready — offerable devices are now registered for leasing")
+			if n.out.Verbose { // the headline above says it in the customer's words
+				n.good("the drive path is ready — offerable devices are now registered for leasing")
+			}
 		})
 	}
 }

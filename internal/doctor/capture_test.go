@@ -25,7 +25,7 @@ func withCapture(t *testing.T) Report {
 
 func TestCaptureIsStatedAfterTheChecksAndWrappedToTheDoctorsWidth(t *testing.T) {
 	r := withCapture(t)
-	out := render(t, r, Options{})
+	out := render(t, r, Options{Why: true}) // AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): every check is --why's. WAS: Options{}.
 	at := strings.Index(out, "network capture: ON")
 	if at < 0 {
 		t.Fatalf("doctor must state capture:\n%s", out)

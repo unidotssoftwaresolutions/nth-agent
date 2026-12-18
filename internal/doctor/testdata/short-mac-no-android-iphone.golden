@@ -1,0 +1,45 @@
+· Android: not set up on this computer — only needed for Android phones
+✗ iPhone: not ready — 5 steps to go
+This computer is set for iPhones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Appium and its iPhone driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install xcuitest
+
+2. Install Xcode
+   Only Xcode can build the app that drives an iPhone.
+   → open "macappstore://apps.apple.com/app/xcode/id497799835"
+   → sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+   Install it from the page the first command opens, open Xcode once, then run
+   the second.
+
+3. Add your Apple ID to Xcode
+   An iPhone runs only apps that somebody signed. A free Apple ID is enough.
+   → In Xcode: Settings > Accounts, add your Apple ID, then Manage Certificates
+     > + > Apple Development.
+
+4. Build WebDriverAgent for your iPhone, and check it
+   It is the app that drives the iPhone, and it must carry your own Apple team's
+   signature.
+   → npx nthcase-agent@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner
+   → npx nthcase-agent@latest doctor --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner
+   Connect the iPhone by its cable first. The first command asks before it does
+   anything; built already? Run only the second.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! iOS WebDriverAgent port could not be read: this build has no way to ask what
+  is listening here
+  The agent could not tell whether this stops a run here.
+  → check by hand what holds each port: lsof -nP -iTCP -sTCP:LISTEN
+
+19 checks made, 5 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor

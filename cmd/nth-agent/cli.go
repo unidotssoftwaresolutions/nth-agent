@@ -45,11 +45,14 @@ var verbs = []verbSpec{
 	// --no-color on every command that prints for a person (AN_AGENT_THAT_SPEAKS_PLAINLY): the agent's one voice is coloured
 	// on a terminal, and a person may always answer that question directly.
 	{Name: "devices", Flags: []flagSpec{{Name: "--json"}, {Name: "--skip", TakesValue: true}, {Name: "--offer-uncabled-devices"}, {Name: "--no-color"}}},
-	// doctor takes --appium so it can probe the endpoint a person WOULD pass to connect; it never guesses one.
+	// doctor takes --appium so it can probe the endpoint a person WOULD pass to connect; with none it asks Appium's own
+	// default, 127.0.0.1:4723, and says so (AN_AGENT_ANYONE_CAN_SET_UP).
 	// It takes --ios-wda-bundle-id for the same reason: the provisioning-profile check asks about the bundle id a
 	// person WOULD sign with, and a diagnostic that guesses one would answer about a phone nobody is running.
 	{Name: "doctor", Flags: []flagSpec{
 		{Name: "--json"}, {Name: "--skip", TakesValue: true}, {Name: "--appium", TakesValue: true},
+		// WHICH PHONES THIS COMPUTER IS FOR, kept from then on (platformscmd.go): on the two commands that ask.
+		{Name: "--platforms", TakesValue: true},
 		{Name: "--ios-wda-bundle-id", TakesValue: true}, {Name: "--offer-uncabled-devices"},
 		// …and the TEAM, because "is there a profile for this bundle id" is half a question: the profile must also
 		// belong to the team the build runs as, and a check that answered the half claimed the whole.
@@ -93,6 +96,7 @@ var verbs = []verbSpec{
 	{Name: "connect", Flags: []flagSpec{
 		{Name: "--farm", TakesValue: true}, {Name: "--appium", TakesValue: true},
 		{Name: "--token", TakesValue: true}, {Name: "--skip", TakesValue: true},
+		{Name: "--platforms", TakesValue: true},
 		// ONLY PHONES ON THIS MACHINE'S USB CABLE ARE OFFERED unless this is given: phones reached over Wi-Fi or the network
 		// are named as left out (A_MACHINE_THAT_STAYS_THE_CUSTOMERS, decision 1). An emulator running on this machine is
 		// offered without it (AN_AGENT_THAT_DRIVES_ANDROID_ON_ANY_MACHINE): it is the person's own virtual device.
@@ -222,7 +226,7 @@ func parse(args []string, table []verbSpec, stdout, stderr io.Writer) (*invocati
 		spec := verb.flag(rest[i])
 		if spec == nil {
 			refuse(stderr, asksNoColor(args), ui.Problem{What: fmt.Sprintf("unknown option %q", rest[i]), Why: nothingRan,
-				Do: "use an option " + verb.Name + " takes — the usage below lists them"})
+				Do: verb.takes()})
 			fmt.Fprintf(stderr, "\n%s", usage())
 			return nil, exitMistake
 		}
@@ -235,7 +239,7 @@ func parse(args []string, table []verbSpec, stdout, stderr io.Writer) (*invocati
 		// after typing --farm). Name the flag; it is a mistake, not a question.
 		if i+1 >= len(rest) || strings.TrimSpace(rest[i+1]) == "" {
 			refuse(stderr, asksNoColor(args), ui.Problem{What: spec.Name + " needs a value", Why: nothingRan,
-				Do: "put its value after it, as the usage below shows"})
+				Do: "put its value after it: " + command.Line(verb.Name+" "+spec.Name+" VALUE")})
 			fmt.Fprintf(stderr, "\n%s", usage())
 			return nil, exitMistake
 		}
@@ -249,6 +253,18 @@ func parse(args []string, table []verbSpec, stdout, stderr io.Writer) (*invocati
 		return nil, exitMistake
 	}
 	return inv, -1
+}
+
+// takes is the options this verb takes, for somebody who typed one it does not.
+func (v *verbSpec) takes() string {
+	if len(v.Flags) == 0 {
+		return v.Name + " takes no options: " + command.Line(v.Name)
+	}
+	names := make([]string, len(v.Flags))
+	for i, f := range v.Flags {
+		names[i] = f.Name
+	}
+	return v.Name + " takes " + strings.Join(names, ", ")
 }
 
 func (v *verbSpec) subcommand(name string) *subcommandSpec {

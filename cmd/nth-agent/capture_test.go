@@ -220,14 +220,19 @@ func readmeSection(t *testing.T, heading string) string {
 	return heading + rest
 }
 
-func helpCaptureSection(t *testing.T) string {
+// captureReference is what the README's "Every option, in full" says about capture.
+//
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): the text is the one --help printed, word for word, in the README now; --help is one
+// screen and points there. WAS: read out of usage().
+func captureReference(t *testing.T) string {
 	t.Helper()
-	start := strings.Index(usage(), "network capture — OFF until you turn it on here")
-	end := strings.Index(usage(), "Exit code 0 means")
+	reference := readmeSection(t, "## Every option, in full")
+	start := strings.Index(reference, "network capture — OFF until you turn it on here")
+	end := strings.Index(reference, "Exit code 0 means")
 	if start < 0 || end < start {
-		t.Fatal("--help has no network capture section")
+		t.Fatal("the README's option reference has no network capture section")
 	}
-	return usage()[start:end]
+	return reference[start:end]
 }
 
 func TestEveryCaptureTextSaysTheSixThings(t *testing.T) {
@@ -254,7 +259,7 @@ func TestEveryCaptureTextSaysTheSixThings(t *testing.T) {
 		"disable":                           capture.DisableSummary(capture.DisableResult{CAName: "NthCase agent CA — bench-mac"}, "/x/ca"),
 		"a phone that could not be reached": capture.Unreachable("R5CT30ABCDE", "127.0.0.1:41234"),
 		"the README section":                readmeSection(t, "## Network capture — off until you turn it on"),
-		"--help":                            helpCaptureSection(t),
+		"the README's option reference":     captureReference(t),
 	}
 	for name, text := range texts {
 		text = fold(text)
@@ -268,7 +273,9 @@ func TestEveryCaptureTextSaysTheSixThings(t *testing.T) {
 	}
 }
 
-// THE PROMISE IS ONE SENTENCE IN THREE PLACES: README, --help and doctor say capture.ThePromise, word for word — doctor up
+// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): the help's copy is in the README's option reference now, beside the README's own.
+//
+// THE PROMISE IS ONE SENTENCE IN THREE PLACES: README, its option reference and doctor say capture.ThePromise, word for word — doctor up
 // to where it would say SixThings' key, backups, year and removal a second time (AN_AGENT_THAT_KNOWS_IT_IS_OLD item 3), and
 // those it says once, in SixThings, which it prints just before.
 func TestThePromiseIsTheSameInTheReadmeHelpAndDoctor(t *testing.T) {
@@ -289,7 +296,7 @@ func TestThePromiseIsTheSameInTheReadmeHelpAndDoctor(t *testing.T) {
 	customer = strings.ReplaceAll(customer, "{{PACKAGE}}", packageName(t))
 	for name, text := range map[string]string{
 		"the README (the half customers read)": customer,
-		"--help":                               usage(),
+		"the README's option reference":        strings.ReplaceAll(captureReference(t)+readmeSection(t, "## Every option, in full"), "{{PACKAGE}}", packageName(t)),
 	} {
 		if !strings.Contains(fold(text), promise) {
 			t.Errorf("%s does not say the promise as written:\n%s", name, capture.ThePromise())

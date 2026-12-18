@@ -50,11 +50,11 @@ func TestOnWindowsConnectSaysOnceThatIOSNeedsAMac(t *testing.T) {
 		t.Fatalf("run: %v", err)
 	}
 	text := out.String()
-	if strings.Count(text, "iOS: needs a Mac") != 1 || !strings.Contains(text, "Serves    Android · iOS: needs a Mac\n") {
+	if strings.Count(text, "needs a Mac") != 1 || !strings.Contains(text, "Serves    Android phones\nLeft out  iPhones — needs a Mac\n") {
 		t.Fatalf("the banner says once that iOS needs a Mac:\n%s", text)
 	}
 	for _, line := range strings.Split(text, "\n") {
-		if strings.Contains(line, "iOS") && (strings.HasPrefix(line, "✗") || strings.HasPrefix(line, "!") || strings.Contains(line, "not checked")) {
+		if (strings.Contains(line, "iOS") || strings.Contains(line, "iPhone")) && (strings.HasPrefix(line, "✗") || strings.HasPrefix(line, "!") || strings.Contains(line, "not checked")) {
 			t.Fatalf("iOS on Windows is never said as a problem: %q in\n%s", line, text)
 		}
 	}
@@ -67,7 +67,7 @@ func TestOnWindowsConnectSaysOnceThatIOSNeedsAMac(t *testing.T) {
 func TestConnectWritesThePlatformsAsAPersonWritesThem(t *testing.T) {
 	_, server := newStubFarm(t)
 	var out strings.Builder
-	if err := connect.Run(context.Background(), config(server, &out, 2)); err != nil {
+	if err := connect.Run(context.Background(), verbose(config(server, &out, 2))); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	text := out.String()

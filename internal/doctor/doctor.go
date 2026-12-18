@@ -17,10 +17,12 @@ import (
 	"context"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/capture"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/liveview"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/localconn"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 	"net"
 	"os"
@@ -89,10 +91,32 @@ type Check struct {
 	// WebDriverAgent project's stored team is overridden by the DEVELOPMENT_TEAM both real builds pass on the
 	// command line); an advisory nobody can justify is a blocker somebody hid.
 	Advisory bool `json:"advisory,omitempty"`
+	// Platform is the platform this check is about, "" when it is about both (Node.js, Appium).
+	Platform inventory.Platform `json:"platform,omitempty"`
+	// OnlyIf is said of a check nothing here asked for yet — no choice was made, and no phone of its platform was seen:
+	// "needed only if you test iPhones". Such a check stops nothing (Advisory), and is never called missing from a run
+	// (AN_AGENT_ANYONE_CAN_SET_UP).
+	OnlyIf string `json:"onlyIf,omitempty"`
+	// Later says this asks nothing of a person NOW: the port of an iPhone that is not attached, the log level of an Appium
+	// that is not running, a fact another step already settles. The short report leaves it to --why.
+	Later bool `json:"later,omitempty"`
+
+	// rightTeam is the team a profile here belongs to when it is not the one declared, and portTaken an Appium endpoint
+	// held by a program the agent will not use: the two answers whose step is not their check's usual one (steps.go).
+	rightTeam string
+	portTaken bool
 }
 
 // Report is every check, in the order they matter.
 type Report struct {
+	// Platforms is each platform in a line: whether this computer is ready to test it (platforms.go).
+	Platforms []PlatformLine `json:"platforms,omitempty"`
+	// DecidedBy is who said which platforms this computer is for: you, skip, system, or attached when nobody did.
+	DecidedBy platforms.By `json:"decidedBy,omitempty"`
+	// Steps is what to do about it, in the order to do it (steps.go).
+	Steps []Step `json:"steps,omitempty"`
+	// Next is the one command that comes next, "" while there are steps to do.
+	Next   string  `json:"next,omitempty"`
 	Checks []Check `json:"checks"`
 	// Capture is network capture on this machine (capture.ReadStatus) — not a requirement for a run, so not a check: it is
 	// stated after the checks, and never counted among what stops a run. nil = not read.
@@ -114,6 +138,9 @@ func (r Report) Blocking() []Check {
 
 // Env is what the checks are allowed to observe. Every member READS; none of them changes the machine.
 type Env struct {
+	// Platforms is which phones this computer is for, and who decided it. The zero value is undecided: what is attached
+	// then says what is needed.
+	Platforms platforms.Decision
 	// LookPath resolves a binary on PATH (os/exec.LookPath).
 	LookPath func(string) (string, error)
 	// Run executes a read-only command and returns its combined output. Used ONLY for version/inventory reads.
@@ -167,8 +194,10 @@ type Env struct {
 	// say they could not tell.
 	SDK *android.Where
 
-	// AppiumURL is what the person told us, or empty. We do not guess one.
+	// AppiumURL is what the person told us, or empty: the endpoint check then looks on DefaultAppiumURL, and says so.
 	AppiumURL string
+	// AppiumFromEnvironment: it came from NTH_AGENT_APPIUM, so connect finds it without the flag.
+	AppiumFromEnvironment bool
 	// System is the system this agent runs on (runtime.GOOS), so an install step is said in the words of THIS machine:
 	// brew on a Mac, the step that works on any distribution on Linux (AN_AGENT_THAT_SPEAKS_PLAINLY). Empty says both.
 	System string

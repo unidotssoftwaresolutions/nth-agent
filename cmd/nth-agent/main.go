@@ -41,170 +41,32 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
-// TWO_SURFACES_ONE_KEY — the two lines below that set a credential are FLUSH LEFT, and that is a decision.
-//
-// A command in a help text exists to be copied, and both of them are already 115 and 139 columns; indented to
-// the description column they would be 148 and 172, which wraps in an ordinary terminal — and a WRAPPED command
-// is one a person copies in two halves and gets wrong, which is this slice's whole subject. Leading spaces are
-// harmless to a shell, so indentation is not unsafe; it is just worse here. The README shows the identical two
-// lines inside fenced blocks, and TestBothSurfacesTellOneStoryAboutSettingACredential is what keeps them
-// identical rather than merely similar.
+// THE HELP IS ONE SCREEN (AN_AGENT_ANYONE_CAN_SET_UP): each command in a line, the three options used most, the command to
+// start with, and where the rest is. WAS: 140 lines, every option of every command with its security argument, which a
+// person with a question about one command had to find it in. That text is the README's "Every option, in full", and
+// readme_test.go holds every option of the table to it.
 const usageTemplate = `nth-agent — the NthCase device agent.
 
-Usage:
-  {{RUN}} devices          what is attached here, what is not, and what to do about it
-  {{RUN}} devices --json   the same facts, machine-readable
-  {{RUN}} connect          register this machine with your NthCase cloud and keep it updated
-  {{RUN}} doctor           what this machine needs to run tests, what it has, and what to do
-  {{RUN}} doctor --json    the same facts, machine-readable
-  {{RUN}} setup-ios        the one-time WebDriverAgent build a real iPhone needs, on this machine
-  {{RUN}} upload           put a build on your BrowserStack account and print the id connect needs
-  {{RUN}} capture ...      network capture on this machine: enable, setup [SERIAL], disable (see below)
-  {{RUN}} notices          the third-party licences this program carries (THIRD_PARTY_NOTICES.txt)
-  {{RUN}} --help | -h      this text (exit 0); --version prints the build version and where the notices are (exit 0)
+Usage: {{RUN}} COMMAND
 
-flags (both commands):
-  --skip PLATFORM   do not ask about this platform on this machine (repeatable, comma-ok: android, ios).
-                    The platform reports "not asked" — a deliberate decision, not a failure.
-  --offer-uncabled-devices   offer phones reached over Wi-Fi or the network too (devices, doctor, connect).
-                    Without it, only phones on this machine's USB cable, and the Android emulators
-                    running on this machine, are offered.
+  doctor      is this computer ready for your tests, and what to do if it is not
+  connect     offer this computer's phones to your workspace, until you stop it
+  devices     which phones are attached, and which can be used
+  setup-ios   build the app that drives a real iPhone, once (on a Mac)
+  upload      put a build on your BrowserStack account
+  capture     network capture on this computer: enable, setup [SERIAL], disable
+  notices     the licences of the code inside this program
 
-connect flags:
-  --farm URL      optional: the farm's base URL (or NTH_AGENT_FARM); with neither, https://farm.nthcase.com.
-                  Must be https:// — plain http would send your workspace token in cleartext; http is
-                  allowed only for exactly localhost or a loopback address, and never through a proxy.
-  --appium URL    the LOCAL Appium endpoint next to your devices (or NTH_AGENT_APPIUM). With it, your
-                  usable devices are registered for real runs and driven through an outbound tunnel.
-                  A PREREQUISITE, AND IT STAYS ONE (decided 2026-08-23): you install Appium and start
-                  it yourself, on this computer's own address only: appium --address 127.0.0.1. We do
-                  not put software we do not own on hardware we do not own — so the agent reports what
-                  is missing instead. Run '{{RUN}} doctor' to see exactly what this machine needs.
-                  Without this flag the agent reports device health only.
-  --token TOKEN   the workspace agent token (or NTH_AGENT_TOKEN). TWO EXPOSURES, and they are different:
-                  passing --token puts the value in argv, visible to every process on this machine
-                  (ps) for as long as the agent runs; typing NTH_AGENT_TOKEN=... inline before the
-                  command writes it verbatim into your shell's HISTORY FILE, which outlives the
-                  process, the terminal and the reboot. The second is longer-lived, so "prefer the
-                  variable" on its own would be poor advice. This form avoids both, and says on screen
-                  what it is asking for so it cannot be mistaken for your machine's login password:
-printf 'workspace agent token: ' && read -rs NTH_AGENT_TOKEN && echo && export NTH_AGENT_TOKEN  # paste this line ALONE
-                  The token is never written to disk or into any output.
+The options used most:
+  --platforms android|iphone|both   the phones this computer is for; it is kept
+  --appium URL                      where your Appium answers
+  --why                             doctor's every check, and the reason for it
 
-BrowserStack — YOUR account, and the key never leaves this machine:
-  --browserstack-user NAME   your BrowserStack username (or NTH_AGENT_BROWSERSTACK_USER).
-  --browserstack-device SPEC  a device to offer, as "Name|OsVersion" — e.g. "Google Pixel 9|15.0" (or
-                             NTH_AGENT_BROWSERSTACK_DEVICE). REPEATABLE: pass it once per device. Checked
-                             against your account's own device list at startup, which costs nothing and
-                             starts no session; a device your account does not offer is refused here,
-                             naming the ones it does. You name them rather than us publishing your whole
-                             catalogue: an account offers around a hundred devices and a Devices screen
-                             of a hundred rows is worse than one with the handful you use.
-  --browserstack-app ID      the build to run: a bs://… id from an upload, or a custom_id you gave one
-                             (or NTH_AGENT_BROWSERSTACK_APP). REQUIRED whenever the two above are set —
-                             BrowserStack runs its own devices, so the build must already be in their
-                             storage; there is no adb and nothing for us to install. Not a secret.
-  --browserstack-key KEY     your BrowserStack access key (or NTH_AGENT_BROWSERSTACK_KEY). TWO EXPOSURES,
-                             and they are different: passing --browserstack-key puts the value in
-                             argv, visible to every process on this machine (ps) for as long as the
-                             agent runs; typing NTH_AGENT_BROWSERSTACK_KEY=... inline before the command
-                             writes it verbatim into your shell's HISTORY FILE, which outlives the
-                             process, the terminal and the reboot. The second is longer-lived, so
-                             "prefer the variable" on its own would be poor advice.
-                             This form avoids both, and says on screen what it is asking for so it
-                             cannot be mistaken for your machine's login password:
-printf 'BrowserStack access key: ' && read -rs NTH_AGENT_BROWSERSTACK_KEY && echo && export NTH_AGENT_BROWSERSTACK_KEY  # paste this line ALONE
-                             THE COMMENT IS THE WARNING AND IT IS ON THE LINE: 'read' takes whatever
-                             follows it as the value, so pasting this together with the next line
-                             makes THAT LINE your key. Measured on a person, 2026-09-03. The prompt
-                             comes from 'printf' rather than from 'read' because no one 'read' serves
-                             both shells — zsh wants read -rs "VAR?...", which bash rejects as "not a
-                             valid identifier", and bash wants read -rsp "..." VAR, which zsh rejects
-                             with "-p: no coprocess".
-                             The key is read here, merged into the session request this agent sends,
-                             and never written to disk, never narrated, and never sent to the
-                             platform — the platform supplies only a method, a path, a body and a
-                             content type, so there is nowhere for it to go.
-                             With BOTH set, the drive tunnel replays against BrowserStack's hub
-                             instead of your local Appium. With neither, nothing changes. The devices
-                             offered are the ones you name with --browserstack-device, above.
+Start with:
+  {{RUN}} doctor
 
-iOS real devices — THE SIGNATURE BELONGS TO THIS MACHINE:
-  --ios-team-id TEAM          your Apple Developer Team id (or NTH_AGENT_IOS_TEAM_ID). A free Personal
-                              Team works.
-  --ios-wda-bundle-id ID      the WebDriverAgent bundle id registered to that team (or
-                              NTH_AGENT_IOS_WDA_BUNDLE_ID), e.g. com.example.WebDriverAgentRunner.
-  --ios-signing-id NAME       the signing identity name (or NTH_AGENT_IOS_SIGNING_ID). Defaults to
-                              "Apple Development", which is what a Personal Team's certificate is called.
-
-  --keep-wda-warm         after a run, WebDriverAgent keeps running on your phone (that is what makes the
-                          next run start in about a fifth of the time, and why the phone shows "Automation
-                          Running"). By DEFAULT this agent stops it once nothing has used it for five
-                          minutes — never while a session is attached. Pass this to keep it up instead.
-  --wda-idle-after DUR    change that window (e.g. 30s, 2m). Ignored with --keep-wda-warm.
-
-  Driving a real iPhone means building and SIGNING WebDriverAgent on THIS machine, and the identity
-  that does it belongs to this machine — not to the platform, which holds only its own. Declare both
-  the team and the bundle id and your iPhones are offered for runs; declare neither and they are
-  reported as attached and NOT offered, with the reason, instead of being offered as phones nothing
-  can drive. Run '{{RUN}} doctor --ios-wda-bundle-id ID' to see whether the provisioning
-  profile that build needs is in place.
-
-setup-ios — the one-time build, so you do not have to assemble it from a log:
-  {{RUN}} setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID [--udid UDID]
-
-  It builds Appium's OWN WebDriverAgent project for one attached iPhone with your team, using the
-  xcodebuild flags Appium does not pass. It states exactly what it will do — including that Apple
-  will REGISTER THAT PHONE against your developer account — prints the full command, and waits for
-  you to type yes. Nothing is installed on this machine and nothing outside the build's output
-  directory is written. On failure it shows xcodebuild's own error, not an exit code.
-
-upload — how a build gets into your BrowserStack account, so connect has an id to name:
-  {{RUN}} upload --file ./app/build/outputs/apk/release/app-release.apk
-
-  It needs your BrowserStack credentials and nothing else: no farm, no workspace token. It prints the bs://
-  id and the exact command to use it with, because an id nobody knows what to do with is half a fix.
-
-  --file PATH      THIS AGENT reads the bytes and sends them. The build stays on your side of the network —
-                   use this for anything not published on the public internet, which is every pre-release
-                   build behind a NAT or a VPN. Accepted: .apk, .aab, .xapk, .ipa, up to 1 GB. The path,
-                   the shape and the size are checked here, before the upload, so a mistake costs a second
-                   rather than the whole transfer.
-  --url URL        BROWSERSTACK fetches the address themselves. It must be reachable FROM THEIR NETWORK, not
-                   from this machine — a build served by a local HTTP server on your laptop works in your
-                   browser and fails here, which is exactly the assumption worth stating out loud.
-  --custom-id NAME your own name for the build, echoed back and usable in --browserstack-app instead of the
-                   hash. Uploading again with the same one repoints it at the new build, which is what makes
-                   repeat runs traceable in their dashboard.
-
-  Exactly one of --file and --url. Neither is not "upload nothing" — the agent says which one is missing.
-
-  --udid UDID              which phone (only needed when more than one iPhone is attached)
-  --wda-project PATH       a WebDriverAgent.xcodeproj elsewhere than Appium's default location
-  --derived-data-path PATH where to build (default: beside this agent's own state)
-  --yes                    answer the question in advance; without it you are asked
-
-network capture — OFF until you turn it on here, set up each phone, and a scenario asks for it:
-  {{RUN}} capture enable          says what capture does, asks you to type ENABLE, then makes this machine's CA
-  {{RUN}} capture setup [SERIAL]  copies the CA's certificate to a test phone, says how to install it, and checks
-  {{PAD}}                         that the phone's browser trusts it
-  {{RUN}} capture disable         hands every phone back, deletes the CA's key and every capture file here
-  During a capture run the WHOLE phone's traffic, not only the app's, goes through this machine — use a test phone.
-  Only debug builds that trust user certificates can be read. Everything is masked on this machine before it is
-  sent, and masked again when it reaches us; we keep what arrives with the run for one hour, and nothing raw is
-  ever kept on this machine. The agent never sends the capture CA's key anywhere and keeps it out of backups, though
-  a backup made before that, or by a tool that ignores it, may still hold a copy. The CA lasts one year. To turn it
-  all off: {{RUN}} capture disable, then remove the certificate on the phone (on a Samsung, in both places).
-
-  nth-agent never signs or re-signs your apps, and never touches your signing certificates or keychain. When you
-  turn on network capture, it makes one certificate authority of its own, on this machine, used only to stand in
-  for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to
-  trust it. The agent never sends its private key anywhere and keeps it out of backups (a backup made before that,
-  or by a tool that ignores it, may still hold a copy); it lasts one year, and you can remove it any time
-  ({{RUN}} capture disable, then delete the certificate on the phone).
-
-Exit code 0 means at least one probe established the truth (zero devices is a true answer).
-Exit code 1 means no probe could answer — which is not the same as "nothing is attached".
+Every option, and what the agent sends and keeps:
+  https://www.npmjs.com/package/nthcase-agent
 `
 
 // probeTimeout bounds EACH probe — one budget each, not one shared (see withDeadline). A hung daemon
@@ -230,16 +92,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runSetupIos(inv, stdin, stdout, stderr, execRunner)
 	}
 	if inv.Verb == "upload" {
-		return runUpload(inv, farm.TerminalWriter(stdout), farm.TerminalWriter(stderr)) // the hub's words, fit for a terminal
+		return runUpload(inv, func() string { return askBrowserStackKey(stdin, stdout) }, farm.TerminalWriter(stdout), farm.TerminalWriter(stderr)) // the hub's words, fit for a terminal
 	}
 	if inv.Verb == "connect" {
-		return runConnect(inv, stdout, stderr)
+		return runConnect(inv, stdin, stdout, stderr)
 	}
 	if inv.Verb == "capture" {
 		return runCapture(inv, stdin, stdout, stderr, realCaptureSeams())
 	}
 	if inv.Verb == "doctor" {
-		return runDoctor(inv, stdout, stderr)
+		return runDoctor(inv, stdin, stdout, stderr)
 	}
 	if inv.Verb == "notices" {
 		return runNotices(stdout)
@@ -248,11 +110,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func runDevices(inv *invocation, stdout, stderr io.Writer) int {
-	skip, err := connect.ParseSkip(inv.Values["--skip"])
-	if err != nil {
-		refuse(stderr, inv.Bools["--no-color"], skipMistake(err))
-		return exitMistake
+	// devices answers what is attached, and asks nothing: the choice doctor or connect kept scopes it (platformscmd.go).
+	decision, code := choosePlatforms(inv, choosing{out: stdout, errOut: stderr})
+	if code >= 0 {
+		return code
 	}
+	skip := decision.Skips()
+	var err error
 
 	// ONE DEADLINE EACH, not one shared between them. A single context created here was a single
 	// budget: a slow adb spent the iOS probe's allowance, so the second probe could be cut short by
@@ -269,7 +133,7 @@ func runDevices(inv *invocation, stdout, stderr io.Writer) int {
 		err = render.JSON(stdout, outcomes, liveView)
 	} else {
 		// DRESSED HERE, the only place that knows both the real stdout and what the person typed (internal/ui).
-		err = render.Styled(stdout, ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]}), outcomes, liveView)
+		err = render.StyledFor(stdout, ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]}), decision, outcomes, liveView)
 	}
 	if err != nil {
 		refuse(stderr, inv.Bools["--no-color"], reportNotWritten(err))
@@ -305,12 +169,13 @@ func doctorTeamID(inv *invocation) (string, string) {
 // — the answer is scoped to what this machine can actually see — and then asks what is missing around it.
 //
 // IT INSTALLS NOTHING, CHANGES NOTHING, STARTS NOTHING. See package doctor.
-func runDoctor(inv *invocation, stdout, stderr io.Writer) int {
-	skip, err := connect.ParseSkip(inv.Values["--skip"])
-	if err != nil {
-		refuse(stderr, inv.Bools["--no-color"], skipMistake(err))
-		return exitMistake
+func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
+	decision, code := choosePlatforms(inv, choosing{in: stdin, out: stdout, errOut: stderr, mayAsk: !inv.Bools["--json"]})
+	if code >= 0 {
+		return code
 	}
+	skip := decision.Skips()
+	var err error
 
 	ctx := context.Background()
 	offerUncabled := inv.Bools[inventory.OfferUncabledFlag]
@@ -355,6 +220,8 @@ func runDoctor(inv *invocation, stdout, stderr io.Writer) int {
 		func(ctx context.Context, port uint16) wda.RunnerStatus {
 			return wdaPortStatus(ctx, &http.Client{Timeout: wda.ProbeTimeout}, port, nil) // the kernel is asked first (wdaports.go)
 		})
+	env.Platforms = decision
+	env.AppiumFromEnvironment = inv.first("--appium") == "" && env.AppiumURL != ""
 	report := doctor.Diagnose(ctx, env, outcomes)
 	// NETWORK CAPTURE ON THIS MACHINE, read from its state folder alone — the certificate, never the key.
 	if configDir, err := state.ConfigDir(); err == nil {
@@ -407,7 +274,7 @@ func cloudRowsFrom(specs []browserstack.DeviceSpec, catalogue []browserstack.Cat
 }
 
 // runConnect wires the standing loop: real probes, real clock, the credential from the environment.
-func runConnect(inv *invocation, stdout, stderr io.Writer) int {
+func runConnect(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 	// ONE CONSOLE FOR EVERYTHING CONNECT SAYS (AN_AGENT_THAT_SPEAKS_PLAINLY): the loop, the drive tunnel and capture all
 	// speak into it, dressed by internal/ui — coloured and folded to the terminal, and only in one (AN_AGENT_THAT_KNOWS_IT_IS_OLD
 	// item 4); a log or a pipe gets every line whole and plain. This is the one place it is decided.
@@ -456,16 +323,19 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 		}
 		cloudSpecs = append(cloudSpecs, spec)
 	}
-	skip, err := connect.ParseSkip(inv.Values["--skip"])
-	if err != nil {
+	// A command line that cannot be used is refused before anything is asked.
+	if _, err := connect.ParseSkip(inv.Values["--skip"]); err != nil {
 		refuse(stderr, noColor, skipMistake(err))
 		return exitMistake
+	}
+	if token == "" {
+		token = askToken(stdin, stdout)
 	}
 	if token == "" {
 		refuse(stderr, noColor, ui.Problem{
 			What: "connect needs the workspace agent token (NTH_AGENT_TOKEN preferred; --token accepted).",
 			Why:  "Nothing was started: without it, the farm cannot tell which workspace this machine belongs to.",
-			Do:   "set NTH_AGENT_TOKEN with the prompt line " + command.Line("--help") + " prints, then run: " + command.Line("connect")})
+			Do:   "run " + command.Line("connect") + " in a terminal and it asks for the token, without showing it. A service reads it from NTH_AGENT_TOKEN"})
 		return exitMistake
 	}
 	// HALF-CONFIGURED IS A MISTAKE, NOT A STATE. Reading one-of-two as "configured" sends up a session that
@@ -473,6 +343,9 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 	// they are on BrowserStack. Both readings hide the same typo, so neither is taken.
 	// A DEVICE WITH NO ACCOUNT IS THE SAME MISTAKE AS HALF A CREDENTIAL, and it gets the same treatment: the
 	// agent would silently publish nothing and the person would watch an empty Devices screen.
+	if browserStack.User != "" && browserStack.Key == "" {
+		browserStack.Key = askBrowserStackKey(stdin, stdout)
+	}
 	if len(cloudSpecs) > 0 && !browserStack.Configured() {
 		refuse(stderr, noColor, ui.Problem{What: "--browserstack-device needs a BrowserStack account.",
 			Why: "Nothing was started: the agent would offer devices nobody can open a session on.",
@@ -485,6 +358,15 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 			Do:  "supply the other half, or neither"})
 		return exitMistake
 	}
+
+	// WHICH PHONES THIS COMPUTER IS FOR, once the command line is known to be usable. An agent that only offers BrowserStack's
+	// devices drives none of its own, and is not asked about them.
+	decision, code := choosePlatforms(inv, choosing{in: stdin, out: stdout, errOut: stderr,
+		mayAsk: len(cloudSpecs) == 0 || appiumURL != "", within: askPlatformsFor})
+	if code >= 0 {
+		return code
+	}
+	skip := decision.Skips()
 
 	// VALIDATED AGAINST THE ACCOUNT'S OWN LIST, AT STARTUP, ON THE CUSTOMER'S MACHINE — and it is free: a REST
 	// read that starts no session and spends no device-minute. The hub's own answer for a device an account does
@@ -530,8 +412,7 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 	}
 
 	offerUncabled := inv.Bools[inventory.OfferUncabledFlag]
-	var configDir string
-	configDir, err = state.ConfigDir()
+	configDir, err := state.ConfigDir()
 	if err != nil {
 		refuse(stderr, noColor, ui.Problem{What: "cannot locate the user config directory: " + err.Error(),
 			Why: "The agent keeps this machine's identity there, so it cannot start without one.",
@@ -701,6 +582,7 @@ func runConnect(inv *invocation, stdout, stderr io.Writer) int {
 		Client:       &farm.Client{BaseURL: farmURL, Token: token, HTTP: &http.Client{Timeout: 15 * time.Second}},
 		NodeID:       nodeID, NodeIDFile: state.NodeIDFile(configDir), // which a refused identity names (WHAT_THE_FIRST_TRY_SHOWED)
 		HostName:       hostName,
+		Platforms:      decision, // what the start banner says is served, and why anything is left out
 		Probes:         connect.ProbeSet(skip, android.AdbRunner, ios.UsbmuxdListerFor(offerUncabled), probeTimeout, offerUncabled),
 		CloudDevices:   cloudRows,
 		Interval:       connect.DefaultInterval,

@@ -11,6 +11,8 @@ import (
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/connect"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
 // ── AN_AGENT_THAT_SPEAKS_PLAINLY: connect's start, as golden text ─────────────────────────────────────────────────────
@@ -71,6 +73,37 @@ func goldenConfig(t *testing.T, out *strings.Builder, ready bool) (connect.Confi
 			TunnelUp: func() bool { return true }, TunnelEverUp: func() bool { return true }}
 	}
 	return cfg, server.URL
+}
+
+// verbose is cfg with --verbose's details on (AN_AGENT_ANYONE_CAN_SET_UP): which node this is, and each platform's count.
+func verbose(cfg connect.Config) connect.Config {
+	cfg.Console = ui.NewConsole(cfg.Out, ui.Mode{})
+	cfg.Console.Verbose = true
+	return cfg
+}
+
+// A computer set for Android phones says what it leaves out, why, and how to change it.
+func TestGoldenConnectOnAComputerSetForAndroidPlain(t *testing.T) {
+	var out strings.Builder
+	cfg, farmURL := goldenConfig(t, &out, true)
+	cfg.Platforms = platforms.Decision{By: platforms.Told, Android: true}
+	cfg.Probes = func(ctx context.Context) []inventory.Outcome {
+		return []inventory.Outcome{twoAndroidPhones(ctx)[0], inventory.NotAsked(inventory.IOS)}
+	}
+	if err := connect.Run(context.Background(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "connect-android-only.plain.golden", out.String(), farmURL)
+}
+
+// With --verbose nothing that used to be said at the start is missing.
+func TestGoldenConnectReadyVerbose(t *testing.T) {
+	var out strings.Builder
+	cfg, farmURL := goldenConfig(t, &out, true)
+	if err := connect.Run(context.Background(), verbose(cfg)); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "connect-ready.verbose.golden", out.String(), farmURL)
 }
 
 func TestGoldenConnectReadyPlain(t *testing.T) {

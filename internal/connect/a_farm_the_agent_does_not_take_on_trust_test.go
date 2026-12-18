@@ -38,7 +38,7 @@ func TestTheNodeIDIsPrintedOnlyAsThisAgentSentIt(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var out strings.Builder
-			if err := connect.Run(context.Background(), config(farmNamingTheNode(t, c.answered), &out, 1)); err != nil {
+			if err := connect.Run(context.Background(), verbose(config(farmNamingTheNode(t, c.answered), &out, 1))); err != nil {
 				t.Fatalf("run: %v", err)
 			}
 			said := out.String()

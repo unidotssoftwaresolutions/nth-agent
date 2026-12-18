@@ -25,9 +25,10 @@ const appiumDebugWrites = "At debug, Appium's log on this computer also keeps wh
 // client the level it logs at: GET /status answers ready, a message and its build, nothing more (Appium 3.5.0). So the level
 // is not established, said as such, and a run is driven the same at any level: Advisory. The doctor asks Appium nothing to
 // find out, and changes nothing about it.
-func appiumLogLevel() Check {
+func appiumLogLevel(endpoint Check) Check {
 	return Check{
-		Name: appiumLogLevelName,
+		Later: endpoint.State != Satisfied, // there is no Appium yet whose level could be raised
+		Name:  appiumLogLevelName,
 		Need: "a run types into the app through the Appium given with --appium; each request that types a value carries " +
 			"X-Appium-Is-Sensitive (internal/tunnel), which Appium masks in its log at every level — the lines it never masks are written at debug",
 		State:    Unknown,

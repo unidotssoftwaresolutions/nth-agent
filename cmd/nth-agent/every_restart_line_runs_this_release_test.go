@@ -99,7 +99,9 @@ func TestEveryRestartLineRunsThisReleaseHoweverTheAgentWasStarted(t *testing.T) 
 		{"doctor, no Appium given (internal/doctor/checks.go)",
 			// AMENDED (N1): with Appium's own command, on loopback. WAS: "start Appium and pass its URL: npx nthcase-agent connect
 			// --appium http://127.0.0.1:4723 — this command does not guess where it might be".
-			"start Appium on this computer's own address (appium --address 127.0.0.1) and pass its URL: npx nthcase-agent connect --appium http://127.0.0.1:4723 — this command does not guess where it might be",
+			// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): doctor looks on 127.0.0.1:4723 now. WAS: " — this command does not guess where it
+			// might be" at its end.
+			"start Appium on this computer's own address (appium --address 127.0.0.1) and pass its URL: npx nthcase-agent connect --appium http://127.0.0.1:4723",
 			false, doctor.NoAppiumRemedy},
 		{"doctor, an Appium that answered from another machine (internal/doctor/checks.go)",
 			// AMENDED (N1): with Appium's own command, on loopback. WAS: "run Appium on this machine and pass its local address:

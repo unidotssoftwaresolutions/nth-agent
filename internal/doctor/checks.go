@@ -45,27 +45,37 @@ func Diagnose(ctx context.Context, env Env, outcomes []inventory.Outcome) Report
 	// FIRST, because it is the most upstream fact this command can state: a phone in a state no run can use makes
 	// every toolchain answer below it moot for that phone, and when it blocks it should LEAD the blockers.
 	report.Checks = append(report.Checks, unusableDevices(outcomes), leftOutDevices(outcomes))
-	report.Checks = append(report.Checks, adbBinary(ctx, env), adbServer(env))
-	report.Checks = append(report.Checks, appiumBinary(ctx, env), appiumEndpoint(ctx, env), appiumLogLevel())
-	report.Checks = append(report.Checks, appiumDriver(ctx, env, "uiautomator2", inventory.Android, outcomes))
+	android, iphone := inventory.Android, inventory.IOS
+	add := func(p inventory.Platform, checks ...Check) {
+		for _, c := range checks {
+			report.Checks = append(report.Checks, scoped(env, p, c, outcomes))
+		}
+	}
+	add(android, adbBinary(ctx, env), adbServer(env))
+	endpoint := appiumEndpoint(ctx, env)
+	add("", appiumBinary(ctx, env), endpoint, appiumLogLevel(endpoint))
+	add(android, appiumDriver(ctx, env, "uiautomator2", android, outcomes))
 	// WHAT APPIUM'S ANDROID DRIVER NEEDS ON THIS MACHINE, said in this system's own commands (android_sdk.go).
-	report.Checks = append(report.Checks, nodeJS(ctx, env, outcomes), androidSDK(env, outcomes), java(ctx, env, outcomes))
+	add("", nodeJS(ctx, env, outcomes))
+	add(android, androidSDK(env, outcomes), java(ctx, env, outcomes))
 	// iOS gets the SAME shape Android gets, scoped the same way. It used to get one note that returned Unknown and
 	// declined — and whose remedy said the phone "is not offered for runs", which was false: this agent publishes
 	// iOS offerables through farm.AttachDevices and the product offers them. A diagnostic that contradicts the
 	// product teaches a person to disbelieve the screen that is telling the truth.
-	report.Checks = append(report.Checks, appiumDriver(ctx, env, "xcuitest", inventory.IOS, outcomes))
-	report.Checks = append(report.Checks, xcodeBuildTools(ctx, env, outcomes))
-	report.Checks = append(report.Checks, iosDeveloperMode(ctx, env, outcomes))
-	// WHAT THIS MAC CAN SIGN AS, read before the profile check that depends on the same declaration — so a person
+	//
+	// WHAT THIS MAC CAN SIGN AS is read before the profile check that depends on the same declaration — so a person
 	// whose team id is really a certificate's code reads that sentence first (item 3).
-	report.Checks = append(report.Checks, iosSigningIdentity(ctx, env, outcomes))
-	report.Checks = append(report.Checks, iosProvisioningProfile(ctx, env, outcomes))
-	report.Checks = append(report.Checks, iosWdaProjectTargets(ctx, env, outcomes))
-	report.Checks = append(report.Checks, iosWdaPort(ctx, env, outcomes))
+	add(iphone, appiumDriver(ctx, env, "xcuitest", iphone, outcomes), xcodeBuildTools(ctx, env, outcomes),
+		iosDeveloperMode(ctx, env, outcomes), iosSigningIdentity(ctx, env, outcomes), iosProvisioningProfile(ctx, env, outcomes),
+		iosWdaProjectTargets(ctx, env, outcomes), iosWdaPort(ctx, env, outcomes))
 	// LAST, and one per phone: whether a run on it can be watched. It never stops a run — a phone with no mirror is
 	// still driven — so a "no" is Advisory, and it sits after every check that can.
 	report.Checks = append(report.Checks, liveViews(ctx, env, outcomes)...)
+	// WHAT IT COMES TO: what to do, in order, and each platform in a line (steps.go, platforms.go).
+	report.DecidedBy = decidedBy(env.Platforms)
+	report.Steps = stepsFor(env, report.Checks, outcomes)
+	report.Platforms = platformLines(env, report, outcomes)
+	report.Next = next(env, report)
 	return report
 }
 
@@ -206,9 +216,12 @@ func AdbInstallRemedy(system string) string {
 	return "install Android platform-tools and put adb on PATH (on a Mac: brew install --cask android-platform-tools; on Linux: " + linux + ")"
 }
 
+// DefaultAppiumURL is where an Appium listens that was started with no port of its own, on this computer's own address.
+const DefaultAppiumURL = "http://127.0.0.1:4723"
+
 // NoAppiumRemedy is the remedy when no Appium endpoint was given.
 func NoAppiumRemedy() string {
-	return "start Appium on this computer's own address (appium --address 127.0.0.1) and pass its URL: " + command.Line("connect --appium http://127.0.0.1:4723") + " — this command does not guess where it might be"
+	return "start Appium on this computer's own address (appium --address 127.0.0.1) and pass its URL: " + command.Line("connect --appium http://127.0.0.1:4723")
 }
 
 // AppiumNotHereRemedy is the remedy for an Appium endpoint that answered from another machine.
@@ -324,6 +337,7 @@ func adbServer(env Env) Check {
 		// NOT A FAILURE, AND NOT A PASS. adb starts its server on first use, so "nothing is listening" does not mean
 		// the probe will fail — and the only way to find out is to start it, which this command does not do.
 		c.State = Unknown
+		c.Later = true
 		c.Detail = "nothing is listening on " + address + " yet"
 		c.Remedy = "nothing, probably — adb starts its own server on first use. This check does not start it, so it cannot tell you more than that"
 		return c
@@ -384,19 +398,23 @@ func appiumBinary(ctx context.Context, env Env) Check {
 
 func appiumEndpoint(ctx context.Context, env Env) Check {
 	c := Check{
-		Name: "Appium endpoint",
+		Name: appiumEndpointName,
 		Need: "internal/appium.Status probes GET {--appium}/status before any device is offered; no answer, no devices",
 	}
-	if strings.TrimSpace(env.AppiumURL) == "" {
-		// WE DO NOT GO LOOKING FOR AN APPIUM WE WERE NOT TOLD ABOUT. Guessing an endpoint and dialling it is a
-		// different decision from reporting one; a default that happened to be right on one machine would be a
-		// silent wrong answer on the next.
+	// WITH NO ENDPOINT GIVEN, ONE ADDRESS IS ASKED AND NAMED: where Appium listens unless it is told otherwise, on this
+	// computer alone (AN_AGENT_ANYONE_CAN_SET_UP). AMENDED — WAS: nothing was asked, and the check said it could not
+	// establish an answer that one question gives. What is found there is said as found there, never as "your Appium".
+	address, lookedAt := env.AppiumURL, ""
+	if strings.TrimSpace(address) == "" {
+		address, lookedAt = DefaultAppiumURL, " (looked there because no --appium was given)"
+	}
+	if env.AppiumStatus == nil {
 		c.State = Unknown
-		c.Detail = "no endpoint was given (--appium or NTH_AGENT_APPIUM)"
+		c.Detail = "this build has no way to ask an Appium"
 		c.Remedy = NoAppiumRemedy()
 		return c
 	}
-	if err := env.AppiumStatus(ctx, env.AppiumURL); err != nil {
+	if err := env.AppiumStatus(ctx, address); err != nil {
 		// NOT YOURS, OR NOT HERE: the agent did not use what is at that address, and says why in its own words
 		// (internal/localconn; A_MACHINE_THAT_STAYS_THE_CUSTOMERS). The URL may well be right.
 		var notOurs *localconn.NotThisAccount
@@ -404,7 +422,8 @@ func appiumEndpoint(ctx context.Context, env Env) Check {
 		switch {
 		case errors.As(err, &notOurs):
 			c.State = Unreachable
-			c.Detail = notOurs.Error()
+			c.portTaken = true
+			c.Detail = notOurs.Error() + lookedAt
 			c.Remedy = "start Appium yourself, as this account, on that port (appium --address 127.0.0.1) — the agent sends runs only to an Appium you run"
 			return c
 		case errors.As(err, &elsewhere):
@@ -415,19 +434,22 @@ func appiumEndpoint(ctx context.Context, env Env) Check {
 		}
 		// THE THREE STATES SPLIT HERE, and this is the split the field case needed. A refused connection is a
 		// server that is not up; an answer that is not 2xx is something up and not usable from here.
-		c.Detail = fmt.Sprintf("%s did not answer: %v", env.AppiumURL, err)
-		if strings.Contains(err.Error(), "connection refused") || strings.Contains(err.Error(), "no such host") {
+		c.Detail = fmt.Sprintf("%s did not answer: %v%s", address, err, lookedAt)
+		// "actively refused" is Windows' own word for it. WAS: only the first two, so a Windows machine with nothing on the
+		// port was told that something there was not Appium.
+		if strings.Contains(err.Error(), "connection refused") || strings.Contains(err.Error(), "no such host") || strings.Contains(err.Error(), "actively refused") {
 			c.State = NotRunning
 			c.Remedy = "start Appium there (appium --address 127.0.0.1), then re-run this command — nothing else on this machine needs to change"
 			return c
 		}
 		c.State = Unreachable
+		c.portTaken = lookedAt != ""
 		c.Remedy = "something answered at that address but not as Appium — check the URL, the port, and anything between this machine and it"
 		return c
 	}
 	c.State = Satisfied
-	c.Detail = env.AppiumURL + " answered /status"
-	return appiumAddress(env, c)
+	c.Detail = address + " answered /status" + lookedAt
+	return appiumAddress(env, address, c)
 }
 
 // appiumDriver reads the drivers Appium has installed. SCOPED: it is only required for a platform this machine
@@ -437,13 +459,14 @@ func appiumDriver(ctx context.Context, env Env, driver string, platform inventor
 		Name: "Appium driver " + driver,
 		Need: "an Appium session for " + string(platform) + " needs the " + driver + " driver installed in Appium",
 	}
-	if !platformIsInPlay(platform, outcomes) {
+	if !env.inPlay(platform, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(platform, outcomes)
+		c.Detail = env.notSeen(platform, outcomes)
 		return c
 	}
 	if _, found := appiumOnPath(env); !found {
 		c.State = Unknown
+		c.Later = true
 		c.Detail = "Appium is not on PATH, so its driver list cannot be read"
 		c.Remedy = "install Appium first; this check can then say whether " + driver + " is there"
 		return c
@@ -466,6 +489,9 @@ func appiumDriver(ctx context.Context, env Env, driver string, platform inventor
 	return c
 }
 
+// xcodeSelect makes the Xcode in /Applications the one every command line tool uses.
+const xcodeSelect = "sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer"
+
 // xcodeBuildTools reports whether the toolchain Appium's XCUITest driver needs for a REAL device is here.
 //
 // WHOSE REQUIREMENT THIS IS, stated because the file's rule is that every requirement traces to a caller: it is
@@ -478,16 +504,27 @@ func xcodeBuildTools(ctx context.Context, env Env, outcomes []inventory.Outcome)
 		Name: "Xcode command-line tools",
 		Need: "Appium's xcuitest driver builds and signs WebDriverAgent with xcodebuild before it can drive a real iPhone",
 	}
-	if !platformIsInPlay(inventory.IOS, outcomes) {
+	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.IOS, outcomes)
+		c.Detail = env.notSeen(inventory.IOS, outcomes)
 		return c
 	}
 	path, err := env.LookPath("xcodebuild")
 	if err != nil {
 		c.State = Missing
 		c.Detail = "xcodebuild is not on PATH"
-		c.Remedy = "install Xcode from the App Store and open it once, then run `xcode-select --install`"
+		c.Remedy = "install Xcode from the App Store, open it once, then run: " + xcodeSelect
+		return c
+	}
+	// EVERY Mac HAS AN xcodebuild: /usr/bin/xcodebuild is macOS's own stand-in, which runs Xcode's when there is an Xcode and
+	// otherwise prints why it cannot. So finding it on PATH says nothing, and this asks it. WAS: found on PATH was ready.
+	if out, err := env.Run(ctx, "xcodebuild", "-version"); err != nil {
+		c.State = Missing
+		c.Detail = "xcodebuild is here and did not run"
+		if line := firstLine(out); line != "" {
+			c.Detail += ": " + line
+		}
+		c.Remedy = "install Xcode from the App Store, open it once, then run: " + xcodeSelect
 		return c
 	}
 	c.State = Satisfied
@@ -519,9 +556,9 @@ func iosDeveloperMode(ctx context.Context, env Env, outcomes []inventory.Outcome
 		Name: "iOS Developer Mode",
 		Need: "iOS 16+ refuses to install WebDriverAgent until Developer Mode is enabled on the phone itself",
 	}
-	if !platformIsInPlay(inventory.IOS, outcomes) {
+	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.IOS, outcomes)
+		c.Detail = env.notSeen(inventory.IOS, outcomes)
 		return c
 	}
 	if env.IosDeveloperMode == nil {
@@ -535,6 +572,13 @@ func iosDeveloperMode(ctx context.Context, env Env, outcomes []inventory.Outcome
 		c.State = Unknown
 		c.Detail = "the phones could not be asked: " + strings.TrimSpace(err.Error())
 		c.Remedy = "check it by hand on the device: Settings → Privacy & Security → Developer Mode"
+		return c
+	}
+	if len(readings) == 0 && !sawDevice(inventory.IOS, outcomes) {
+		c.State = Unknown
+		c.Later = true
+		c.Detail = "no iPhone is attached, so there is none to ask"
+		c.Remedy = "connect the iPhone by USB cable and run this command again"
 		return c
 	}
 	if len(readings) == 0 {
@@ -571,43 +615,6 @@ func iosDeveloperMode(ctx context.Context, env Env, outcomes []inventory.Outcome
 	return c
 }
 
-// platformIsInPlay: did this machine actually see a device of that platform? An UNANSWERED platform counts as in
-// play — "I could not ask" must never be read as "there is nothing there", which is the rule the whole inventory
-// vocabulary turns on.
-// notSeen is why a platform's check is not needed here: no device of it was seen, or — iOS on Windows — this system cannot
-// serve it at all ("n/a on Windows: iOS needs a Mac").
-func notSeen(platform inventory.Platform, outcomes []inventory.Outcome) string {
-	for _, o := range outcomes {
-		if o.Platform() == platform && o.NotHereBecause() != "" {
-			return "n/a on Windows: " + platformName(platform) + " " + o.NotHereBecause()
-		}
-	}
-	return "no " + platformName(platform) + " device was seen on this machine"
-}
-
-// platformName is a platform as a person writes it.
-func platformName(p inventory.Platform) string {
-	if p == inventory.IOS {
-		return "iOS"
-	}
-	return "Android"
-}
-
-func platformIsInPlay(platform inventory.Platform, outcomes []inventory.Outcome) bool {
-	for _, o := range outcomes {
-		if o.Platform() != platform {
-			continue
-		}
-		if o.IsCouldNotAsk() {
-			return true
-		}
-		if o.IsAnswered() {
-			return len(o.Offerable()) > 0 || len(o.Unusable()) > 0
-		}
-	}
-	return false
-}
-
 // iosProvisioningProfile answers whether THIS machine can sign WebDriverAgent for the bundle id AND the team a
 // person would run with. It reads .mobileprovision files and decodes them with the OS's own `security` — it
 // installs nothing, registers nothing with Apple, and asks the phone nothing.
@@ -639,13 +646,14 @@ func iosProvisioningProfile(ctx context.Context, env Env, outcomes []inventory.O
 			// THE THIRD LIMIT, written down the day the field it raises was finally read (THE_ANSWER_THAT_ARRIVES_AS_A_SEQUENCE):
 			ProfileDeviceCoverageLimit,
 	}
-	if !platformIsInPlay(inventory.IOS, outcomes) {
+	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.IOS, outcomes)
+		c.Detail = env.notSeen(inventory.IOS, outcomes)
 		return c
 	}
 	if env.IosWdaBundleID == "" {
 		c.State = Unknown
+		c.Later = true
 		c.Detail = "no WebDriverAgent bundle id was given (--ios-wda-bundle-id or NTH_AGENT_IOS_WDA_BUNDLE_ID)"
 		c.Remedy = "pass the bundle id you sign with: " + command.Line("doctor --ios-wda-bundle-id com.example.WebDriverAgentRunner") + " — this command does not guess one"
 		return c
@@ -729,6 +737,7 @@ func iosProvisioningProfile(ctx context.Context, env Env, outcomes []inventory.O
 		// team id is right here — which is the fact whose absence cost the afternoon this check was rewritten for.
 		other := match.OtherTeams[0]
 		c.State = Missing
+		c.rightTeam = other.TeamID
 		c.Detail = fmt.Sprintf("a profile covers %s but belongs to team %s, and you declared %s", runner, other.TeamID, declared(env))
 		// THE REMEDY MUST NAME THE VARIABLE THIS PROGRAM READS (item 2). This offered IOS_XCODE_ORG_ID "for the
 		// platform's own config" — honest about whose variable it is and useless to the person holding the agent:
@@ -872,13 +881,14 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 		Limits: "this reads what the PROJECT stores; a build that passes DEVELOPMENT_TEAM on the command line — which " +
 			"'" + command.Line("setup-ios") + "' does, and which covers every target — overrides all of it",
 	}
-	if !platformIsInPlay(inventory.IOS, outcomes) {
+	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.IOS, outcomes)
+		c.Detail = env.notSeen(inventory.IOS, outcomes)
 		return c
 	}
 	if env.WdaProjectPath == "" {
 		c.State = Unknown
+		c.Later = true // it comes with the xcuitest driver, whose own check says when that is missing
 		c.Detail = "Appium's WebDriverAgent project was not found on this machine"
 		c.Remedy = "install the xcuitest driver (appium driver install xcuitest), or pass --wda-project to setup-ios"
 		return c
@@ -918,7 +928,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 	switch {
 	case len(unset) > 0:
 		c.State = Missing
-		c.Advisory = overridden
+		c.Advisory, c.Later = overridden, overridden
 		c.Detail = "no team is set on " + strings.Join(unset, ", ")
 		if overridden {
 			c.Detail += " — this does not stop a run here: setup-ios and a platform session both pass " + declared(env) + " on the command line, which covers every target"
@@ -927,6 +937,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 			"or set your team under Signing & Capabilities on EVERY WebDriverAgent target in Xcode — the library one included"
 	case len(foreign) > 0:
 		c.State = Missing
+		c.Later = overridden
 		c.Advisory = overridden // a foreign team is only reachable WITH a declared team, so this is always true here
 		c.Detail = strings.Join(foreign, "; ") + ", and you declared " + declared(env) +
 			" — this does not stop a run here: both builds pass the declared team on the command line, which overrides what the project stores"
@@ -976,9 +987,9 @@ func iosWdaPort(ctx context.Context, env Env, outcomes []inventory.Outcome) Chec
 		Limits: "this checks THIS machine only, and only right now: a port free here at this moment can be taken " +
 			"before the next run starts, and nothing here can see what is free on any other machine",
 	}
-	if !platformIsInPlay(inventory.IOS, outcomes) {
+	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.IOS, outcomes)
+		c.Detail = env.notSeen(inventory.IOS, outcomes)
 		return c
 	}
 	if env.IosLocalPortStatus == nil {
@@ -1010,6 +1021,7 @@ func iosWdaPort(ctx context.Context, env Env, outcomes []inventory.Outcome) Chec
 	switch {
 	case checked == 0:
 		c.State = Unknown
+		c.Later = true
 		c.Detail = "no iPhone was offered, so there was no port to check"
 		c.Remedy = "re-run this command once an iPhone here is offered: " + command.Line("doctor")
 	case len(taken) > 0:
@@ -1068,9 +1080,9 @@ func iosSigningIdentity(ctx context.Context, env Env, outcomes []inventory.Outco
 		Limits: "this reads this Mac's keychain; it says nothing about which teams the Apple account owns, and a " +
 			"certificate present here can still be revoked or expired at Apple",
 	}
-	if !platformIsInPlay(inventory.IOS, outcomes) {
+	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
-		c.Detail = notSeen(inventory.IOS, outcomes)
+		c.Detail = env.notSeen(inventory.IOS, outcomes)
 		return c
 	}
 	if env.IosIdentities == nil {

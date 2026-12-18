@@ -17,7 +17,7 @@ import (
 var fixedIn = []struct{ module, floor, advisories string }{
 	{"github.com/andybalholm/brotli", "v1.2.7", "GO-2026-6888"},
 	{"golang.org/x/text", "v0.42.0", "GO-2026-5970, GO-2026-6629"},
-	{"golang.org/x/net", "v0.62.0", "GO-2026-6603, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6617, GO-2026-5942, GO-2026-6866, GO-2026-6860"},
+	{"golang.org/x/net", "v0.64.0", "GO-2026-6603, GO-2026-6610, GO-2026-6611, GO-2026-6612, GO-2026-6617, GO-2026-5942, GO-2026-6866, GO-2026-6860, GO-2026-7051, GO-2026-7052"},
 	{"golang.org/x/crypto", "v0.59.0", "GO-2026-6303, GO-2026-6354, GO-2026-6355, GO-2026-5932"},
 }
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/capture"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/farm"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
@@ -19,8 +19,8 @@ type Options struct {
 	// Mode is how the output is dressed — colour, marks and width — decided by ui.For at the call site, the only place
 	// that knows both the real stdout and what the person typed. The zero value is plain, folded at ui.ReportWidth.
 	Mode ui.Mode
-	// Why prints EVERY caveat, including the ones a green check states. Default off — see the count line in
-	// Human, which is what keeps the withheld paragraphs from being invisible.
+	// Why prints EVERY check with its caveats and its reason (everyCheck). Default off: the short screen says which
+	// platforms are ready and what to do (short.go), and its last lines name this flag.
 	Why bool
 	// StateFolder is where this account's agent keeps its node identity and its other files on this machine
 	// (state.Folder), said after the checks; "" says nothing (WHAT_THE_FIRST_TRY_SHOWED).
@@ -31,17 +31,23 @@ type Options struct {
 // else render the same. On a terminal, ui.Mode.Report folds to the terminal, up to ui.Measure.
 const wrapWidth = ui.ReportWidth
 
-// Human prints what this machine needs, what it has, and what to do about each gap.
+// Human prints the answer for a person: the short screen (short.go), or with Why every check there is (everyCheck).
+func Human(w io.Writer, r Report, opts Options) error {
+	if opts.Why {
+		return everyCheck(w, r, opts)
+	}
+	return short(w, r, opts)
+}
+
+// everyCheck is doctor --why: what stops runs, then every other check, each with what it did not establish and why it is
+// required, then network capture and the agent's state folder.
 //
 // THE MOST IMPORTANT THING FIRST (AN_AGENT_THAT_SPEAKS_PLAINLY). The question a reader opens this to answer is "is
 // anything wrong, and what", so the answer is the first line: in red, how many things stop runs here, and each of them in
 // the three parts every problem the agent says is said in — what is wrong, why it matters, what to do. Or, in green, that
 // nothing here stops a run. The other checks follow, a line each, by urgency: what could not be established and what
 // needs a look (yellow, each with what to do), what is ready (green), what this machine does not need (dim).
-//
-// NOTHING IS SILENTLY WITHHELD: a green check's caveat and every check's reason move behind --why, and the count line
-// names them (writeWithheldCount).
-func Human(w io.Writer, r Report, opts Options) error {
+func everyCheck(w io.Writer, r Report, opts Options) error {
 	r = fitForTerminal(r)
 	m, width := opts.Mode, opts.Mode.Report()
 	var b strings.Builder
@@ -114,7 +120,6 @@ func Human(w io.Writer, r Report, opts Options) error {
 		say(m.Marked(ui.MarkNote, "agent state folder: "+farm.OneLineForTerminal(opts.StateFolder)+" — this machine's node identity (node-id) "+
 			"and the agent's other files for this account", m.Dim, width)...)
 	}
-	writeWithheldCount(say, r, opts, width)
 	if len(blocking) > 0 {
 		say("")
 		say(m.Dim("We do not install anything on your machine. This command reports; you decide."))
@@ -167,46 +172,6 @@ func writeCapture(say func(...string), status *capture.Status, width int) {
 // be guessed at.
 const WhyFlag = "--why"
 
-// writeWithheldCount is the promise that nothing is silently gone: whenever anything was withheld, the report
-// says WHAT KINDS and WHICH FLAG reveals them. A reader who never types the flag still knows the paragraphs
-// exist. TWO kinds are withheld by default — a non-blocking check's caveat, and every check's "why required"
-// sentence — and the line accounts for both, because a second kind of silently-absent thing would break this
-// function's own promise.
-func writeWithheldCount(say func(...string), r Report, opts Options, width int) {
-	if opts.Why {
-		return
-	}
-	withheld, needs := 0, 0
-	for _, c := range r.Checks {
-		if c.Limits != "" && !c.Blocks() {
-			withheld++
-		}
-		if c.Need != "" {
-			needs++
-		}
-	}
-	if withheld == 0 && needs == 0 {
-		return
-	}
-	say("")
-	if withheld == 0 {
-		// Only the reasons are withheld (every real check carries one).
-		say(ui.Fold(fmt.Sprintf("Every check knows why it is required — run `%s` to read the reasons.", command.Line("doctor "+WhyFlag)), "", "", width)...)
-		return
-	}
-	// "CHECKS THAT DO NOT STOP A RUN", not "passing checks": an ADVISORY check is `missing` and withholds its
-	// caveat too, so "passing" would be false about exactly the check the previous slice existed to distinguish.
-	noun, verb := "checks", "state"
-	if withheld == 1 {
-		noun, verb = "check", "states"
-	}
-	sentence := fmt.Sprintf("%d %s that do not stop a run %s what they did NOT establish", withheld, noun, verb)
-	if needs > 0 {
-		sentence += ", and every check knows why it is required"
-	}
-	say(ui.Fold(sentence+fmt.Sprintf(" — run `%s` to read them.", command.Line("doctor "+WhyFlag)), "", "", width)...)
-}
-
 // inUrgencyOrder groups the checks by what a reader needs first, PRESERVING the declared order inside each group
 // — the checks are emitted in dependency order (adb before adb server before Appium), and losing that inside a
 // group would turn a sequence into a list.
@@ -246,6 +211,9 @@ func headline(c Check) string {
 	case Satisfied:
 		return "ready"
 	case Missing:
+		if c.OnlyIf != "" {
+			return "missing"
+		}
 		// ADVISORY IS SAID IN WORDS, NOT ONLY IN COLOUR AND NOT ONLY IN THE GUTTER (seal 5). Lower case on
 		// purpose: capitals are how this output shouts, and a check that stops nothing has nothing to shout
 		// about. The previous slice made the STATE say what is true and Advisory say what it costs; a renderer
@@ -255,7 +223,9 @@ func headline(c Check) string {
 		}
 		return "MISSING"
 	case NotRunning:
-		return "INSTALLED, NOT RUNNING"
+		// AMENDED (AN_AGENT_ANYONE_CAN_SET_UP). WAS: "INSTALLED, NOT RUNNING", said of an Appium endpoint whether or not an
+		// Appium is installed, which is the Appium check's to say.
+		return "NOT RUNNING"
 	case Unreachable:
 		return "NOT REACHABLE FROM HERE"
 	case NotRequired:
@@ -266,10 +236,14 @@ func headline(c Check) string {
 }
 
 func detailSuffix(c Check) string {
-	if c.Detail == "" {
-		return ""
+	said := ""
+	if c.Detail != "" {
+		said = " — " + c.Detail
 	}
-	return " — " + c.Detail
+	if c.OnlyIf != "" {
+		said += " (" + c.OnlyIf + ")"
+	}
+	return said
 }
 
 func write(w io.Writer, text string) error {
@@ -296,6 +270,15 @@ func ExitCode(r Report) int {
 	if len(r.Blocking()) > 0 {
 		return 1
 	}
+	// A platform somebody CHOSE that is not ready is a person's to act on as well, though no check found a fault: an
+	// iPhone whose WebDriverAgent nobody declared (AN_AGENT_ANYONE_CAN_SET_UP).
+	if r.DecidedBy != "" && r.DecidedBy != platforms.Undecided {
+		for _, line := range r.Platforms {
+			if line.Readiness == NotReady {
+				return 1
+			}
+		}
+	}
 	return 0
 }
 
@@ -304,6 +287,24 @@ func ExitCode(r Report) int {
 // escape code in any of them would drive the reader's terminal. Each keeps its own line breaks; --json is left as it is,
 // escaped by its encoder.
 func fitForTerminal(r Report) Report {
+	lines := make([]PlatformLine, len(r.Platforms))
+	for i, line := range r.Platforms {
+		line.Says = farm.OneLineForTerminal(line.Says)
+		lines[i] = line
+	}
+	r.Platforms = lines
+	steps := make([]Step, len(r.Steps))
+	for i, step := range r.Steps {
+		step.Title, step.Why, step.Note = farm.OneLineForTerminal(step.Title), farm.ForTerminal(step.Why), farm.ForTerminal(step.Note)
+		commands := make([]string, len(step.Commands))
+		for j, typed := range step.Commands {
+			commands[j] = farm.OneLineForTerminal(typed)
+		}
+		step.Commands = commands
+		steps[i] = step
+	}
+	r.Steps = steps
+	r.Next = farm.OneLineForTerminal(r.Next)
 	checks := make([]Check, len(r.Checks))
 	for i, c := range r.Checks {
 		c.Name, c.Detail, c.Remedy = farm.ForTerminal(c.Name), farm.ForTerminal(c.Detail), farm.ForTerminal(c.Remedy)

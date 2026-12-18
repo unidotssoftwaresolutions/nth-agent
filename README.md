@@ -5,6 +5,16 @@ out, it says so instead of reporting an empty list.
 
 > **An empty list is a true answer. Not having asked is not.**
 
+## Set up a computer
+
+```
+npx {{PACKAGE}}@latest doctor
+```
+
+The first time, it asks which phones this computer will run tests on: Android, iPhone or both. Then it says whether the
+computer is ready for them and, if it is not, what to do, step by step, with the commands for your system. Run it again
+after each step. When everything is ready, its last line is the `connect` command to run.
+
 ## The commands
 
 ```
@@ -17,8 +27,16 @@ npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF un
 npx {{PACKAGE}}@latest notices      # the third-party licences this program carries (see "Third-party notices")
 ```
 
+`--help` (or `-h`) shows them on one screen, and `--version` the build version and where the notices are; both exit 0.
 `devices` and `doctor` both take `--json` for the same facts, machine-readable, and `--skip android|ios`
-to leave a platform alone (it then reports *not asked*, which is a decision rather than a failure).
+to leave a platform alone for that run (it then reports *not asked*, which is a decision rather than a failure).
+
+**Which phones this computer is for is kept, once you have said it.** `doctor` and `connect` ask the first time they run
+in a terminal, and `--platforms android|iphone|both` on either one answers, or changes the answer, without the question.
+It is one word in the file `platforms`, in the agent's state folder (`doctor --why` says where that is), and it goes
+nowhere else. A phone this computer is not for is one line on every screen, and nothing it would need is called missing.
+A service or a CI job is never asked: until somebody says, the phones attached decide what is needed, and the rest is
+marked *needed only if you test* it.
 
 The platform is a **field on a device**, never a verb: there is no `ios-devices`, no required
 `--platform`. Android comes from `adb`; iOS comes from `go-ios` talking to usbmuxd.
@@ -28,8 +46,8 @@ The platform is a **field on a device**, never a verb: there is no `ios-devices`
 | This machine | Android phones on a USB cable | Android emulators running on it | iPhones |
 |---|---|---|---|
 | macOS | yes | yes | yes — WebDriverAgent is built with Xcode (`setup-ios`) |
-| Linux | yes | yes | listed over usbmuxd; WebDriverAgent is built with Xcode, so driving one needs a Mac |
-| Windows | yes | yes | no — `connect` says once, as a note, `iOS: needs a Mac`, and `doctor` marks each iOS check n/a |
+| Linux | yes | yes | no: iPhones need a Mac, and each command says so in one line |
+| Windows | yes | yes | no: iPhones need a Mac, and each command says so in one line |
 
 Android needs the same things everywhere: adb, Appium 2 with its `uiautomator2` driver, Node.js to run Appium, the
 Android SDK named by `ANDROID_HOME`, and Java named by `JAVA_HOME`. The agent installs none of them — it is your
@@ -49,8 +67,7 @@ machine — and `doctor` checks each one and gives the command for the system it
 3. Point Appium at the SDK and at Android Studio's own Java, then open a new terminal so they are read:
    `setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"` and `setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"`.
 4. Start Appium in that terminal on this computer's own address, `appium --address 127.0.0.1`, and in another one run
-   `npx {{PACKAGE}}@latest doctor --appium http://127.0.0.1:4723`. Each line it marks `✗` says what to do. Then `connect`, as below; in PowerShell 7 the token goes in at a prompt, so it
-   reaches neither the command line nor your history: `$env:NTH_AGENT_TOKEN = Read-Host -MaskInput 'workspace agent token'`.
+   `npx {{PACKAGE}}@latest doctor --appium http://127.0.0.1:4723`. It says what is left to do, in order. Then `connect`, as below, which asks for the token.
 
 ### `devices` — what is attached
 
@@ -59,15 +76,18 @@ established the truth; **zero devices attached is a success**.
 
 ### `doctor` — what this machine is missing
 
-Every requirement a run on this machine depends on, one line each, in this order: **unusable devices** (the
+**What you see:** one line per platform, ready or not; then numbered steps in the order to do them, each with its reason
+and the commands for your system; then what else is worth a look; and, when nothing is left, the `connect` line to run.
+`--why` prints every check instead, each with its reason and **what it did not establish**. `--json` carries all of it.
+
+The checks are every requirement a run on this machine depends on, in this order: **unusable devices** (the
 phones it saw and cannot use, and why), **devices left out** (the ones it saw and does not offer because they are
 not on this machine's USB cable — see `connect`, below), **adb** and the **adb server** (and whose it is), **Appium**, the **Appium endpoint** you
 give it, the **Appium log level** (said, not read: Appium tells no client its level), **Appium driver uiautomator2**, **Node.js**, the **Android SDK** and **Java** (each with the command for this
 system), **Appium driver xcuitest**, the **Xcode command-line tools**, **iOS
 Developer Mode**, the **iOS signing identity**, the **iOS provisioning profile**, the **iOS WebDriverAgent
 project** and the **iOS WebDriverAgent port** — and last, one **live view** line per phone (*Watching a run on
-your phone*, below). Each is reported in one of six states, and each says **what it did not establish** as well
-as what it found. After them it says whether network capture is on, which phones are set up for it, and when its
+your phone*, below). Each is reported in one of six states. After them `--why` says whether network capture is on, which phones are set up for it, and when its
 certificate authority ends. It **installs nothing, changes nothing and starts nothing**: it reads facts that are
 already true and reports the ones it could not.
 
@@ -76,20 +96,19 @@ npx {{PACKAGE}}@latest doctor --appium http://127.0.0.1:4723 \
   --ios-wda-bundle-id com.example.WebDriverAgentRunner --ios-team-id ABCDE12345
 ```
 
-`--appium` is the endpoint it probes — it never guesses one. The two iOS flags are what a **real device**
+`--appium` is the endpoint it probes. Without it, or `NTH_AGENT_APPIUM`, it looks on `http://127.0.0.1:4723`, where Appium
+listens unless you tell it otherwise, says that it looked there, and tries no other address. The two iOS flags are what a **real device**
 needs: the bundle id it looks for a provisioning profile for, and the team that profile must belong to.
 **Your team id is not the code in your certificate's name**: a certificate reads
 `Apple Development: you@example.com (XXXXXXXXXX)` and those ten characters are the *certificate's*. Run
 `doctor` without `--ios-team-id` and it reads the real one off your own provisioning profiles and tells
 you what it is.
 
-`--why` prints every caveat, including the ones a passing check states — by default those move behind the
-flag and the report ends with a count naming it. `--no-color` switches colour off; so does setting
-`NO_COLOR` (its presence, not its value, per no-color.org), and the flag wins over the variable.
+`--no-color` switches colour off; so does setting `NO_COLOR` (its presence, not its value, per no-color.org), and the
+flag wins over the variable.
 
-The report starts with its answer: in red, how many things stop runs on this machine, each said as what is wrong,
-why it matters, and what to do (after `→`); or, in green, that nothing does. The other checks follow, one line each:
-`✓` ready, `!` needs a look, `·` not needed here. `devices`, `doctor` and `connect` speak the same way. Colour is used
+`✓` is ready, `✗` stops runs, `!` needs a look, `·` is not needed here, and `→` is what to do.
+`devices`, `doctor` and `connect` speak the same way. Colour is used
 only on a terminal: never into a pipe or a file, never with `--json`, `--no-color`, `NO_COLOR` or `TERM=dumb`. The marks
 become `ok`, `!!`, `xx`, `--` and `->` on a dumb terminal, or when `LC_ALL`, `LC_CTYPE` or `LANG` (the first one set)
 names a character set other than UTF-8.
@@ -123,8 +142,8 @@ npx {{PACKAGE}}@latest upload --file ./app/build/outputs/apk/release/app-release
 
 It needs your BrowserStack credentials and **nothing else** — no farm, no workspace token — because you must be
 able to get a build id *before* `connect` will start, and `connect` refuses to start without one. Set them the
-way *Your own BrowserStack devices* below sets them: the username is not a secret, the access key is, and the key
-goes in at a prompt rather than into your shell's history.
+way *Your own BrowserStack devices* below does: the username is not a secret, the access key is, and the agent asks for
+the key rather than leaving it in your shell's history.
 
 **`--file` and `--url` are two different operations, and the difference is which machine fetches.**
 
@@ -156,29 +175,26 @@ fix. Uploaded builds are deleted by BrowserStack after 30 days.
 The standing process: register, then heartbeat. With `--appium` your usable devices are offered for real
 runs and driven through an outbound tunnel this agent dials itself — nothing dials in to you.
 
-Set the token at a prompt, so it is never an argument and never a line in your history file:
-
-```sh
-printf 'workspace agent token: ' && read -rs NTH_AGENT_TOKEN && echo && export NTH_AGENT_TOKEN  # paste this line ALONE
-```
-
 ```
 npx {{PACKAGE}}@latest connect --appium http://127.0.0.1:4723 \
   --ios-team-id ABCDE12345 --ios-wda-bundle-id com.example.WebDriverAgentRunner
 ```
 
-**Paste that first line on its own.** `read` takes whatever follows it as the value, so pasting it
-together with the next line makes that line your token — measured on a person, 2026-09-03. The prompt
-comes from `printf` and not from `read` because no single `read` serves both shells: zsh wants
-`read -rs "VAR?..."`, which bash rejects as *"not a valid identifier"*, and bash wants
-`read -rsp "..." VAR`, which zsh rejects with *"-p: no coprocess"*.
+**It asks for the token.** Create an agent token in NthCase, under Settings → Agent tokens. `connect` asks for it in the
+terminal, says what it is asking for, and does not show what you type. It is used for that run and not saved.
+
+A service has no terminal to ask at: give it the token as the environment variable `NTH_AGENT_TOKEN`, from your service
+manager's own place for secrets.
 
 **TWO EXPOSURES, and they are different.** `--token` exists for the odd machine whose scripting cannot
 carry an environment, but it puts the value in `argv`, visible to every process on this machine (`ps`)
 for as long as the agent runs; and typing `NTH_AGENT_TOKEN=…` inline writes it verbatim into your shell's
 HISTORY FILE, which outlives the process, the terminal and the reboot. The second is longer-lived, so
-*"prefer the variable"* on its own would be poor advice — hence the form above, which is neither. The
+*"prefer the variable"* on its own would be poor advice — hence the question, which is neither. The
 token is never written to disk or into any output either way.
+
+At the start it says, in a few lines, which phones it offers, what is left out and why, and how to stop. `--verbose` adds
+the node's id, each platform's count and the raw errors.
 
 `--farm` is optional: without it, or `NTH_AGENT_FARM`, the agent connects to `https://farm.nthcase.com`. A farm you name must be `https://` unless it is exactly `localhost` (in lower case) or a loopback address such as
 `127.0.0.1`, and a plain-`http` farm is never reached through a proxy, nor sent anything when another account on this machine runs it. Without the two iOS flags your
@@ -290,16 +306,12 @@ for that run's file.
 drive tunnel against BrowserStack's hub instead of your local Appium:
 
 ```sh
-printf 'BrowserStack access key: ' && read -rs NTH_AGENT_BROWSERSTACK_KEY && echo && export NTH_AGENT_BROWSERSTACK_KEY  # paste this line ALONE
-```
-
-```sh
 export NTH_AGENT_BROWSERSTACK_USER=<your BrowserStack username>
 npx {{PACKAGE}}@latest connect
 ```
 
-**Paste that first line on its own**, for the same reason as the token above — `read` takes whatever
-follows it as the value. The username is not a secret and is set the ordinary way; the key is not.
+**It asks for the access key**, in the terminal, and does not show what you type. The username is not a secret and is set
+the ordinary way; the key is not.
 
 **Your key never leaves this machine, and that is architectural rather than careful.** The platform drives
 this agent by sending a method, a path, a body and a content type — it cannot set a header and it has no field
@@ -309,7 +321,7 @@ reach your run through us, so the agent does not count on them leaving the key o
 from BrowserStack, it replaces the key wherever it appears — as written, escaped, percent-encoded, in hex or in
 base64 — with `«redacted»`. Prefer the environment variable over `--browserstack-key` for the same reason as the
 token: arguments are visible to every process on this machine (`ps`), an environment variable is not — and prefer
-the prompt above to either, because an inline `export` writes the key verbatim into your shell's HISTORY FILE,
+the question above to either, because an inline `export` writes the key verbatim into your shell's HISTORY FILE,
 which outlives the process, the terminal and the reboot. *"Prefer the variable"* on its own would be poor advice.
 
 **A build is required, and this is not our rule.** BrowserStack runs *its* devices: there is no adb, nothing for
@@ -521,12 +533,13 @@ they name and ask who runs it; one that points adb off this machine's `127.0.0.1
 | Flag | Environment fallback | Commands | What it is |
 |---|---|---|---|
 | `--json` | — | devices, doctor | the same facts, machine-readable |
-| `--skip PLATFORM` | — | devices, doctor, connect | leave a platform alone (repeatable; `android`, `ios`) — it reports *not asked* |
+| `--platforms PHONES` | — | doctor, connect | which phones this computer is for: `android`, `iphone` or `both` (iPhones need a Mac); kept until you change it |
+| `--skip PLATFORM` | — | devices, doctor, connect | leave a platform alone for this run (repeatable; `android`, `ios`) — it reports *not asked*, and wins over `--platforms` |
 | `--offer-uncabled-devices` | — | devices, doctor, connect | offer phones reached over Wi-Fi or the network too; without it only phones on this machine's USB cable, and the emulators running on it, are offered |
-| `--appium URL` | `NTH_AGENT_APPIUM` | doctor, connect | the local Appium endpoint, on this machine — probed, or offered for runs; never guessed, and used only when your account runs it |
-| `--why` | — | doctor | print every caveat, including the ones a passing check states |
+| `--appium URL` | `NTH_AGENT_APPIUM` | doctor, connect | the local Appium endpoint, on this machine — probed, or offered for runs; `doctor` without it looks on `http://127.0.0.1:4723`, `connect` uses none; used only when your account runs it |
+| `--why` | — | doctor | print every check, with its reason and what it did not establish |
 | `--no-color` | `NO_COLOR` (presence, not value) | devices, doctor, connect | plain output; the flag wins over the variable |
-| `--verbose` | — | connect | under each problem, the error as the system or the farm gave it, dim |
+| `--verbose` | — | connect | the start's details, and under each problem the error as the system or the farm gave it, dim |
 | `--ios-team-id TEAM` | `NTH_AGENT_IOS_TEAM_ID` | doctor, setup-ios, connect | your Apple Developer team id — a free Personal Team works |
 | `--ios-wda-bundle-id ID` | `NTH_AGENT_IOS_WDA_BUNDLE_ID` | doctor, setup-ios, connect | the WebDriverAgent bundle id registered to that team |
 | `--ios-signing-id NAME` | `NTH_AGENT_IOS_SIGNING_ID` | setup-ios, connect | the signing identity; unset, **`Apple Development`** |
@@ -535,14 +548,187 @@ they name and ask who runs it; one that points adb off this machine's `127.0.0.1
 | `--derived-data-path PATH` | — | setup-ios | where the build lands; unset, a directory under your user config dir |
 | `--yes` | — | setup-ios | answer the plan's question in advance |
 | `--farm URL` | `NTH_AGENT_FARM` | connect | optional: the farm's base URL, `https://farm.nthcase.com` when neither is given — `https://` required unless exactly `localhost` or a loopback address |
-| `--token TOKEN` | `NTH_AGENT_TOKEN` — **set it at a prompt** | connect | the workspace agent token; the flag puts it in `ps`, an inline `export` puts it in your history file — see `connect` above |
+| `--token TOKEN` | `NTH_AGENT_TOKEN` — **or let `connect` ask** | connect | the workspace agent token; the flag puts it in `ps`, an inline `export` puts it in your history file — see `connect` above |
 | `--keep-wda-warm` | — | connect | leave WebDriverAgent running after a run instead of stopping it when idle |
 | `--wda-idle-after DUR` | — | connect | the idle window before it is stopped (default five minutes); ignored with `--keep-wda-warm` |
 | `--capture-allow-local-network` | — | connect | let a capture reach this machine and its local network; without it the capture proxy refuses them, and with it `connect` says so on screen |
-| `--browserstack-user NAME` | `NTH_AGENT_BROWSERSTACK_USER` | connect | your BrowserStack username — see *Your own BrowserStack devices* below |
-| `--browserstack-key KEY` | `NTH_AGENT_BROWSERSTACK_KEY` — **set it at a prompt** | connect | your BrowserStack access key; the same two exposures as the token, and the same prompt form |
+| `--browserstack-user NAME` | `NTH_AGENT_BROWSERSTACK_USER` | connect, upload | your BrowserStack username — see *Your own BrowserStack devices* below |
+| `--browserstack-key KEY` | `NTH_AGENT_BROWSERSTACK_KEY` — **or let the agent ask** | connect, upload | your BrowserStack access key; the same two exposures as the token, and the same question |
 | `--browserstack-app ID` | `NTH_AGENT_BROWSERSTACK_APP` | connect | the build to run — a `bs://…` id or a `custom_id`; **required** whenever the two above are set |
 | `--browserstack-device SPEC` | `NTH_AGENT_BROWSERSTACK_DEVICE` | connect | a device to offer, `"Name\|OsVersion"`; **repeatable**, checked against your account's list at startup |
+
+## Every option, in full
+
+What each option does, and why. *Every input, and which wins* is the same list as a table.
+
+### Options more than one command takes
+
+```text
+flags (both commands):
+  --skip PLATFORM   do not ask about this platform on this machine (repeatable, comma-ok: android, ios).
+                    The platform reports "not asked" — a deliberate decision, not a failure.
+  --offer-uncabled-devices   offer phones reached over Wi-Fi or the network too (devices, doctor, connect).
+                    Without it, only phones on this machine's USB cable, and the Android emulators
+                    running on this machine, are offered.
+```
+
+### `connect`, its options
+
+```text
+connect flags:
+  --farm URL      optional: the farm's base URL (or NTH_AGENT_FARM); with neither, https://farm.nthcase.com.
+                  Must be https:// — plain http would send your workspace token in cleartext; http is
+                  allowed only for exactly localhost or a loopback address, and never through a proxy.
+  --appium URL    the LOCAL Appium endpoint next to your devices (or NTH_AGENT_APPIUM). With it, your
+                  usable devices are registered for real runs and driven through an outbound tunnel.
+                  A PREREQUISITE, AND IT STAYS ONE (decided 2026-08-23): you install Appium and start
+                  it yourself, on this computer's own address only: appium --address 127.0.0.1. We do
+                  not put software we do not own on hardware we do not own — so the agent reports what
+                  is missing instead. Run 'npx {{PACKAGE}}@latest doctor' to see exactly what this machine needs.
+                  Without this flag the agent reports device health only.
+  --token TOKEN   the workspace agent token (or NTH_AGENT_TOKEN). TWO EXPOSURES, and they are different:
+                  passing --token puts the value in argv, visible to every process on this machine
+                  (ps) for as long as the agent runs; typing NTH_AGENT_TOKEN=... inline before the
+                  command writes it verbatim into your shell's HISTORY FILE, which outlives the
+                  process, the terminal and the reboot. The second is longer-lived, so "prefer the
+                  variable" on its own would be poor advice. Give it neither way and connect avoids both: in a
+                  terminal it asks, and says on screen what it is asking for so it cannot be
+                  mistaken for your machine's login password. What you type is not shown.
+                  The token is never written to disk or into any output.
+```
+
+### BrowserStack
+
+```text
+BrowserStack — YOUR account, and the key never leaves this machine:
+  --browserstack-user NAME   your BrowserStack username (or NTH_AGENT_BROWSERSTACK_USER).
+  --browserstack-device SPEC  a device to offer, as "Name|OsVersion" — e.g. "Google Pixel 9|15.0" (or
+                             NTH_AGENT_BROWSERSTACK_DEVICE). REPEATABLE: pass it once per device. Checked
+                             against your account's own device list at startup, which costs nothing and
+                             starts no session; a device your account does not offer is refused here,
+                             naming the ones it does. You name them rather than us publishing your whole
+                             catalogue: an account offers around a hundred devices and a Devices screen
+                             of a hundred rows is worse than one with the handful you use.
+  --browserstack-app ID      the build to run: a bs://… id from an upload, or a custom_id you gave one
+                             (or NTH_AGENT_BROWSERSTACK_APP). REQUIRED whenever the two above are set —
+                             BrowserStack runs its own devices, so the build must already be in their
+                             storage; there is no adb and nothing for us to install. Not a secret.
+  --browserstack-key KEY     your BrowserStack access key (or NTH_AGENT_BROWSERSTACK_KEY). TWO EXPOSURES,
+                             and they are different: passing --browserstack-key puts the value in
+                             argv, visible to every process on this machine (ps) for as long as the
+                             agent runs; typing NTH_AGENT_BROWSERSTACK_KEY=... inline before the command
+                             writes it verbatim into your shell's HISTORY FILE, which outlives the
+                             process, the terminal and the reboot. The second is longer-lived, so
+                             "prefer the variable" on its own would be poor advice.
+                             Give only the user name and connect and upload avoid both: in a terminal
+                             they ask for the key, and say on screen what they are asking for so it
+                             cannot be mistaken for your machine's login password. What you type is
+                             not shown.
+                             The key is read here, merged into the session request this agent sends,
+                             and never written to disk, never narrated, and never sent to the
+                             platform — the platform supplies only a method, a path, a body and a
+                             content type, so there is nowhere for it to go.
+                             With BOTH set, the drive tunnel replays against BrowserStack's hub
+                             instead of your local Appium. With neither, nothing changes. The devices
+                             offered are the ones you name with --browserstack-device, above.
+```
+
+### Real iPhones
+
+```text
+iOS real devices — THE SIGNATURE BELONGS TO THIS MACHINE:
+  --ios-team-id TEAM          your Apple Developer Team id (or NTH_AGENT_IOS_TEAM_ID). A free Personal
+                              Team works.
+  --ios-wda-bundle-id ID      the WebDriverAgent bundle id registered to that team (or
+                              NTH_AGENT_IOS_WDA_BUNDLE_ID), e.g. com.example.WebDriverAgentRunner.
+  --ios-signing-id NAME       the signing identity name (or NTH_AGENT_IOS_SIGNING_ID). Defaults to
+                              "Apple Development", which is what a Personal Team's certificate is called.
+
+  --keep-wda-warm         after a run, WebDriverAgent keeps running on your phone (that is what makes the
+                          next run start in about a fifth of the time, and why the phone shows "Automation
+                          Running"). By DEFAULT this agent stops it once nothing has used it for five
+                          minutes — never while a session is attached. Pass this to keep it up instead.
+  --wda-idle-after DUR    change that window (e.g. 30s, 2m). Ignored with --keep-wda-warm.
+
+  Driving a real iPhone means building and SIGNING WebDriverAgent on THIS machine, and the identity
+  that does it belongs to this machine — not to the platform, which holds only its own. Declare both
+  the team and the bundle id and your iPhones are offered for runs; declare neither and they are
+  reported as attached and NOT offered, with the reason, instead of being offered as phones nothing
+  can drive. Run 'npx {{PACKAGE}}@latest doctor --ios-wda-bundle-id ID' to see whether the provisioning
+  profile that build needs is in place.
+```
+
+### `setup-ios`, its options
+
+```text
+setup-ios — the one-time build, so you do not have to assemble it from a log:
+  npx {{PACKAGE}}@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID [--udid UDID]
+
+  It builds Appium's OWN WebDriverAgent project for one attached iPhone with your team, using the
+  xcodebuild flags Appium does not pass. It states exactly what it will do — including that Apple
+  will REGISTER THAT PHONE against your developer account — prints the full command, and waits for
+  you to type yes. Nothing is installed on this machine and nothing outside the build's output
+  directory is written. On failure it shows xcodebuild's own error, not an exit code.
+
+  --udid UDID              which phone (only needed when more than one iPhone is attached)
+  --wda-project PATH       a WebDriverAgent.xcodeproj elsewhere than Appium's default location
+  --derived-data-path PATH where to build (default: beside this agent's own state)
+  --yes                    answer the question in advance; without it you are asked
+```
+
+### `upload`, its options
+
+```text
+upload — how a build gets into your BrowserStack account, so connect has an id to name:
+  npx {{PACKAGE}}@latest upload --file ./app/build/outputs/apk/release/app-release.apk
+
+  It needs your BrowserStack credentials and nothing else: no farm, no workspace token. It prints the bs://
+  id and the exact command to use it with, because an id nobody knows what to do with is half a fix.
+
+  --file PATH      THIS AGENT reads the bytes and sends them. The build stays on your side of the network —
+                   use this for anything not published on the public internet, which is every pre-release
+                   build behind a NAT or a VPN. Accepted: .apk, .aab, .xapk, .ipa, up to 1 GB. The path,
+                   the shape and the size are checked here, before the upload, so a mistake costs a second
+                   rather than the whole transfer.
+  --url URL        BROWSERSTACK fetches the address themselves. It must be reachable FROM THEIR NETWORK, not
+                   from this machine — a build served by a local HTTP server on your laptop works in your
+                   browser and fails here, which is exactly the assumption worth stating out loud.
+  --custom-id NAME your own name for the build, echoed back and usable in --browserstack-app instead of the
+                   hash. Uploading again with the same one repoints it at the new build, which is what makes
+                   repeat runs traceable in their dashboard.
+
+  Exactly one of --file and --url. Neither is not "upload nothing" — the agent says which one is missing.
+```
+
+### Network capture
+
+```text
+network capture — OFF until you turn it on here, set up each phone, and a scenario asks for it:
+  npx {{PACKAGE}}@latest capture enable          says what capture does, asks you to type ENABLE, then makes this machine's CA
+  npx {{PACKAGE}}@latest capture setup [SERIAL]  copies the CA's certificate to a test phone, says how to install it, and checks
+                                                 that the phone's browser trusts it
+  npx {{PACKAGE}}@latest capture disable         hands every phone back, deletes the CA's key and every capture file here
+  During a capture run the WHOLE phone's traffic, not only the app's, goes through this machine — use a test phone.
+  Only debug builds that trust user certificates can be read. Everything is masked on this machine before it is
+  sent, and masked again when it reaches us; we keep what arrives with the run for one hour, and nothing raw is
+  ever kept on this machine. The agent never sends the capture CA's key anywhere and keeps it out of backups, though
+  a backup made before that, or by a tool that ignores it, may still hold a copy. The CA lasts one year. To turn it
+  all off: npx {{PACKAGE}}@latest capture disable, then remove the certificate on the phone (on a Samsung, in both places).
+
+  nth-agent never signs or re-signs your apps, and never touches your signing certificates or keychain. When you
+  turn on network capture, it makes one certificate authority of its own, on this machine, used only to stand in
+  for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to
+  trust it. The agent never sends its private key anywhere and keeps it out of backups (a backup made before that,
+  or by a tool that ignores it, may still hold a copy); it lasts one year, and you can remove it any time
+  (npx {{PACKAGE}}@latest capture disable, then delete the certificate on the phone).
+```
+
+### Exit codes of `devices`
+
+```text
+Exit code 0 means at least one probe established the truth (zero devices is a true answer).
+Exit code 1 means no probe could answer — which is not the same as "nothing is attached".
+```
 
 ## Getting it
 

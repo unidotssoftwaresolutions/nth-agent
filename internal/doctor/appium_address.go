@@ -10,8 +10,8 @@ import (
 // internal/localconn/address.go). On loopback alone, nothing changes. On any other address too, the check stays ready —
 // connect still drives this Appium, so it stops no run — and becomes a look, naming the addresses and the command that
 // keeps Appium on this computer. Read from the kernel's own table; nothing is sent to any address to find out.
-func appiumAddress(env Env, c Check) Check {
-	beyond, known := localconn.AlsoListensOn(env.AppiumURL, env.AppiumListeners)
+func appiumAddress(env Env, address string, c Check) Check {
+	beyond, known := localconn.AlsoListensOn(address, env.AppiumListeners)
 	if !known {
 		c.Limits = "where Appium listens was not read here (this system's table of listening sockets could not be read), so " +
 			"whether another computer can reach it is not established"
