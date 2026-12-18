@@ -2,7 +2,6 @@ package doctor_test
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -28,12 +27,14 @@ func sdkMachine(system string, env map[string]string, files ...string) (doctor.E
 	return e, androidSeen()
 }
 
-var local = filepath.Join("C:", "Users", "ada", "AppData", "Local")
+// AMENDED (AN_AGENT_WHOSE_TESTS_PASS_ON_WINDOWS): each made-up computer's paths are spelled as that computer spells them.
+// WAS: filepath.Join, so a made-up Windows had C:/Users on a Mac, and a made-up Linux \opt on Windows.
+var local = `C:\Users\ada\AppData\Local`
 
 func TestTheAndroidSdkCheckGivesThisSystemsCommand(t *testing.T) {
-	windowsStudio := filepath.Join(local, "Android", "Sdk", "platform-tools", "adb.exe")
-	macStudio := filepath.Join("/home/ada", "Library", "Android", "sdk", "platform-tools", "adb")
-	linuxStudio := filepath.Join("/home/ada", "Android", "Sdk", "platform-tools", "adb")
+	windowsStudio := local + `\Android\Sdk\platform-tools\adb.exe`
+	macStudio := "/home/ada/Library/Android/sdk/platform-tools/adb"
+	linuxStudio := "/home/ada/Android/Sdk/platform-tools/adb"
 	for _, c := range []struct {
 		name, system string
 		env          map[string]string
@@ -56,12 +57,12 @@ func TestTheAndroidSdkCheckGivesThisSystemsCommand(t *testing.T) {
 			doctor.Missing, "ANDROID_HOME is not set",
 			`export ANDROID_HOME="$HOME/Android/Sdk" — add that line to ~/.bashrc, then open a new terminal and start Appium from it`},
 		{"Linux, ANDROID_HOME names a folder with no SDK", "linux", map[string]string{"ANDROID_HOME": "/opt/nothing"}, []string{linuxStudio},
-			doctor.Missing, "ANDROID_HOME is /opt/nothing, which holds no " + filepath.Join("platform-tools", "adb"),
+			doctor.Missing, "ANDROID_HOME is /opt/nothing, which holds no platform-tools/adb",
 			`export ANDROID_HOME="$HOME/Android/Sdk" — add that line to ~/.bashrc, then open a new terminal and start Appium from it`},
-		{"Windows, ANDROID_HOME names the SDK", "windows", map[string]string{"ANDROID_HOME": filepath.Join(local, "Android", "Sdk")}, []string{windowsStudio},
-			doctor.Satisfied, "ANDROID_HOME is " + filepath.Join(local, "Android", "Sdk"), ""},
-		{"macOS, ANDROID_SDK_ROOT names the SDK", "darwin", map[string]string{"ANDROID_SDK_ROOT": filepath.Join("/home/ada", "Library", "Android", "sdk")}, []string{macStudio},
-			doctor.Satisfied, "ANDROID_SDK_ROOT is " + filepath.Join("/home/ada", "Library", "Android", "sdk"), ""},
+		{"Windows, ANDROID_HOME names the SDK", "windows", map[string]string{"ANDROID_HOME": local + `\Android\Sdk`}, []string{windowsStudio},
+			doctor.Satisfied, "ANDROID_HOME is " + local + `\Android\Sdk`, ""},
+		{"macOS, ANDROID_SDK_ROOT names the SDK", "darwin", map[string]string{"ANDROID_SDK_ROOT": "/home/ada/Library/Android/sdk"}, []string{macStudio},
+			doctor.Satisfied, "ANDROID_SDK_ROOT is /home/ada/Library/Android/sdk", ""},
 	} {
 		env, outcomes := sdkMachine(c.system, c.env, c.files...)
 		got := find(t, doctor.Diagnose(context.Background(), env, outcomes), "Android SDK")
@@ -72,8 +73,8 @@ func TestTheAndroidSdkCheckGivesThisSystemsCommand(t *testing.T) {
 }
 
 func TestTheJavaCheckGivesThisSystemsCommand(t *testing.T) {
-	studioJavaWindows := filepath.Join(`C:\Program Files\Android\Android Studio\jbr`, "bin", "java.exe")
-	studioJavaMac := filepath.Join("/Applications/Android Studio.app/Contents/jbr/Contents/Home", "bin", "java")
+	studioJavaWindows := `C:\Program Files\Android\Android Studio\jbr\bin\java.exe`
+	studioJavaMac := "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java"
 	for _, c := range []struct {
 		name, system string
 		env          map[string]string
@@ -91,7 +92,7 @@ func TestTheJavaCheckGivesThisSystemsCommand(t *testing.T) {
 			`brew install --cask temurin@17, then: export JAVA_HOME="$(/usr/libexec/java_home -v 17)" — add that line to ~/.zshrc, then open a new terminal and start Appium from it`},
 		{"Linux", "linux", nil, nil, doctor.Missing,
 			`install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk), then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")" — add that line to ~/.bashrc, then open a new terminal and start Appium from it`},
-		{"JAVA_HOME names a Java", "linux", map[string]string{"JAVA_HOME": "/usr/lib/jvm/java-17"}, []string{filepath.Join("/usr/lib/jvm/java-17", "bin", "java")}, doctor.Satisfied, ""},
+		{"JAVA_HOME names a Java", "linux", map[string]string{"JAVA_HOME": "/usr/lib/jvm/java-17"}, []string{"/usr/lib/jvm/java-17/bin/java"}, doctor.Satisfied, ""},
 	} {
 		env, outcomes := sdkMachine(c.system, c.env, c.files...)
 		got := find(t, doctor.Diagnose(context.Background(), env, outcomes), "Java")
@@ -159,7 +160,7 @@ func TestTheNodeAndAppiumChecksGiveThisSystemsCommand(t *testing.T) {
 }
 
 func TestAdbInAndroidStudiosFolderIsFoundByTheDoctor(t *testing.T) {
-	studio := filepath.Join(local, "Android", "Sdk", "platform-tools", "adb.exe")
+	studio := local + `\Android\Sdk\platform-tools\adb.exe`
 	env, outcomes := sdkMachine("windows", map[string]string{"LOCALAPPDATA": local}, studio)
 	lookPath := env.LookPath
 	env.LookPath = func(name string) (string, error) {

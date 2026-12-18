@@ -2,7 +2,6 @@ package doctor
 
 import (
 	"net/url"
-	"path/filepath"
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
@@ -198,7 +197,7 @@ func (b *stepper) androidTools() {
 		if system == "windows" {
 			program = "java.exe"
 		}
-		javaIsThere = installStudio || where.IsFile(filepath.Join(java, "bin", program))
+		javaIsThere = installStudio || where.IsFile(where.Join(java, "bin", program))
 	}
 	if noJava && !javaIsThere && !(system == "linux" && b.has("javac")) {
 		s := Step{Title: "Install Java", Why: "Appium signs its own helper app with it before it puts that app on the phone.", Platform: inventory.Android}

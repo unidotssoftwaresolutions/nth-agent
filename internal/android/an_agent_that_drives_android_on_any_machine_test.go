@@ -3,7 +3,6 @@ package android_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -33,11 +32,13 @@ func where(system string, env map[string]string, onPath map[string]string, files
 	}
 }
 
+// AMENDED (AN_AGENT_WHOSE_TESTS_PASS_ON_WINDOWS): each made-up computer's paths are spelled as that computer spells them.
+// WAS: filepath.Join, so a made-up Windows had C:/Users on a Mac, and a made-up Linux \opt on Windows.
 func TestAdbIsFoundOnPathThenInTheSdkThenInAndroidStudiosFolder(t *testing.T) {
-	local := filepath.Join("C:", "Users", "ada", "AppData", "Local")
-	studioWindows := filepath.Join(local, "Android", "Sdk", "platform-tools", "adb.exe")
-	home := filepath.Join("/opt", "android-sdk", "platform-tools", "adb")
-	root := filepath.Join("/opt", "sdk-root", "platform-tools", "adb")
+	local := `C:\Users\ada\AppData\Local`
+	studioWindows := local + `\Android\Sdk\platform-tools\adb.exe`
+	home := "/opt/android-sdk/platform-tools/adb"
+	root := "/opt/sdk-root/platform-tools/adb"
 	for _, c := range []struct {
 		name  string
 		w     android.Where
@@ -51,21 +52,21 @@ func TestAdbIsFoundOnPathThenInTheSdkThenInAndroidStudiosFolder(t *testing.T) {
 			where("windows", map[string]string{"LOCALAPPDATA": local}, nil, studioWindows),
 			android.Found{Path: studioWindows, From: "in Android Studio's SDK folder"}, true},
 		{"Windows, ANDROID_HOME before Android Studio's folder",
-			where("windows", map[string]string{"LOCALAPPDATA": local, "ANDROID_HOME": filepath.Join("D:", "sdk")}, nil,
-				filepath.Join("D:", "sdk", "platform-tools", "adb.exe"), studioWindows),
-			android.Found{Path: filepath.Join("D:", "sdk", "platform-tools", "adb.exe"), From: "in ANDROID_HOME"}, true},
+			where("windows", map[string]string{"LOCALAPPDATA": local, "ANDROID_HOME": `D:\sdk`}, nil,
+				`D:\sdk\platform-tools\adb.exe`, studioWindows),
+			android.Found{Path: `D:\sdk\platform-tools\adb.exe`, From: "in ANDROID_HOME"}, true},
 		{"macOS, ANDROID_HOME",
-			where("darwin", map[string]string{"ANDROID_HOME": filepath.Join("/opt", "android-sdk")}, nil, home),
+			where("darwin", map[string]string{"ANDROID_HOME": "/opt/android-sdk"}, nil, home),
 			android.Found{Path: home, From: "in ANDROID_HOME"}, true},
 		{"macOS, ANDROID_SDK_ROOT when ANDROID_HOME holds no adb",
-			where("darwin", map[string]string{"ANDROID_HOME": "/nowhere", "ANDROID_SDK_ROOT": filepath.Join("/opt", "sdk-root")}, nil, root),
+			where("darwin", map[string]string{"ANDROID_HOME": "/nowhere", "ANDROID_SDK_ROOT": "/opt/sdk-root"}, nil, root),
 			android.Found{Path: root, From: "in ANDROID_SDK_ROOT"}, true},
 		{"macOS, ~/Library/Android/sdk",
-			where("darwin", nil, nil, filepath.Join("/home/ada", "Library", "Android", "sdk", "platform-tools", "adb")),
-			android.Found{Path: filepath.Join("/home/ada", "Library", "Android", "sdk", "platform-tools", "adb"), From: "in Android Studio's SDK folder"}, true},
+			where("darwin", nil, nil, "/home/ada/Library/Android/sdk/platform-tools/adb"),
+			android.Found{Path: "/home/ada/Library/Android/sdk/platform-tools/adb", From: "in Android Studio's SDK folder"}, true},
 		{"Linux, ~/Android/Sdk",
-			where("linux", nil, nil, filepath.Join("/home/ada", "Android", "Sdk", "platform-tools", "adb")),
-			android.Found{Path: filepath.Join("/home/ada", "Android", "Sdk", "platform-tools", "adb"), From: "in Android Studio's SDK folder"}, true},
+			where("linux", nil, nil, "/home/ada/Android/Sdk/platform-tools/adb"),
+			android.Found{Path: "/home/ada/Android/Sdk/platform-tools/adb", From: "in Android Studio's SDK folder"}, true},
 		{"Linux, adb on PATH",
 			where("linux", nil, map[string]string{"adb": "/usr/bin/adb"}),
 			android.Found{Path: "/usr/bin/adb", From: "on PATH"}, true},

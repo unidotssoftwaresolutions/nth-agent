@@ -3,7 +3,6 @@ package android
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 )
 
@@ -75,7 +74,7 @@ func FindAdb(w Where) (Found, bool) {
 		return Found{Path: path, From: "on PATH"}, true
 	}
 	for _, sdk := range SDKFolders(w) {
-		path := filepath.Join(sdk.Path, "platform-tools", program)
+		path := w.Join(sdk.Path, "platform-tools", program)
 		if w.IsFile(path) {
 			return Found{Path: path, From: sdk.From}, true
 		}
@@ -103,15 +102,15 @@ func StudioSDK(w Where) string {
 	switch w.System {
 	case "windows":
 		if local := w.Getenv("LOCALAPPDATA"); local != "" {
-			return filepath.Join(local, "Android", "Sdk")
+			return w.Join(local, "Android", "Sdk")
 		}
 	case "darwin":
 		if w.Home != "" {
-			return filepath.Join(w.Home, "Library", "Android", "sdk")
+			return w.Join(w.Home, "Library", "Android", "sdk")
 		}
 	case "linux":
 		if w.Home != "" {
-			return filepath.Join(w.Home, "Android", "Sdk")
+			return w.Join(w.Home, "Android", "Sdk")
 		}
 	}
 	return ""

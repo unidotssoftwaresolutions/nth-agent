@@ -2,7 +2,6 @@ package doctor
 
 import (
 	"context"
-	"path/filepath"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
@@ -112,7 +111,7 @@ func androidSDK(env Env, outcomes []inventory.Outcome) Check {
 			return c
 		}
 		c.State = Missing
-		c.Detail = name + " is " + value + ", which holds no " + filepath.Join("platform-tools", adbFile(where.System))
+		c.Detail = name + " is " + value + ", which holds no " + where.Join("platform-tools", adbFile(where.System))
 		c.Remedy = SDKRemedy(where)
 		return c
 	}
@@ -124,7 +123,7 @@ func androidSDK(env Env, outcomes []inventory.Outcome) Check {
 
 // isSDK: folder holds platform-tools/adb — the one part of an SDK every Android session uses.
 func isSDK(where android.Where, folder string) bool {
-	return where.IsFile(filepath.Join(folder, "platform-tools", adbFile(where.System)))
+	return where.IsFile(where.Join(folder, "platform-tools", adbFile(where.System)))
 }
 
 func adbFile(system string) string {
@@ -179,7 +178,7 @@ func java(ctx context.Context, env Env, outcomes []inventory.Outcome) Check {
 		program = "java.exe"
 	}
 	if home := where.Getenv("JAVA_HOME"); home != "" {
-		javaPath := filepath.Join(home, "bin", program)
+		javaPath := where.Join(home, "bin", program)
 		if where.IsFile(javaPath) {
 			c.State = Satisfied
 			c.Detail = "JAVA_HOME is " + home
@@ -191,7 +190,7 @@ func java(ctx context.Context, env Env, outcomes []inventory.Outcome) Check {
 			return c
 		}
 		c.State = Missing
-		c.Detail = "JAVA_HOME is " + home + ", which holds no " + filepath.Join("bin", program)
+		c.Detail = "JAVA_HOME is " + home + ", which holds no " + where.Join("bin", program)
 		c.Remedy = JavaRemedy(where)
 		return c
 	}
@@ -220,7 +219,7 @@ func JavaRemedy(where android.Where) string {
 	if where.System == "windows" {
 		program = "java.exe"
 	}
-	hasStudio := studio != "" && where.IsFile(filepath.Join(studio, "bin", program))
+	hasStudio := studio != "" && where.IsFile(where.Join(studio, "bin", program))
 	switch where.System {
 	case "windows":
 		if hasStudio {
