@@ -126,6 +126,53 @@ func TestGoldenScreensOfNewComputers(t *testing.T) {
 	}
 }
 
+// A COMPUTER SET UP FOR AN AI TOOL ALONE, adb and a phone, opens with what works and calls nothing "not ready"; every step a run
+// needs is still there, said to be a run's. And whatever shows that the computer is for runs keeps the screen it had.
+func TestAComputerForAnAIToolAloneIsNotCalledNotReady(t *testing.T) {
+	phone := []inventory.Offerable{{ID: "R5CT10ABCDE", Model: "Pixel 8", FormFactor: "phone"}}
+	only := computer{system: "darwin", has: "brew adb", appium: refused, phones: phone, files: []string{"/home/ada/Library/Android/sdk/platform-tools/adb"}}
+	screen := func(m computer, env Env, why bool) (Report, string) {
+		r := Diagnose(context.Background(), env, m.outcomes())
+		r.ForAITools(env, m.outcomes())
+		return r, render(t, r, Options{Why: why})
+	}
+	before := only.report()
+	r, out := screen(only, only.env(), false)
+	golden(t, "short-mac-ai-tool-only.golden", out)
+	if !r.RunsUnasked || len(r.Steps) != len(before.Steps) || len(r.Blocking()) != len(before.Blocking()) || ExitCode(r) != ExitCode(before) {
+		t.Fatalf("what a run needs has changed: %+v", r.Steps)
+	}
+	_, why := screen(only, only.env(), true)
+	for _, text := range []string{out, why} {
+		if !strings.HasPrefix(text, "✓ AI tools: can drive the Android phone here.") || strings.Contains(text, "not ready") || strings.Contains(text, "stop runs") {
+			t.Fatalf("it does not open with what works:\n%s", text)
+		}
+	}
+	linux := only
+	linux.system, linux.has, linux.set = "linux", "adb apt-get", platforms.Decision{By: platforms.System, Android: true} // nobody chose: it can serve no other
+	if r, _ := screen(linux, linux.env(), false); !r.RunsUnasked {
+		t.Fatal("a Linux computer nobody chose anything on")
+	}
+
+	for name, change := range map[string]func(*computer, *Env){
+		"its owner chose":      func(_ *computer, e *Env) { e.Platforms = told(true, false) },
+		"the farm said":        func(_ *computer, e *Env) { e.Platforms = platforms.Decision{By: platforms.Farm, Android: true} },
+		"it connected before":  func(_ *computer, e *Env) { e.Connected = true },
+		"an Appium was named":  func(_ *computer, e *Env) { e.AppiumURL = "http://127.0.0.1:4725" },
+		"an Appium answers":    func(_ *computer, e *Env) { e.AppiumStatus = func(context.Context, string) error { return nil } },
+		"Appium is installed":  func(m *computer, e *Env) { m.has += " node npm appium"; e.LookPath = m.look },
+		"no phone is attached": func(m *computer, _ *Env) { m.phones = nil },
+	} {
+		m, env := only, only.env()
+		change(&m, &env)
+		was := Diagnose(context.Background(), env, m.outcomes())
+		was.AITools = AIToolsHere(m.outcomes())
+		if r, out := screen(m, env, false); r.RunsUnasked || out != render(t, was, Options{}) {
+			t.Errorf("%s: this computer is for runs, and its screen changed:\n%s", name, out)
+		}
+	}
+}
+
 // EVERY CHECK THAT STOPS A RUN IS IN A STEP, on every system and every choice, and the steps come in the order each one
 // needs the one before: Node.js, Appium, the phone's tools, and Appium started last.
 func TestEveryBlockerIsInAStepAndTheStepsAreInOrder(t *testing.T) {
@@ -270,8 +317,8 @@ func TestAChosenIPhoneWithNoSignedAgentIsNotReady(t *testing.T) {
 
 func TestTheShortGoldensAreAllRead(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join("testdata", "short-*.golden"))
-	if len(files) != 9 {
-		t.Fatalf("%d short goldens on disk, 9 read by the test above: %v", len(files), files)
+	if len(files) != 10 {
+		t.Fatalf("%d short goldens on disk, 10 read by the tests above: %v", len(files), files)
 	}
 	for _, f := range files {
 		if text, _ := os.ReadFile(f); strings.Contains(string(text), "\t") {

@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // ── THE ADDRESS NthCase's RECORDER GIVES AN ELEMENT ──────────────────────────────────────────────────────────────────
@@ -14,11 +15,16 @@ import (
 //
 // THE RULES, the Recorder's:
 //   - a handle that names exactly one element wins, in the order description, id, text; then the same order whatever it names;
-//   - a field's text is what somebody typed, so it is never its address; nor is a slider's, which is its value;
-//   - a nameless control takes the name of one element inside it, when that name is on the screen once;
+//   - a text that is a value is never an address: what somebody typed into a field, where a slider stands. The Recorder stops there;
+//     here a switch's and a dropdown's are values too, since using one changes it (Node.Changes);
+//   - a nameless control takes the name of the first element inside it that has one (title), which is the name a person reads it by and
+//     the one its step's words use. NEVER A LATER ONE: what stands under a row's title is often its state, the network it is on or how full it
+//     is, and that is another text tomorrow. The Recorder looks three levels down and takes the first name there that is on the screen once, so a
+//     title one level deeper loses to the line under it; here it does not;
 //   - a handle several elements share is given the instance of the one meant;
 //   - a tap at a point means the smallest control there that has a handle; then the smallest control known by its class; then
-//     whatever has a handle around it.
+//     whatever has a handle around it. A tap on an element known by its id is that element's, or that of a control inside it under the
+//     finger, never a stranger's that overlaps it; and typing is the address of its own field, whatever stands over that (AddressOf).
 
 // Address is where an action went, in the Recorder's form.
 type Address struct {
@@ -26,12 +32,6 @@ type Address struct {
 	Unique   bool   // the handle named one element before an instance was added
 	Node     *Node  // the element it names
 }
-
-// Kinds of address: what a tap means and what typing means.
-const (
-	ForTap  = "tap"
-	ForType = "type"
-)
 
 // counts is how many elements carry each value.
 type counts struct{ desc, id, text map[string]int }
@@ -63,7 +63,7 @@ func (t *Tree) handle(n *Node, c counts) string {
 	if blank(id) {
 		id = ""
 	}
-	if n.Editable() || n.Slider() {
+	if n.Changes() {
 		text = ""
 	}
 	switch {
@@ -80,11 +80,6 @@ func (t *Tree) handle(n *Node, c counts) string {
 	case text != "":
 		return "text=" + text
 	}
-	if n.Text == "" {
-		if _, selector := n.lent(c); selector != "" {
-			return selector
-		}
-	}
 	// Two fields with no handle of their own are each the field of that class, by its place among them.
 	if n.Editable() && !n.Password {
 		if _, of := t.among(n, func(o *Node) bool { return o.Class == n.Class }); of > 1 {
@@ -94,41 +89,72 @@ func (t *Tree) handle(n *Node, c counts) string {
 	return ""
 }
 
-// The furthest below a control its name may stand, and the longest name it may take.
-const (
-	lentDepth = 3
-	lentLong  = 64
-)
+// lentLong is the longest name a control takes from inside it: a paragraph is not a name.
+const lentLong = 64
 
-// lent is the name a nameless control takes from one element inside it, and that element's own handle.
-func (n *Node) lent(c counts) (label, selector string) {
-	if !n.Clickable || n.Box.Empty() {
-		return "", ""
+// title is the element that names n: n itself, or the first one inside it that says something, however deep. A control inside n, such as
+// the switch at the end of a row, has a name of its own and does not lend it. nil when nothing names n, or when n holds so many words that
+// it is a region.
+func (n *Node) title() *Node {
+	says := func(of *Node) bool {
+		return !blank(of.OwnName()) && !(of.Changes() && blank(of.Desc) && !of.Editable()) // "ON" is no name for a switch
 	}
-	var walk func(of *Node, left int) bool
-	walk = func(of *Node, left int) bool {
-		if left == 0 {
-			return false
-		}
+	if says(n) {
+		return n
+	}
+	if n.Scrolls() || n.Changes() { // a dropdown holds its choice, and a list its rows
+		return nil
+	}
+	var first *Node
+	words := 0
+	var walk func(of *Node)
+	walk = func(of *Node) {
 		for _, in := range of.Children {
-			if !in.Box.Empty() && n.Box.Encloses(in.Box) {
-				switch {
-				case !blank(in.Desc) && len(in.Desc) <= lentLong && c.desc[in.Desc] == 1:
-					label, selector = in.Desc, "accessibility-id="+in.Desc
-					return true
-				case !blank(in.Text) && len(in.Text) <= lentLong && !in.Editable() && c.text[in.Text] == 1:
-					label, selector = in.Text, "text="+in.Text
-					return true
+			if in.actionable() || in.Scrolls() {
+				continue
+			}
+			if says(in) {
+				words++
+				if first == nil {
+					first = in
 				}
 			}
-			if walk(in, left-1) {
-				return true
-			}
+			walk(in)
 		}
-		return false
 	}
-	walk(n, lentDepth)
-	return label, selector
+	walk(n)
+	if words > mergeMost {
+		return nil
+	}
+	return first
+}
+
+// lent is the address a nameless control takes from its title.
+func (t *Tree) lent(n *Node, c counts) (a Address, ok bool) {
+	if !n.actionable() || n.Box.Empty() || n.Text != "" || n.Changes() {
+		return Address{}, false
+	}
+	in := n.title()
+	if in == nil || in == n || in.Box.Empty() || !n.Box.Encloses(in.Box) {
+		return Address{}, false
+	}
+	desc, text := in.Desc, in.Text
+	if blank(desc) || len(desc) > lentLong {
+		desc = ""
+	}
+	if blank(text) || len(text) > lentLong || in.Changes() {
+		text = ""
+	}
+	switch {
+	case desc != "" && (c.desc[desc] == 1 || text == "" || c.text[text] > 1):
+		a = t.placed(in, "accessibility-id", desc)
+	case text != "":
+		a = t.placed(in, "text", text)
+	default:
+		return Address{}, false
+	}
+	a.Node = n
+	return a, true
 }
 
 func quoted(s string) string {
@@ -158,10 +184,8 @@ func (t *Tree) byClass(n *Node) string {
 	return "uiautomator=new UiSelector().className(" + quoted(n.Class) + ").instance(" + strconv.Itoa(place) + ")"
 }
 
-// mint is n's whole address, with its instance when its handle is shared.
-func (t *Tree) mint(n *Node, c counts) Address {
-	h := t.handle(n, c)
-	attr, value, _ := strings.Cut(h, "=")
+// placed is the address of n by one of its handles, with its place among the elements that share it.
+func (t *Tree) placed(n *Node, attr, value string) Address {
 	var same func(*Node) bool
 	method := ""
 	switch attr {
@@ -169,22 +193,33 @@ func (t *Tree) mint(n *Node, c counts) Address {
 		same, method = func(o *Node) bool { return o.Desc == value }, "description"
 	case "resource-id":
 		same, method = func(o *Node) bool { return o.ResourceID == value }, "resourceId"
-	case "text":
-		same, method = func(o *Node) bool { return o.Text == value }, "text"
-	case "uiautomator":
-		return Address{Selector: h, Unique: true, Node: n}
 	default:
-		if n.Control() {
-			_, of := t.among(n, func(o *Node) bool { return o.Class == n.Class })
-			return Address{Selector: t.byClass(n), Unique: of == 1, Node: n}
-		}
-		return Address{Node: n}
+		same, method = func(o *Node) bool { return o.Text == value }, "text"
 	}
 	place, of := t.among(n, same)
 	if of <= 1 || place < 0 {
-		return Address{Selector: h, Unique: true, Node: n}
+		return Address{Selector: attr + "=" + value, Unique: true, Node: n}
 	}
 	return Address{Selector: "uiautomator=new UiSelector()." + method + "(" + quoted(value) + ").instance(" + strconv.Itoa(place) + ")", Node: n}
+}
+
+// mint is n's whole address: by its own handle, else by the name it takes from inside it, else by its class and its place.
+func (t *Tree) mint(n *Node, c counts) Address {
+	switch attr, value, _ := strings.Cut(t.handle(n, c), "="); attr {
+	case "":
+	case "uiautomator":
+		return Address{Selector: attr + "=" + value, Unique: true, Node: n}
+	default:
+		return t.placed(n, attr, value)
+	}
+	if a, ok := t.lent(n, c); ok {
+		return a
+	}
+	if n.actionable() {
+		_, of := t.among(n, func(o *Node) bool { return o.Class == n.Class })
+		return Address{Selector: t.byClass(n), Unique: of == 1, Node: n}
+	}
+	return Address{Node: n}
 }
 
 // smallestFirst is every element under the point, the smallest first.
@@ -199,31 +234,66 @@ func (t *Tree) smallestFirst(x, y int) []*Node {
 	return under
 }
 
-// AddressAt is what a tap (or typing) at the point means, as the Recorder would keep it.
-func (t *Tree) AddressAt(x, y int, kind string) Address {
-	c, under := t.count(), t.smallestFirst(x, y)
-	for _, n := range under {
-		fits := n.Clickable || n.Control()
-		if kind == ForType {
-			fits = n.classHas("EditText")
+// AddressAt is what a tap at the point means, as the Recorder would keep it.
+func (t *Tree) AddressAt(x, y int) Address { return t.address(t.smallestFirst(x, y)) }
+
+// AddressOf is what a tap on n at the point means, for a caller that knows which element it meant: n, or a control inside it that stands
+// under the point and takes the tap. Only when n is nothing that can be touched is it what n stands in.
+func (t *Tree) AddressOf(n *Node, x, y int) Address {
+	family, around := n.family(), map[*Node]bool{}
+	for p := n.Parent; p != nil; p = p.Parent {
+		around[p] = true
+	}
+	var in, all []*Node
+	for _, o := range t.smallestFirst(x, y) {
+		if family[o] {
+			all = append(all, o)
+			if !around[o] {
+				in = append(in, o)
+			}
 		}
-		if fits && t.handle(n, c) != "" {
+	}
+	if n.actionable() {
+		if a := t.address(in); a.Selector != "" {
+			return a
+		}
+	}
+	return t.address(all)
+}
+
+// FieldAddress is the address of a field that was typed into: its own, and never that of something over or around it.
+func (t *Tree) FieldAddress(n *Node) Address { return t.mint(n, t.count()) }
+
+// address is what a touch on these elements, the smallest first, is a touch on.
+func (t *Tree) address(under []*Node) Address {
+	c := t.count()
+	named := func(n *Node) bool {
+		if t.handle(n, c) != "" {
+			return true
+		}
+		_, ok := t.lent(n, c)
+		return ok
+	}
+	for _, n := range under {
+		if (n.Clickable || n.Control()) && named(n) {
 			return t.mint(n, c)
 		}
 	}
-	for _, n := range under {
-		fits := n.Control()
-		if kind == ForType {
-			fits = n.classHas("EditText")
-		}
-		if fits && t.handle(n, c) == "" {
-			if a := t.mint(n, c); a.Selector != "" {
-				return a
+	// A control that nothing names is still what was touched, by its class and place. What stands around it is something else.
+	for _, is := range []func(*Node) bool{
+		func(n *Node) bool { return n.Control() || n.Editable() },
+		func(n *Node) bool { return n.Clickable && !n.Scrolls() },
+	} {
+		for _, n := range under {
+			if is(n) && !named(n) {
+				if a := t.mint(n, c); a.Selector != "" {
+					return a
+				}
 			}
 		}
 	}
 	for _, n := range under {
-		if t.handle(n, c) != "" {
+		if named(n) {
 			return t.mint(n, c)
 		}
 	}
@@ -256,7 +326,7 @@ func (t *Tree) ScrollerOf(n *Node) Address {
 // Noun is what the Recorder calls n in a step's words.
 func (n *Node) Noun() string {
 	switch {
-	case n.classHas("EditText"):
+	case n.Editable():
 		return "field"
 	case n.classHas("Button"):
 		return "button"
@@ -268,13 +338,47 @@ func (n *Node) Noun() string {
 	return ""
 }
 
-// OwnName is what n says itself: its description, else its text, never what is typed into a field.
+// OwnName is what n says itself: its description, else its text, or a field's hint; never what is typed into a field.
 func (n *Node) OwnName() string {
 	if !blank(n.Desc) {
 		return strings.TrimSpace(n.Desc)
 	}
-	if !blank(n.Text) && !n.Editable() {
-		return strings.TrimSpace(n.Text)
+	if n.Editable() {
+		return strings.TrimSpace(n.Hint)
+	}
+	return strings.TrimSpace(n.Text)
+}
+
+// Called is what a person would call n: its own name, or its title's. "" when nothing names it.
+func (n *Node) Called() string {
+	if in := n.title(); in != nil {
+		return clip(oneLine(in.OwnName()), calledLong)
+	}
+	return ""
+}
+
+const calledLong = 60
+
+// IDWords is the words of n's id: "com.example:id/searchPlate" says "search plate". An id with a number in it, or a letter or two long,
+// is a programmer's and says nothing.
+func (n *Node) IDWords() string {
+	id := n.ResourceID
+	var b strings.Builder
+	before := ' '
+	for _, r := range id[strings.LastIndex(id, "/")+1:] {
+		switch {
+		case unicode.IsDigit(r):
+			return ""
+		case !unicode.IsLetter(r):
+			r = ' '
+		case unicode.IsUpper(r) && unicode.IsLower(before):
+			b.WriteRune(' ')
+		}
+		b.WriteRune(unicode.ToLower(r))
+		before = r
+	}
+	if words := oneLine(b.String()); len([]rune(words)) > 2 {
+		return clip(words, calledLong)
 	}
 	return ""
 }

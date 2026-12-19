@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -92,12 +93,131 @@ func TestAnAddressIsTheRecorders(t *testing.T) {
 		x, y int
 		want string
 	}{{980, 426, "accessibility-id=Reset"}, {170, 900, "accessibility-id=Tea Mug"}, {74, 216, "accessibility-id=Back"}} {
-		if at := tree.AddressAt(c.x, c.y, ForTap); at.Selector != c.want || !at.Unique {
+		if at := tree.AddressAt(c.x, c.y); at.Selector != c.want || !at.Unique {
 			t.Fatalf("%d,%d: %+v", c.x, c.y, at)
 		}
 	}
 	if at := tree.ScrollerAt(540, 1900); at.Selector != "resource-id=lobby_row_2" {
 		t.Fatalf("%+v", at)
+	}
+}
+
+// A SEARCH SCREEN, as phones draw it: the box is an AutoCompleteTextView, and a suggestion stands over its middle. Typing was once kept as
+// a tap on the suggestion (text=lamp), which is gone the next time.
+func TestTypingIsTheAddressOfItsOwnField(t *testing.T) {
+	const searchBox, plate = "android.widget.AutoCompleteTextView", "com.example.shop:id/search_plate"
+	search := func(id, text, more string) *Tree {
+		return parsed(t, node("android.widget.LinearLayout", plate, "", "", "[60,1150][800,1310]", `clickable="true"`,
+			node(searchBox, id, text, "", "[100,1170][760,1290]", `focused="true" `+more, ""))+
+			node("android.widget.LinearLayout", "", "", "", "[301,1160][516,1250]", `clickable="true"`, node("android.widget.TextView", "", "lamp", "", "[320,1170][500,1240]", "", "")))
+	}
+	for _, c := range []struct{ id, text, want string }{
+		{"com.example.shop:id/search_text", "", "resource-id=com.example.shop:id/search_text"},
+		{"com.example.shop:id/search_text", "lamp", "resource-id=com.example.shop:id/search_text"},
+		{"", "lamp", `uiautomator=new UiSelector().className("android.widget.AutoCompleteTextView").instance(0)`},
+		{"", "oak", `uiautomator=new UiSelector().className("android.widget.AutoCompleteTextView").instance(0)`},
+	} {
+		tree := search(c.id, c.text, "")
+		if at := tree.FieldAddress(tree.Fields()[0]); at.Selector != c.want || !at.Unique {
+			t.Fatalf("%+v: %+v", c, at)
+		}
+		// A tap on the box, at the same point, is the box's too and not the suggestion's.
+		if at := tree.AddressOf(tree.Fields()[0], 430, 1230); strings.Contains(at.Selector, "lamp") {
+			t.Fatalf("%+v: a tap on the box is kept as %s", c, at.Selector)
+		}
+	}
+	// Android 16 says a field's hint, and gives it as the text of an empty one.
+	empty := search("", "Search settings", `hint="Search settings"`)
+	if got := empty.Describe(ScaleOf(1080, 2400), "a", nil).Text("field", nil); !strings.Contains(got, `field "Search settings" empty focused`) {
+		t.Fatal(got)
+	}
+	full := search("", "oak", `hint="Search settings"`)
+	if f := full.Fields()[0]; f.Called() != "Search settings" || f.Text != "oak" {
+		t.Fatalf("%q holds %q", f.Called(), f.Text)
+	}
+	// An app that describes its field by what is in it.
+	if n := parsed(t, node("android.widget.EditText", "", "oak", "oak", "[0,0][9,9]", "", "")).Nodes[0]; n.OwnName() != "" {
+		t.Fatalf("what was typed is called the field's name: %q", n.OwnName())
+	}
+}
+
+func TestATextThatChangesWhenUsedIsNoAddress(t *testing.T) {
+	for _, c := range []struct{ class, text, inside string }{
+		{"android.widget.Switch", "ON", ""},
+		{"android.widget.ToggleButton", "OFF", ""},
+		{"android.widget.SeekBar", "40.0", ""},
+		{"android.widget.EditText", "ada", ""},
+		{"android.widget.AutoCompleteTextView", "ada", ""},
+		{"android.widget.Spinner", "", node("android.widget.TextView", "", "English", "", "[10,10][90,40]", "", "")},
+		{"android.view.ViewGroup", "", node("android.widget.Switch", "", "ON", "", "[10,10][90,40]", "", "")},
+	} {
+		tree := parsed(t, node(c.class, "", c.text, "", "[0,0][100,50]", `clickable="true"`, c.inside))
+		if at := tree.AddressAt(50, 25); strings.Contains(at.Selector, "text=") {
+			t.Errorf("%s: %s", c.class, at.Selector)
+		}
+		if called := tree.Nodes[0].Called(); called != "" {
+			t.Errorf("%s is called %q", c.class, called)
+		}
+	}
+}
+
+func TestAnElementIsCalledAsAPersonWould(t *testing.T) {
+	inside := node("android.widget.TextView", "", "Display", "", "[0,0][50,20]", "", "") + node("android.widget.TextView", "", "Dark mode, font size", "", "[0,20][50,40]", "", "")
+	for want, n := range map[string]string{
+		"Search":       node("android.widget.ImageButton", "x:id/a", "", "Search", "[0,0][50,50]", "", ""),
+		"Display":      node("android.widget.LinearLayout", "x:id/row", "", "", "[0,0][50,50]", "", inside),
+		"search plate": node("android.widget.LinearLayout", "x:id/search_plate", "", "", "[0,0][50,50]", "", ""),
+		"sign in":      node("android.view.View", "signIn", "", "", "[0,0][50,50]", "", ""),
+		"":             node("android.view.View", "x:id/0_resource_name_obfuscated", "", "", "[0,0][50,50]", "", ""),
+	} {
+		at := parsed(t, n).Nodes[0]
+		got := at.Called()
+		if got == "" {
+			got = at.IDWords()
+		}
+		if got != want {
+			t.Errorf("called %q, want %q", got, want)
+		}
+	}
+}
+
+// A ROW OF A SETTINGS SCREEN, as phones draw it: the title stands deeper than the line under it, which says the row's state.
+func TestARowIsAddressedByItsTitleNeverByItsState(t *testing.T) {
+	row := func(top int, title, state, more string) string {
+		at := func(y1, y2 int) string { return "[80," + strconv.Itoa(top+y1) + "][600," + strconv.Itoa(top+y2) + "]" }
+		box := func(inside string) string {
+			return node("android.widget.RelativeLayout", "", "", "", at(0, 150), "", inside)
+		}
+		under := ""
+		if state != "" {
+			under = node("android.widget.TextView", "x:id/summary", state, "", at(80, 120), "", "")
+		}
+		return node("android.widget.LinearLayout", "", "", "", "[0,"+strconv.Itoa(top)+"][1080,"+strconv.Itoa(top+150)+"]", `clickable="true"`,
+			box(box(node("android.widget.TextView", "x:id/title", title, "", at(10, 70), "", ""))+under)+more)
+	}
+	knob := func(top int, of string) string {
+		return node("android.widget.Switch", "x:id/knob", "", of, "[860,"+strconv.Itoa(top)+"][990,"+strconv.Itoa(top+150)+"]", `clickable="true" checkable="true"`, "")
+	}
+	tree := parsed(t, row(0, "Wi-Fi", "Example Wi-Fi", knob(0, "Wi-Fi"))+row(200, "Battery", "81%", "")+row(400, "Sound", "", "")+
+		row(600, "Update", "Today", "")+row(800, "Update", "Yesterday", ""))
+	for _, c := range []struct {
+		what, want, called string
+		x, y               int
+		unique             bool
+	}{
+		{"on the title", "text=Wi-Fi", "Wi-Fi", 200, 40, true},
+		{"on its state", "text=Wi-Fi", "Wi-Fi", 200, 100, true},
+		{"on nothing in the row", "text=Battery", "Battery", 800, 275, true},
+		{"on its state", "text=Battery", "Battery", 200, 300, true},
+		{"a row without one", "text=Sound", "Sound", 500, 475, true},
+		{"on the switch in a row", "accessibility-id=Wi-Fi", "Wi-Fi", 900, 75, true},
+		{"one title on two rows, the first", `uiautomator=new UiSelector().text("Update").instance(0)`, "Update", 500, 675, false},
+		{"one title on two rows, the second, whose state names it alone", `uiautomator=new UiSelector().text("Update").instance(1)`, "Update", 500, 900, false},
+	} {
+		at := tree.AddressAt(c.x, c.y)
+		if at.Selector != c.want || at.Unique != c.unique || at.Node.Called() != c.called {
+			t.Errorf("%s: %+v, called %q", c.what, at, at.Node.Called())
+		}
 	}
 }
 
@@ -182,6 +302,6 @@ func FuzzAScreenNeverBreaksTheReader(f *testing.F) {
 			_ = l.Still(item.Node, tree)
 			_, _, _ = tree.Reach(item.Node, l.Scale)
 		}
-		_ = tree.AddressAt(5, 5, ForTap)
+		_ = tree.AddressAt(5, 5)
 	})
 }

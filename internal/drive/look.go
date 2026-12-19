@@ -3,6 +3,7 @@ package drive
 import (
 	"context"
 	"errors"
+	"image"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,6 +23,19 @@ type look struct {
 	activity string
 	tree     *screen.Tree // nil when it could not be read,
 	why      error        // …and why not
+
+	// What glance.go knows a screen by.
+	focus    string      // the window that has the focus, as Android names it
+	owner    string      // the app that window belongs to, which the elements may say otherwise
+	turned   bool        // the size above is the screen's as it is turned
+	bar      int         // the bytes of the status bar in a picture
+	shown    string      // the sum of the last picture taken, "" when none was
+	pic      string      // the same, when it is proof of what is on the screen
+	provable bool        // a picture shows all that is on the screen
+	moving   bool        // no two pictures of it were the same
+	blinks   bool        // a caret may blink on it: a field has the focus
+	photo    image.Image // the picture itself, when it was asked for,
+	photoSum string      // …and its sum
 }
 
 // Why a screen has no tree.
@@ -35,13 +49,6 @@ var (
 // removed in the same command line that made it.
 const screenFile = "/data/local/tmp/nth-agent-screen.xml"
 
-// lookLine is everything one look reads, in one command line: an adb command costs a process and two questions of the kernel, so
-// five of them would cost five. uiautomator waits until the screen has been still for a second, so what an action began has
-// mostly ended when it is read. The old file goes first: a dump that fails must not be read as the one before it.
-const lookLine = "wm size; dumpsys power | grep mWakefulness=; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp| cur=[0-9]'; " +
-	"echo nth-trust; dumpsys trust | grep 'current):'; echo nth-screen; " +
-	"rm -f " + screenFile + "; uiautomator dump " + screenFile + " 2>&1; cat " + screenFile + " 2>/dev/null; rm -f " + screenFile
-
 // lookWithin bounds one look: uiautomator gives up by itself after ten seconds of a screen that moves.
 const lookWithin = 25 * time.Second
 
@@ -53,45 +60,44 @@ var (
 	frontLine  = regexp.MustCompile(`mFocusedApp=.*?\su\d+\s([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)`)
 )
 
-func (d *Desk) look(ctx context.Context, p *phone) (*look, error) {
-	ctx, stop := context.WithTimeout(ctx, lookWithin)
-	defer stop()
-	out, err := d.shell(ctx, p, "", lookLine)
-	if ctx.Err() != nil {
-		return nil, d.adbTrouble(p.Name(), context.DeadlineExceeded)
-	}
-	// A shell's exit code is its last command's, here a removal: what was read is judged by what is in it.
-	if err != nil && !strings.Contains(out, "nth-screen") {
-		return nil, d.adbTrouble(p.Name(), err)
-	}
-	return parseLook(out, d.Now()), nil
-}
-
-func parseLook(out string, at time.Time) *look {
-	facts, rest, _ := strings.Cut(out, "nth-trust")
-	trust, dump, _ := strings.Cut(rest, "nth-screen")
-	l := &look{at: at}
-	width, height := 0, 0
-	for _, m := range sizeLine.FindAllStringSubmatch(facts, -1) { // an override comes after the physical size, and wins
-		width, _ = strconv.Atoi(m[2])
-		height, _ = strconv.Atoi(m[3])
-	}
-	turned := turnedLine.FindStringSubmatch(facts)
-	if turned != nil {
-		width, _ = strconv.Atoi(turned[1])
-		height, _ = strconv.Atoi(turned[2])
-	}
+// parseFacts reads what every look says besides the elements.
+func parseFacts(out string, at time.Time) *look {
+	facts, trust, _ := strings.Cut(out, "nth-trust")
+	l := &look{at: at, scale: scaleIn(facts), turned: turnedLine.MatchString(facts)}
 	if m := wakeLine.FindStringSubmatch(facts); m != nil {
 		l.off = m[1] != "Awake"
 	}
+	l.focus = focusWhole.FindString(facts)
 	if m := focusLine.FindStringSubmatch(facts); m != nil {
 		l.app, l.activity = m[1], m[2]
 	} else if m := frontLine.FindStringSubmatch(facts); m != nil {
 		l.app, l.activity = m[1], m[2]
 	}
+	l.owner = l.app
 	if now := android.ParseLockedNow(trust); now != nil {
 		l.locked = *now
 	}
+	l.bar = barBytes(facts, l.scale)
+	return l
+}
+
+// scaleIn is the size of the screen in the facts.
+func scaleIn(facts string) screen.Scale {
+	width, height := 0, 0
+	for _, m := range sizeLine.FindAllStringSubmatch(facts, -1) { // an override comes after the physical size, and wins
+		width, _ = strconv.Atoi(m[2])
+		height, _ = strconv.Atoi(m[3])
+	}
+	if m := turnedLine.FindStringSubmatch(facts); m != nil {
+		width, _ = strconv.Atoi(m[1])
+		height, _ = strconv.Atoi(m[2])
+	}
+	return screen.ScaleOf(width, height)
+}
+
+// parseLook is parseFacts with the elements, from what uiautomator said and wrote.
+func parseLook(dump, facts string, at time.Time) *look {
+	l := parseFacts(facts, at)
 	l.tree, l.why = screen.Parse(dump)
 	if l.why != nil {
 		switch said := strings.ToLower(dump); {
@@ -102,15 +108,14 @@ func parseLook(out string, at time.Time) *look {
 		default:
 			l.why = errBlank
 		}
-	} else {
-		if turned == nil && l.tree.Rotation%2 == 1 && width < height {
-			width, height = height, width
-		}
-		if app := l.tree.Package(); app != "" && app != l.app { // a dialog of another app's, over this one
-			l.app, l.activity = app, ""
-		}
+		return l
 	}
-	l.scale = screen.ScaleOf(width, height)
+	if width, height := l.scale.Width, l.scale.Height; !l.turned && l.tree.Rotation%2 == 1 && width < height {
+		l.scale = screen.ScaleOf(height, width)
+	}
+	if app := l.tree.Package(); app != "" && app != l.app { // a dialog of another app's, over this one
+		l.app, l.activity = app, ""
+	}
 	return l
 }
 
@@ -175,7 +180,7 @@ func (d *Desk) front(l *look) string {
 		return "An app has stopped responding, and Android is asking whether to wait" + title + "."
 	case has("android:id/aerr_close") != nil, has("android:id/aerr_app_info") != nil, has("android:id/aerr_restart") != nil:
 		return "An app has crashed, and Android is saying so" + title + "."
-	case strings.HasSuffix(l.app, ".permissioncontroller"), strings.HasSuffix(l.app, ".packageinstaller"):
+	case asksPermission(l.app):
 		return "Android is asking for a permission" + title + "."
 	case l.app == "android":
 		return "A system dialog is in front" + title + "."
@@ -183,6 +188,10 @@ func (d *Desk) front(l *look) string {
 		return "The phone's own screen is in front (its lock screen or notifications), not an app."
 	}
 	return ""
+}
+
+func asksPermission(app string) bool {
+	return strings.HasSuffix(app, ".permissioncontroller") || strings.HasSuffix(app, ".packageinstaller")
 }
 
 var (

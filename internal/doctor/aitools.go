@@ -5,6 +5,7 @@ import (
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
@@ -38,6 +39,44 @@ func AIToolsHere(outcomes []inventory.Outcome) *AITools {
 		return &AITools{Says: "can drive an Android phone here once one is connected and ready, or an emulator runs."}
 	}
 	return nil
+}
+
+// ForAITools adds that line to the report, and settles what the rest is about.
+//
+// A COMPUTER WITH adb, A PHONE AND NO APPIUM IS WHOLE FOR AN AI TOOL, and doctor used to open with "Android: not ready — 4 steps
+// to go" on it: what `mcp setup` sends a person here to read was a list of things their AI tool does not need. So when the AI tool
+// can work and nobody showed that this computer is for NthCase's runs, the AI tool leads and the steps are said to be a run's.
+//
+// ANYTHING THAT SHOWS IT IS FOR RUNS KEEPS EVERY WORD AS IT WAS: somebody chose its phones, the farm named them, it connected
+// before, an Appium is here or was named. Nothing is left out either way, and the exit code is the same.
+func (r *Report) ForAITools(env Env, outcomes []inventory.Outcome) {
+	r.AITools = AIToolsHere(outcomes)
+	if r.AITools == nil || !r.AITools.Ready || env.Connected || env.AppiumURL != "" {
+		return
+	}
+	if env.Platforms.Decided() && env.Platforms.By != platforms.System {
+		return
+	}
+	noAppium := false
+	for _, c := range r.Checks {
+		switch c.Name {
+		case "Appium":
+			noAppium = c.Blocks()
+		case appiumEndpointName:
+			if c.State == Satisfied {
+				return
+			}
+		}
+	}
+	if !noAppium {
+		return
+	}
+	r.RunsUnasked = true
+	for i, line := range r.Platforms {
+		if line.Platform == inventory.Android {
+			r.Platforms[i].Says = things(len(r.Steps), "step") + " to go for NthCase test runs, which need Appium. Your AI tool does not."
+		}
+	}
 }
 
 func writeAITools(say func(...string), m ui.Mode, a *AITools, width int) {

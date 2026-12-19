@@ -42,6 +42,10 @@ func Text(system string, served []string, m ui.Mode) string {
 	}
 	say("\n" + `If the file already has "mcpServers", add only the "` + Name + `" part inside it.`)
 	say(`Then ask your AI tool: "What is on my phone's screen?"`)
+	say("\nWhile it uses the phone, your AI tool sees everything on the phone's screen: names, messages\n" +
+		"and notifications too. It sends what it reads to its own provider.")
+	say("To stop it, close the AI tool. It also lets the phone go after five minutes without use.")
+	say("It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.")
 	say("\nIf it finds no phone:          " + command.Line("doctor"))
 	say("To see what it did:            " + command.Line("mcp log"))
 	say("To let it look and not touch:  " + command.Line("mcp setup --read-only"))

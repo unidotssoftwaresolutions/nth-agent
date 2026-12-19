@@ -227,13 +227,17 @@ func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		})
 	env.Platforms, env.Workspace = decision, keptWord()
 	env.AppiumFromEnvironment = inv.first("--appium") == "" && env.AppiumURL != ""
+	if configDir, err := state.ConfigDir(); err == nil {
+		_, err := os.Stat(state.NodeIDFile(configDir)) // connect makes it, and nothing else does
+		env.Connected = err == nil
+	}
 	report := doctor.Diagnose(ctx, env, outcomes)
 	// NETWORK CAPTURE ON THIS MACHINE, read from its state folder alone — the certificate, never the key.
 	if configDir, err := state.ConfigDir(); err == nil {
 		status := capture.ReadStatus(capture.StoreIn(configDir), time.Now())
 		report.Capture = &status
 	}
-	report.AITools = doctor.AIToolsHere(outcomes)
+	report.ForAITools(env, outcomes)
 
 	if inv.Bools["--json"] {
 		// UNAFFECTED BY THE DRESSING, deliberately: --json is the machine's answer and it already carries every

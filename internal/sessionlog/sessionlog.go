@@ -94,10 +94,13 @@ type Step struct {
 	Value string `json:"value,omitempty"`
 	// Secret: a value was typed and is not kept.
 	Secret bool `json:"secret,omitempty"`
-	// Direction is the way the finger moved.
-	Direction       string `json:"direction,omitempty"`
+	// Direction is the way the finger moved, as the Recorder has it. Instruction says which way the person looked, which is the other way.
+	Direction       Finger `json:"direction,omitempty"`
 	ScrollContainer string `json:"scrollContainer,omitempty"`
 }
+
+// Finger is the way a finger moves over the screen: up, down, left or right. A finger that moves up brings in what is further down.
+type Finger string
 
 // Entry is one action.
 type Entry struct {
@@ -116,6 +119,17 @@ type Entry struct {
 	AppAfter      string         `json:"appAfter,omitempty"`
 	OK            bool           `json:"ok"`
 	Told          string         `json:"told"` // what the AI tool was answered, in a line or two
+	Adb           []Asked        `json:"adb,omitempty"`
+}
+
+// Asked is one question asked of adb in an action, or several of a kind that were asked side by side. At is when the first was asked, in
+// milliseconds after the action began: below zero for one asked while the AI tool was thinking. TookMs is from then to the last answer.
+type Asked struct {
+	What   string `json:"what"`
+	At     int64  `json:"at"`
+	TookMs int64  `json:"tookMs"`
+	Times  int    `json:"times,omitempty"`  // how many, when more than one
+	EachMs int64  `json:"eachMs,omitempty"` // how long one of them took, on average
 }
 
 // full is the last line of a file that reached MaxBytes.

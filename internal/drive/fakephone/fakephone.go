@@ -3,13 +3,19 @@
 // a key goes to the field that has the focus, an app opens, crashes, or asks for a permission. A command line it does not know is
 // an error, so an agent that sends a new one is noticed.
 //
-// ONE SCREEN IS REAL: the shop's lobby (lobby.xml, lobby.png) was read and photographed on a Pixel 8 running Android 16, through
-// Appium, and rewritten in the shape `uiautomator dump` gives; only the app's package name was changed. The others are written by hand.
+// FOUR SCREENS ARE REAL. The shop's lobby (lobby.xml, lobby.png) was read and photographed on a Pixel 8 running Android 16, through
+// Appium, and rewritten in the shape `uiautomator dump` gives; only the app's package name was changed. Three of a phone's own settings
+// (settings.xml, connections.xml, settings-search.xml) are what `uiautomator dump` wrote on a mid-range phone with Android 16; the names, the
+// network and the searches on them are made up. The others are written by hand. What it answers is in the words of that second phone, and pace.go
+// holds how long it took.
 package fakephone
 
 import (
 	"bytes"
+	"compress/gzip"
+	"crypto/md5"
 	_ "embed"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +27,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
@@ -32,17 +39,28 @@ var lobbyXML string
 //go:embed lobby.png
 var lobbyPNG []byte
 
+//go:embed settings.xml
+var settingsXML string
+
+//go:embed connections.xml
+var connectionsXML string
+
+//go:embed settings-search.xml
+var settingsSearchXML string
+
 // Serial, Shop and the rest are what this phone calls itself and its app.
 const (
 	Serial = "R5CT10ABCDE"
 	Shop   = "com.example.shop"
-	Width  = 1080
-	Height = 2400
+	// Settings is the phone's own settings, whose screens are real.
+	Settings = "com.android.settings"
+	Width    = 1080
+	Height   = 2400
 )
 
 // Phone is one phone. Its fields are its whole state, so it can be kept in a file between two runs of the stand-in adb.
 type Phone struct {
-	Screen     string            // home, signin, lobby, permission, crashed, twins, moving
+	Screen     string            // home, signin, lobby, permission, crashed, twins, search, moving, settings, connections, settings-search
 	Focus      string            // the field that has the focus
 	Fields     map[string]string // what is in each field
 	Choice     string            // the lobby's radio button
@@ -52,11 +70,27 @@ type Phone struct {
 	Second     bool // a second phone, R5CT20FGHIJ, is attached
 	OverWiFi   bool // a phone reached over the network is attached
 	Keyboard   bool
-	Installed  []string // third-party apps
-	Crashed    int64    // when the shop crashed, in the phone's seconds
-	ShowsField bool     // the password is shown in letters, as a person may ask it to be
-	Ran        []string // every command line it was given
-	Typed      []string // every text typed, as it arrived
+	Installed  []string          // third-party apps
+	Crashed    int64             // when the shop crashed, in the phone's seconds
+	ShowsField bool              // the password is shown in letters, as a person may ask it to be
+	Secret     bool              // the app keeps its window out of pictures, as a bank's does
+	Playing    bool              // a video plays: its elements are still, its picture never is
+	Settles    bool              // a screen an action opened slides in for two pictures, and holds still after
+	Sliding    int               // how many of them are left
+	Fades      bool              // a scroll leaves a button on the screen that fades away while the elements are read
+	Fading     bool              // it is there
+	Caret      bool              // the caret blinks: it shows in three pictures, and not in the next three
+	Names      bool              // it writes the flags of a window by their names, and not as one number
+	Paced      bool              // it takes as long as a real phone (pace.go)
+	NoPicture  bool              // screencap gives nothing
+	Refuses    bool              // it lets no computer touch it, as some makers' phones do until a second switch is on
+	Displays   int               // beside the first
+	Frame      int               // pictures taken
+	Ran        []string          // every command line it was given
+	Typed      []string          // every text typed, as it arrived
+	Sums       map[string]string // the sum of each picture taken so far: making one takes time
+
+	mu sync.Mutex // an agent asks several things at once
 }
 
 // New is a phone with the shop installed, on its sign-in screen.
@@ -64,8 +98,19 @@ func New() *Phone {
 	return &Phone{Screen: "signin", Fields: map[string]string{}, Choice: "20 s", Installed: []string{Shop, "com.example.notes"}}
 }
 
+// Be changes the phone, or looks at it, while nothing is being asked of it.
+func (p *Phone) Be(what func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	what()
+}
+
 // Answer is adb with these arguments and this standard input.
 func (p *Phone) Answer(args []string, input string) ([]byte, error) {
+	return Serve(func(what func(*Phone)) { p.Be(func() { what(p) }) }, args, input)
+}
+
+func (p *Phone) do(args []string, input string) ([]byte, error) {
 	p.Ran = append(p.Ran, strings.Join(args, " "))
 	if len(args) == 2 && args[0] == "devices" {
 		return []byte(p.devices()), nil
@@ -78,6 +123,9 @@ func (p *Phone) Answer(args []string, input string) ([]byte, error) {
 	}
 	switch args[2] {
 	case "exec-out":
+		if len(args) == 4 && args[3] == "screencap 2>/dev/null | gzip -1 2>/dev/null" {
+			return squeezed(p.raw()), nil
+		}
 		return p.picture()
 	case "install":
 		app := "com.example.new"
@@ -108,7 +156,10 @@ var (
 	tapLine    = regexp.MustCompile(`^input tap (\d+) (\d+)$`)
 	swipeLine  = regexp.MustCompile(`^input swipe (\d+) (\d+) (\d+) (\d+) (\d+)$`)
 	keyLine    = regexp.MustCompile(`^input keyevent ([\d ]+)$`)
-	typeLine   = regexp.MustCompile(`^i=0; while \[ \$i -lt (\d+) \] && IFS= read -r t; do input text "\$t" </dev/null; i=\$\(\(i\+1\)\); done$`)
+	typeLine   = regexp.MustCompile(`^i=0; while \[ \$i -lt (\d+) \] && IFS= read -r t; do input text "\$t" </dev/null \|\| exit 1; i=\$\(\(i\+1\)\); done$`)
+	typePart   = regexp.MustCompile(`i=0; while \[.*?; done`)
+	actLine    = regexp.MustCompile(`^\( (.*) \) 2>&1; echo "nth-did \$\?"`)
+	skipLine   = regexp.MustCompile(`^screencap 2>/dev/null \| \{ dd bs=4 count=4 2>/dev/null \| od -An -tu4; tail -c \+(\d+) \| md5sum; \}; `)
 	startLine  = regexp.MustCompile(`^am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n '([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)'$`)
 	stopLine   = regexp.MustCompile(`^am force-stop ([a-z.]+)$`)
 	changeLine = regexp.MustCompile(`^pm (uninstall|clear) ([a-z.]+)$`)
@@ -116,6 +167,22 @@ var (
 )
 
 func (p *Phone) shell(line, input string) (string, error) {
+	// The agent ends each question with a word of its own, so that it knows an answer that was cut short.
+	if asked, ours := strings.CutSuffix(line, "; echo nth-end"); ours {
+		out, err := p.looked(asked, input)
+		return out + "nth-end\n", err
+	}
+	if m := typeLine.FindStringSubmatch(line); m != nil {
+		pieces, _ := strconv.Atoi(m[1])
+		lines := strings.Split(input, "\n")
+		for i := range pieces {
+			p.Typed = append(p.Typed, lines[i])
+			if p.Focus != "" {
+				p.Fields[p.Focus] += strings.ReplaceAll(lines[i], "%s", " ")
+			}
+		}
+		return "", nil
+	}
 	switch {
 	case strings.HasPrefix(line, "getprop "):
 		return map[string]string{"ro.product.model": "Pixel 8", "ro.product.manufacturer": "Google", "ro.build.version.release": "16",
@@ -124,14 +191,32 @@ func (p *Phone) shell(line, input string) (string, error) {
 		return "    CredentialType: PIN\n", nil
 	case line == "dumpsys trust":
 		return p.trust(), nil
+	case strings.HasPrefix(line, "wm size; dumpsys power"): // asked of a phone that is only listed
+		var out string
+		for _, one := range []string{"wm size", "dumpsys power ", "dumpsys SurfaceFlinger "} {
+			said, _ := p.looked(one, "")
+			out += said
+		}
+		return out, nil
 	case strings.HasPrefix(line, "settings get"):
 		return "null\n", nil
-	case strings.HasPrefix(line, "wm size; dumpsys power"):
-		return p.look(strings.Contains(line, "uiautomator dump")), nil
 	case strings.HasPrefix(line, "dumpsys input_method"):
 		return fmt.Sprintf("  mInputShown=%v\n", p.Keyboard), nil
 	case line == "input keyevent 224; wm dismiss-keyguard":
 		p.Off = false
+		return "", nil
+	case strings.Contains(line, " && "):
+		for _, part := range strings.Split(line, " && ") {
+			if strings.HasPrefix(part, "IFS= read") { // the middle of the line that types
+				continue
+			}
+			if strings.HasPrefix(part, "i=0; while ") {
+				part = typePart.FindString(line)
+			}
+			if out, err := p.shell(part, input); err != nil {
+				return out, err
+			}
+		}
 		return "", nil
 	case strings.HasPrefix(line, "cmd package query-activities"):
 		out := "3 activities found:\n  priority=0\n  com.android.settings/.Settings\n"
@@ -153,19 +238,8 @@ func (p *Phone) shell(line, input string) (string, error) {
 		return "", nil
 	}
 	if swipeLine.MatchString(line) {
-		if p.Screen == "lobby" {
-			p.Fields["scrolled"] = "yes"
-		}
-		return "", nil
-	}
-	if m := typeLine.FindStringSubmatch(line); m != nil {
-		pieces, _ := strconv.Atoi(m[1])
-		lines := strings.Split(input, "\n")
-		for i := range pieces {
-			p.Typed = append(p.Typed, lines[i])
-			if p.Focus != "" {
-				p.Fields[p.Focus] += strings.ReplaceAll(lines[i], "%s", " ")
-			}
+		if p.Screen == "lobby" || p.Screen == "settings" {
+			p.Fields["scrolled"], p.Fading = "yes", p.Fades
 		}
 		return "", nil
 	}
@@ -177,8 +251,11 @@ func (p *Phone) shell(line, input string) (string, error) {
 	}
 	if m := startLine.FindStringSubmatch(line); m != nil {
 		p.Screen, p.Focus = "signin", ""
-		if m[1] == "com.example.notes" {
+		switch m[1] {
+		case "com.example.notes":
 			p.Screen, p.Crashed = "home", time.Now().Unix()
+		case Settings:
+			p.Screen = "settings"
 		}
 		return "Starting: Intent { act=android.intent.action.MAIN cmp=" + m[1] + "/" + m[2] + " }\nStatus: ok\nComplete\n", nil
 	}
@@ -230,33 +307,170 @@ func (p *Phone) app() (app, activity string) {
 	case "permission":
 		return "com.google.android.permissioncontroller", "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity"
 	}
+	switch p.Screen {
+	case "settings":
+		return Settings, ".homepage.SettingsHomepageActivity"
+	case "connections":
+		return Settings, ".SubSettings"
+	case "settings-search":
+		return Settings + ".intelligence", ".search.SearchActivity"
+	}
 	return Shop, ".MainActivity"
 }
 
-func (p *Phone) look(whole bool) string {
-	awake := "Awake"
-	if p.Off {
-		awake = "Asleep"
+// bar is the height of the status bar.
+const bar = 100
+
+// looked answers the short questions a look is made of.
+func (p *Phone) looked(line, input string) (string, error) {
+	if m := actLine.FindStringSubmatch(line); m != nil {
+		if p.Refuses {
+			return "Exception occurred while executing 'tap':\njava.lang.SecurityException: Injecting input events requires INJECT_EVENTS permission\nnth-did 255\n", nil
+		}
+		was := p.XML()
+		said, err := p.shell(m[1], input)
+		if p.Settles && was != p.XML() {
+			p.Sliding = 2
+		}
+		return said + "nth-did 0\n", err
+	}
+	if m := skipLine.FindStringSubmatch(line); m != nil {
+		from, _ := strconv.Atoi(m[1])
+		return p.sum(from-1) + clock(), nil
+	}
+	switch kind([]string{"", "", "", line}) {
+	case "read":
+		said := clock() + p.XML() + "\n"
+		p.Fading = false
+		if p.Screen == "moving" {
+			return "ERROR: could not get idle state.\n" + clock() + "\n", nil
+		}
+		return "UI hierchary dumped to: /data/local/tmp/nth-agent-screen.xml\n" + said, nil
+	case "windows":
+		return p.windows(), nil
+	case "awake":
+		awake := "Awake"
+		if p.Off {
+			awake = "Asleep"
+		}
+		return "  mWakefulness=" + awake + "\n", nil
+	case "lock":
+		out := ""
+		for i := range p.Displays + 1 {
+			out += fmt.Sprintf("Display 461982725983564467%d (HWC display %d): port=0\n", i, i)
+		}
+		return out + "nth-trust\n" + p.trust(), nil
+	case "size":
+		return fmt.Sprintf("Physical size: %dx%d\n", Width, Height), nil
+	}
+	return p.shell(line, input)
+}
+
+func clock() string {
+	now := time.Now().UnixMicro()
+	return fmt.Sprintf("nth-clock %d.%06d\n", now/1e6, now%1e6)
+}
+
+// windows is what dumpsys says of them, of which the agent asks these lines. MOST PHONES WRITE A WINDOW'S FLAGS AS ONE NUMBER.
+func (p *Phone) windows() string {
+	shade, flags := "81840048", "81810100"
+	if p.Secret {
+		flags = "81812100"
+	}
+	if p.Names {
+		shade, flags = "NOT_FOCUSABLE SECURE", "SPLIT_TOUCH HARDWARE_ACCELERATED"
+		if p.Secret {
+			flags += " SECURE"
+		}
 	}
 	app, activity := p.app()
-	out := fmt.Sprintf("Physical size: %dx%d\n  mWakefulness=%s\n", Width, Height, awake)
-	if whole {
-		out += fmt.Sprintf("    init=%dx%d 420dpi cur=%dx%d app=%dx%d rng=1080x1008-2400x2328\n", Width, Height, Width, Height, Width, Height-72)
-		if p.Screen == "crashed" {
-			out += "  mCurrentFocus=Window{5f1 u0 Application Error: " + Shop + "}\n"
-		} else {
-			out += fmt.Sprintf("  mCurrentFocus=Window{a1b2c3 u0 %s/%s}\n", app, activity)
+	out := fmt.Sprintf("    init=%dx%d 420dpi cur=%dx%d app=%dx%d rng=1080x1008-2400x2328\n", Width, Height, Width, Height, Width, Height-72)
+	out += fmt.Sprintf("      InsetsSource id=7 type=statusBars frame=[0,0][%d,%d] visible=true flags=\n", Width, bar)
+	out += "  Window #0 Window{9c8 u0 NotificationShade}:\n      fl=" + shade + "\n    isVisible=false\n" +
+		"  Window #1 Window{a1b2c3 u0 " + app + "/" + activity + "}:\n      fl=" + flags + "\n    isVisible=true\n"
+	if p.Screen == "crashed" {
+		out += "  mCurrentFocus=Window{5f1 u0 Application Error: " + Shop + "}\n"
+	} else {
+		out += fmt.Sprintf("  mCurrentFocus=Window{a1b2c3 u0 %s/%s}\n", app, activity)
+	}
+	return out + fmt.Sprintf("  mFocusedApp=ActivityRecord{d4e5 u0 %s/%s t12}\n", app, activity)
+}
+
+// moving is what is another thing in this picture than in one of the same elements: 0 when nothing is. It counts the picture.
+func (p *Phone) moving() byte {
+	p.Frame++
+	if p.Sliding > 0 {
+		p.Sliding--
+		return byte(250 + p.Sliding)
+	}
+	switch {
+	case p.Playing || p.Screen == "moving":
+		return byte(1 + p.Frame%200)
+	case p.Fading:
+		return 240
+	case p.Caret && p.Focus != "" && p.Frame/3%2 == 1:
+		return 241
+	}
+	return 0
+}
+
+// sum is what the phone's own shell prints of its picture: its size, its form, and the sum of all but the first skip bytes.
+func (p *Phone) sum(skip int) string {
+	if p.NoPicture {
+		p.Frame++
+		return "d41d8cd98f00b204e9800998ecf8427e  -\n"
+	}
+	moves := p.moving()
+	key := fmt.Sprintf("%x %d %v %d", md5.Sum([]byte(p.XML())), moves, p.Secret, skip)
+	if skip < Width*bar*4 {
+		key += " " + strconv.Itoa(p.Frame) // the clock is in it
+	}
+	if p.Sums[key] == "" {
+		if p.Sums == nil || len(p.Sums) > 200 {
+			p.Sums = map[string]string{}
 		}
-		out += fmt.Sprintf("  mFocusedApp=ActivityRecord{d4e5 u0 %s/%s t12}\n", app, activity)
+		p.Sums[key] = fmt.Sprintf("%x", md5.Sum(p.pixels(moves)[16+skip:]))
 	}
-	out += "nth-trust\n" + p.trust() + "nth-screen\n"
-	if !whole {
-		return out
+	return fmt.Sprintf("       %d       %d          1          1\n%s  -\n", Width, Height, p.Sums[key])
+}
+
+// raw is the picture as screencap writes it when it is asked for no format.
+func (p *Phone) raw() []byte {
+	if p.NoPicture {
+		return nil
 	}
-	if p.Screen == "moving" {
-		return out + "ERROR: could not get idle state.\n"
+	return p.pixels(p.moving())
+}
+
+func squeezed(raw []byte) []byte {
+	var b bytes.Buffer
+	z, _ := gzip.NewWriterLevel(&b, gzip.BestSpeed)
+	_, _ = z.Write(raw)
+	_ = z.Close()
+	return b.Bytes()
+}
+
+// pixels is the picture. The clock in the status bar is another one each time.
+func (p *Phone) pixels(moves byte) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
+	if p.Secret {
+		draw.Draw(img, img.Bounds(), image.Black, image.Point{}, draw.Src)
+	} else {
+		draw.Draw(img, img.Bounds(), p.drawn(), image.Point{}, draw.Src)
+		seen := md5.Sum([]byte(p.XML())) // what its elements say shows in its picture, as it does on a phone
+		copy(img.Pix[Width*(Height-1)*4:], seen[:])
+		if moves != 0 {
+			img.Pix[Width*1500*4] = moves
+		}
 	}
-	return out + "UI hierchary dumped to: /data/local/tmp/nth-agent-screen.xml\n" + p.XML()
+	for x := range Width * bar {
+		img.Pix[x*4] = byte(p.Frame)
+	}
+	var head [16]byte
+	for i, v := range []uint32{Width, Height, 1, 1} {
+		binary.LittleEndian.PutUint32(head[i*4:], v)
+	}
+	return append(head[:], img.Pix...)
 }
 
 // XML is the phone's screen as uiautomator writes it.
@@ -271,6 +485,20 @@ func (p *Phone) XML() string {
 			s = strings.ReplaceAll(s, "Stoneware Mug", "Oak Tray")
 		}
 		return s
+	}
+	switch p.Screen {
+	case "settings":
+		if p.Fields["scrolled"] != "" {
+			return strings.NewReplacer(`"Connections"`, `"Accessibility"`, `"Display"`, `"Language"`, `"Battery"`, `"Help"`).Replace(settingsXML)
+		}
+		return settingsXML
+	case "connections":
+		return connectionsXML
+	case "settings-search":
+		if typed := p.Fields["settings-search"]; typed != "" {
+			return strings.Replace(settingsSearchXML, `text="Search"`, `text="`+escape(typed)+`"`, 1)
+		}
+		return settingsSearchXML
 	}
 	var b strings.Builder
 	n := 0
@@ -298,6 +526,16 @@ func (p *Phone) XML() string {
 		if p.Fields["error"] != "" {
 			add(app, "android.widget.TextView", "", p.Fields["error"], "", 64, 1080, 1016, 1140, plain)
 		}
+	case "search":
+		// BY HAND, after a phone's own search: the box is an AutoCompleteTextView that shows its hint as its text while it is empty, and a
+		// suggestion stands over its middle.
+		text := p.Fields["search"]
+		if text == "" {
+			text = "Search settings"
+		}
+		add(app, "android.widget.AutoCompleteTextView", app+":id/search_text", text, "", 100, 1170, 760, 1290, `hint="Search settings" `+field("search", false))
+		add(app, "android.widget.TextView", "", "lamp", "", 301, 1160, 516, 1250, press)
+		add(app, "android.widget.ImageButton", "", "", "Search", 900, 1170, 1016, 1290, press)
 	case "twins":
 		add(app, "android.widget.Button", "", "Buy", "", 64, 480, 400, 620, press)
 		add(app, "android.widget.Button", "", "Buy", "", 64, 680, 400, 820, press)
@@ -363,6 +601,10 @@ func (p *Phone) tap(x, y int) {
 		default:
 			p.Fields["touched"] = name
 		}
+	case "search":
+		if strings.HasSuffix(hit.Class, "AutoCompleteTextView") {
+			p.Focus, p.Keyboard = "search", true
+		}
 	case "twins":
 		p.Fields["bought"] = strconv.Itoa(y)
 	case "permission":
@@ -371,6 +613,13 @@ func (p *Phone) tap(x, y int) {
 		p.Screen = "home"
 	case "home":
 		p.Screen = "signin"
+	case "settings":
+		switch {
+		case strings.HasSuffix(hit.ResourceID, "/search_plate"):
+			p.Screen, p.Focus, p.Keyboard = "settings-search", "settings-search", true
+		case hit.Box.Holds(300, 650): // the first row, whatever it is called
+			p.Screen = "connections"
+		}
 	}
 }
 
@@ -396,15 +645,31 @@ func (p *Phone) picture() ([]byte, error) {
 	if p.Screen == "lobby" {
 		return lobbyPNG, nil
 	}
+	var b bytes.Buffer
+	err := png.Encode(&b, p.drawn())
+	return b.Bytes(), err
+}
+
+// lobby is the real picture, read once.
+var lobby = sync.OnceValue(func() image.Image {
+	img, err := png.Decode(bytes.NewReader(lobbyPNG))
+	if err != nil {
+		panic(err)
+	}
+	return img
+})
+
+func (p *Phone) drawn() image.Image {
+	if p.Screen == "lobby" {
+		return lobby()
+	}
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
 	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
 	if p.Screen == "signin" {
 		draw.Draw(img, image.Rect(64, 680, 1016, 820), image.NewUniform(Secret), image.Point{}, draw.Src)
 		draw.Draw(img, image.Rect(64, 900, 1016, 1040), image.NewUniform(color.RGBA{0x20, 0x50, 0xd0, 0xff}), image.Point{}, draw.Src)
 	}
-	var b bytes.Buffer
-	err := png.Encode(&b, img)
-	return b.Bytes(), err
+	return img
 }
 
 // ── BETWEEN TWO RUNS OF THE STAND-IN adb ─────────────────────────────────────────────────────────────────────────────

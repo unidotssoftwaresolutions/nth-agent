@@ -210,8 +210,8 @@ func TestNoFileHoldsTheHashOfAValue(t *testing.T) {
 var reportName = regexp.MustCompile(`\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+){2,}\b`)
 
 // notAReport are names of that shape that are not documents: environment variables and build settings, which a reader
-// sets or reads.
-var notAReport = regexp.MustCompile(`^(?:NTH_AGENT_[A-Z_]+|THIRD_PARTY_NOTICES|ANDROID_[A-Z_]+|ADB_[A-Z_]+|APPIUM_[A-Z_]+|GITHUB_[A-Z_]+|NODE_AUTH_TOKEN|NPM_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_IDENTITY|DEVELOPMENT_TEAM|ACTIONS_[A-Z_]+|RUNNER_[A-Z_]+)$`)
+// sets or reads; and the name Android 12 and 13 print for a phone's status bar, which internal/drive looks for.
+var notAReport = regexp.MustCompile(`^(?:NTH_AGENT_[A-Z_]+|THIRD_PARTY_NOTICES|ANDROID_[A-Z_]+|ADB_[A-Z_]+|APPIUM_[A-Z_]+|GITHUB_[A-Z_]+|NODE_AUTH_TOKEN|NPM_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_IDENTITY|DEVELOPMENT_TEAM|ACTIONS_[A-Z_]+|RUNNER_[A-Z_]+|ITYPE_STATUS_BAR)$`)
 
 var pointerRules = []struct {
 	rx   *regexp.Regexp

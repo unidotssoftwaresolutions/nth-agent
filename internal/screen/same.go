@@ -190,18 +190,7 @@ func (t *Tree) Reach(n *Node, s Scale) (x, y int, covered bool) {
 	if s.Width > 0 {
 		box = box.Within(Box{0, 0, s.Width, s.Height})
 	}
-	family := map[*Node]bool{}
-	for p := n; p != nil; p = p.Parent {
-		family[p] = true
-	}
-	var down func(of *Node)
-	down = func(of *Node) {
-		family[of] = true
-		for _, in := range of.Children {
-			down(in)
-		}
-	}
-	down(n)
+	family := n.family()
 	cx, cy := box.Center()
 	qx, qy := box.Width()/4, box.Height()/4
 	for _, at := range [][2]int{{cx, cy}, {box.X1 + qx, box.Y1 + qy}, {box.X2 - qx, box.Y1 + qy}, {box.X1 + qx, box.Y2 - qy}, {box.X2 - qx, box.Y2 - qy}} {
@@ -217,4 +206,21 @@ func (t *Tree) Reach(n *Node, s Scale) (x, y int, covered bool) {
 		}
 	}
 	return cx, cy, true
+}
+
+// family is n, everything it stands in, and everything that stands in it.
+func (n *Node) family() map[*Node]bool {
+	family := map[*Node]bool{}
+	for p := n; p != nil; p = p.Parent {
+		family[p] = true
+	}
+	var down func(of *Node)
+	down = func(of *Node) {
+		family[of] = true
+		for _, in := range of.Children {
+			down(in)
+		}
+	}
+	down(n)
+	return family
 }

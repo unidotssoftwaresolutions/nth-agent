@@ -181,8 +181,11 @@ func TestAnAIToolDrivesThePhoneThroughTheRealProgram(t *testing.T) {
 			id, _, _ = strings.Cut(line, " ")
 		}
 	}
-	if said, failed := a.call("type", map[string]any{"id": id, "text": "correct horse", "secret": true, "enter": true}); failed || !strings.Contains(said, `"Lobby"`) {
+	if said, failed := a.call("type", map[string]any{"id": id, "text": "correct horse", "secret": true, "enter": true}); failed || !strings.Contains(said, "The screen changed.") {
 		t.Fatalf("type: %s", said)
+	}
+	if said, failed := a.call("elements", nil); failed || !strings.Contains(said, `"Lobby"`) { // read ahead, after the answer above
+		t.Fatalf("elements: %s", said)
 	}
 	if said, failed := a.call("tap", map[string]any{"id": id}); !failed || !strings.Contains(said, "Call elements again.") {
 		t.Fatalf("an old id: %s", said)
@@ -200,7 +203,7 @@ func TestAnAIToolDrivesThePhoneThroughTheRealProgram(t *testing.T) {
 	}
 	whole := a.person(agent, adbDir, "mcp", "log", "--json")
 	var read sessionlog.Read
-	if err := json.Unmarshal([]byte(whole), &read); err != nil || len(read.Entries) != 3 {
+	if err := json.Unmarshal([]byte(whole), &read); err != nil || len(read.Entries) != 4 {
 		t.Fatalf("%v:\n%s", err, whole)
 	}
 	if strings.Contains(whole+shown+a.stderr.String(), "correct horse") || strings.Contains(shown, "\x1b") {
@@ -252,6 +255,19 @@ func TestAMistakeAfterMcpIsSaid(t *testing.T) {
 		var out, errOut bytes.Buffer
 		if code := run(c.args, strings.NewReader(""), &out, &errOut); code != exitMistake || !strings.Contains(errOut.String(), c.says) || out.Len() != 0 {
 			t.Fatalf("%v: exit %d, stdout %q, stderr %s", c.args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+// What the AI tool sees, where it goes, how to stop it, and what it cannot type are said where a person connects one.
+func TestSetupSaysWhatTheAIToolSeesAndHowToStopIt(t *testing.T) {
+	for _, system := range []string{"darwin", "linux", "windows"} {
+		said := strings.Join(strings.Fields(mcpsetup.Text(system, []string{"npx", "-y", "nthcase-agent@latest", "mcp"}, ui.Mode{})), " ")
+		for _, want := range []string{"sees everything on the phone's screen", "names, messages and notifications", "sends what it reads to its own provider",
+			"To stop it, close the AI tool", "after five minutes without use", "only what an English keyboard has"} {
+			if !strings.Contains(said, want) {
+				t.Errorf("%s: it does not say %q", system, want)
+			}
 		}
 	}
 }

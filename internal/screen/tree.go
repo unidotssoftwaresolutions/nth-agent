@@ -47,6 +47,7 @@ type Node struct {
 	// Index is its place in document order, the order UiSelector's instance() counts in.
 	Index                                          int
 	Class, ResourceID, Desc, Text, Package         string
+	Hint                                           string // a field's own words for what goes into it, where Android says them (16 does)
 	Clickable, LongClickable, Checkable, Checked   bool
 	Enabled, Focused, Scrollable, Password, Chosen bool
 	Box                                            Box
@@ -141,6 +142,8 @@ func read(el xml.StartElement) *Node {
 			n.Desc = v
 		case "text":
 			n.Text = v
+		case "hint":
+			n.Hint = v
 		case "package":
 			n.Package = v
 		case "clickable":
@@ -171,6 +174,14 @@ func read(el xml.StartElement) *Node {
 			}
 		}
 	}
+	if n.Editable() {
+		if n.Text == n.Hint {
+			n.Text = "" // an empty field shows its hint, and Android gives that as its text
+		}
+		if n.Desc == n.Text {
+			n.Desc = "" // an app that describes a field by what is in it: typed words, not a name
+		}
+	}
 	return n
 }
 
@@ -187,7 +198,13 @@ func (t *Tree) Package() string {
 // Editable says whether a person can type into n. Its text is then what was typed, never its name.
 func (n *Node) Editable() bool {
 	class := strings.ToLower(strings.TrimSpace(n.Class))
-	return strings.HasSuffix(class, "edittext") || strings.HasSuffix(class, "autocompletetextview") || n.Password
+	return strings.HasSuffix(class, "edittext") || strings.Contains(class, "autocomplete") || n.Password
+}
+
+// Changes says whether n's text is its value and not its name: what was typed into a field, where a slider stands, whether a switch
+// is on, what a dropdown has chosen. It is another text once a person has used n, so it is never n's address.
+func (n *Node) Changes() bool {
+	return n.Editable() || n.Slider() || n.classHas("Switch", "ToggleButton", "Spinner")
 }
 
 // Scrolls says whether n is a list or a page that moves: marked so, or of a class that moves whatever it holds.

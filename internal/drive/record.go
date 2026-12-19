@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
@@ -45,47 +46,100 @@ func (d *Desk) elementOf(n *screen.Node) *sessionlog.Element {
 	return e
 }
 
-// stepOf is the action as the Recorder would keep it: the address of what stands at its point, and its words for it.
-func (d *Desk) stepOf(a *deed, kind, meaning string) {
+// stepOf is the action as the Recorder would keep it: the address of what it was on, and words for it that a person would use.
+func (d *Desk) stepOf(a *deed, kind string) {
 	a.step = &sessionlog.Step{Kind: kind}
-	if a.before == nil || a.before.tree == nil || !a.point {
-		return
+	if a.before != nil && a.before.tree != nil && a.point {
+		var at screen.Address
+		switch {
+		case kind == "type" && a.meant != nil:
+			at = a.before.tree.FieldAddress(a.meant)
+		case a.meant != nil:
+			at = a.before.tree.AddressOf(a.meant, a.x, a.y)
+		default:
+			at = a.before.tree.AddressAt(a.x, a.y)
+		}
+		a.step.Selector, a.step.Unique, a.step.Addressable = d.mask(at.Selector), at.Unique, at.Selector != ""
+		a.node = at.Node
+		if at.Node != nil { // the words name the element the address does
+			a.meant = at.Node
+		}
 	}
-	at := a.before.tree.AddressAt(a.x, a.y, meaning)
-	a.step.Selector, a.step.Unique, a.step.Addressable = d.mask(at.Selector), at.Unique, at.Selector != ""
-	a.node = at.Node
-	label, noun := "", ""
-	if at.Node != nil {
-		label, noun = d.mask(at.Node.OwnName()), at.Node.Noun()
-	}
-	a.step.Instruction = instruction(kind, label, noun)
+	a.step.Instruction = d.named(a, map[string]string{"tap": "Tap", "longpress": "Long-press"}[kind], "")
 }
 
-// instruction is the Recorder's own words for a step, when the AI tool gave none.
-func instruction(kind, label, noun string) string {
-	if kind == "type" {
-		if label != "" {
-			return "Type into the " + label + " field"
+// typedOf is stepOf for a text.
+func (d *Desk) typedOf(a *deed, text string, secret bool) {
+	d.stepOf(a, "type")
+	a.step.Secret = secret
+	what := "a secret"
+	if !secret {
+		a.step.Value = d.mask(text)
+		what = clipped(strings.Join(strings.Fields(a.step.Value), " "), 60)
+		if what == "" {
+			what = "a space"
 		}
-		return "Type into the field"
 	}
-	verb := "Tap"
-	if kind == "longpress" {
-		verb = "Long-press"
+	a.step.Instruction = d.named(a, "Type "+what+" into", "field")
+}
+
+// named is a step's sentence: what is done, and what it is done to as a person would name it. That is its own name or the words on
+// it; else the AI tool's own sentence; else what its id says; else what kind of thing it is; else its place.
+func (d *Desk) named(a *deed, does, noun string) string {
+	n := a.meant
+	if n == nil {
+		n = &screen.Node{}
+	}
+	if kind := n.Noun(); kind != "" {
+		noun = kind
+	}
+	called, id := d.mask(n.Called()), d.mask(n.IDWords())
+	switch {
+	case called != "" && noun != "":
+		return does + " the " + withNoun(called, noun)
+	case called != "":
+		return does + " " + called
+	case a.said != "":
+		return d.mask(clipped(a.said, 200))
+	case id != "":
+		return does + " the " + withNoun(id, noun)
+	case noun == "field" && a.meant == nil:
+		return does + " the focused field"
+	case noun != "":
+		return does + " the " + noun
+	}
+	return fmt.Sprintf("%s the screen at %d,%d", does, a.x, a.y)
+}
+
+// withNoun is a name and what kind of thing it names, unless the name says so itself.
+func withNoun(name, noun string) string {
+	if noun == "" || strings.HasSuffix(strings.ToLower(name), noun) {
+		return name
+	}
+	return name + " " + noun
+}
+
+// scrolled is a scroll's sentence: the way the person looked, never the way the finger went.
+func (d *Desk) scrolled(t toward, n *screen.Node, said string) string {
+	does := "Scroll " + string(t)
+	if t.sideways() {
+		does += " in"
+	}
+	name := ""
+	if n != nil {
+		name = d.mask(n.OwnName())
 	}
 	switch {
-	case label != "" && noun != "":
-		return verb + " the " + label + " " + noun
-	case label != "":
-		return verb + " the " + label
-	case noun != "":
-		return verb + " the " + noun
+	case name != "":
+		return does + " the " + withNoun(clipped(name, 60), "list")
+	case said != "":
+		return d.mask(clipped(said, 200))
 	}
-	return verb + " the element"
+	return does + " the list"
 }
 
 // keepRecord writes the call down. It is written after the answer is made and before it is sent.
-func (d *Desk) keepRecord(a *deed, said string, ans mcp.Answer) mcp.Answer {
+func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	if d.Log == nil || a == nil || a.p == nil {
 		return ans
 	}
@@ -93,6 +147,9 @@ func (d *Desk) keepRecord(a *deed, said string, ans mcp.Answer) mcp.Answer {
 		Device: &sessionlog.Device{ID: a.p.ID, Name: a.p.Name(), Android: a.p.OsVersion, Emulator: a.p.Emulator}, Told: a.told}
 	if ans.Failed || e.Told == "" {
 		e.Told = told(ans)
+	}
+	if a.watch != nil {
+		e.Adb = a.watch.since(a.began)
 	}
 	if l := a.before; l != nil {
 		e.App, e.Activity = l.app, l.activity
@@ -105,7 +162,7 @@ func (d *Desk) keepRecord(a *deed, said string, ans mcp.Answer) mcp.Answer {
 		e.Element = d.elementOf(a.node)
 	}
 	if a.step != nil && !ans.Failed {
-		a.step.Said = d.mask(clipped(said, 200))
+		a.step.Said = d.mask(clipped(a.said, 200))
 		e.Step = a.step
 	}
 	if changed, known := a.changed(); known {

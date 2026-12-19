@@ -248,3 +248,72 @@ func thisAccountRunsEveryEmulator(port int) ([]netcap.Listener, bool) {
 	}
 	return []netcap.Listener{{IP: net.IPv4(127, 0, 0, 1), UID: netcap.ThisAccount(), Known: true}}, true
 }
+
+// adbThatLosesItsPort puts an `adb` on PATH that says, the first n times, that its port was taken as it started, as adb itself
+// says it; then it lists a phone. It returns how often it ran.
+func adbThatLosesItsPort(t *testing.T, n int) func() int {
+	t.Helper()
+	dir := t.TempDir()
+	count := filepath.Join(dir, "count")
+	script := "#!/bin/sh\nprintf x >> " + shellQuote(count) + "\nif [ $(wc -c < " + shellQuote(count) + ") -le " + strconv.Itoa(n) + " ]; then\n" +
+		"echo \"* daemon not running; starting now at tcp:5037\nADB server didn't ACK\n" +
+		"08-21 23:05:52.185 98413 31147127 F adb     : main.cpp:165 could not install *smartsocket* listener: Address already in use\n" +
+		"* failed to start daemon\" >&2; exit 1; fi\nprintf '%s' " + shellQuote(cabledListing) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "adb"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("ADB_SERVER_SOCKET", "")
+	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
+	return func() int { b, _ := os.ReadFile(count); return len(b) }
+}
+
+// A PORT TAKEN AS adb STARTED: who holds it is asked again before anything is advised.
+func TestAPortTakenAsAdbStartedIsAskedAboutAgain(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake adb here is a #!/bin/sh script")
+	}
+	mine := func(int) ([]netcap.Listener, bool) {
+		return []netcap.Listener{{IP: net.IPv4(127, 0, 0, 1), UID: netcap.ThisAccount(), Known: true}}, true
+	}
+	ask := func(t *testing.T, listeners func(int) ([]netcap.Listener, bool)) (string, string, int) {
+		t.Helper()
+		o := android.Probe{Run: android.NewGuardedAdbRunner(android.ServerGuard{Listeners: listeners}), Enabled: true}.Outcome(context.Background())
+		return o.Reason(), o.Remedy(), len(o.Offerable())
+	}
+	t.Run("nobody holds it any more: it is tried once more, and works", func(t *testing.T) {
+		ran := adbThatLosesItsPort(t, 1)
+		adbServerHeldByThisTest(t)
+		none := true // nothing listens until adb has started its own server
+		if _, _, phones := ask(t, func(port int) ([]netcap.Listener, bool) {
+			if none = none && ran() < 2; none {
+				return nil, true
+			}
+			return mine(port)
+		}); phones != 1 {
+			t.Fatalf("%d phones after %d tries", phones, ran())
+		}
+	})
+	t.Run("another account holds it now: its own advice, and no second try", func(t *testing.T) {
+		ran := adbThatLosesItsPort(t, 9)
+		adbServerHeldByThisTest(t)
+		reason, remedy, _ := ask(t, func(int) ([]netcap.Listener, bool) {
+			if ran() == 0 {
+				return nil, true
+			}
+			return []netcap.Listener{{IP: net.IPv4(127, 0, 0, 1), UID: 1002, Known: true}}, true
+		})
+		if !strings.HasPrefix(reason, "another account on this computer") || !strings.HasPrefix(remedy, "First see which account it is") || ran() != 1 {
+			t.Fatalf("after %d tries: %q / %q", ran(), reason, remedy)
+		}
+	})
+	t.Run("it stays taken: two tries, and nothing is to be stopped first", func(t *testing.T) {
+		ran := adbThatLosesItsPort(t, 9)
+		adbServerHeldByThisTest(t)
+		reason, remedy, _ := ask(t, func(int) ([]netcap.Listener, bool) { return nil, true })
+		if ran() != 2 || !strings.HasPrefix(reason, "adb could not start: its port (") || !strings.HasPrefix(remedy, "Try again in a moment") ||
+			!strings.Contains(remedy, "see what holds port ") || strings.Contains(remedy, "kill-server") {
+			t.Fatalf("after %d tries: %q / %q", ran(), reason, remedy)
+		}
+	})
+}

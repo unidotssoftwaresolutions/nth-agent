@@ -11,8 +11,20 @@ example: run it through `npx` with that name in front, the way the README shows.
   needs `adb` and nothing else: no account, no Appium, and nothing is installed on the phone.
 - **You set the limits.** `--read-only` lets it look and not touch. It can install, uninstall or clear an app only with
   `--allow-app-changes`, and `--device` keeps it to one phone.
-- **`mcp log` shows what it did.** The record stays on your computer, without passwords.
-- **`doctor` says whether an AI tool can use a phone here,** in one line. `doctor --json` gains `aiTools`.
+- **Know what it sees.** While it uses the phone, it sees everything on the screen, names, messages and notifications too, and
+  sends what it reads to its own provider. Close the AI tool to stop it. `mcp setup` and the README say so.
+- **It types only what an English keyboard has.** Android's own command for typing does not cover other letters. It says so
+  when asked for one, and types nothing.
+- **It waits no longer than it must.** A tap, a key or typing takes about two seconds on a mid-range phone, and a scroll about
+  three. A screen that has not changed is not read twice, and each tool says what changed.
+- **`mcp log` shows what it did.** The record stays on your computer, without passwords. Each step names what was touched as
+  a person would: "Tap Search", "Type hello into the search field". A row is kept by its title, not by the line under it,
+  which changes. `mcp log --json` also says where each step's time went.
+- **`doctor` says whether an AI tool can use a phone here,** in one line. On a computer with `adb`, a phone and no Appium, that
+  line comes first, and what is missing is said to be for NthCase test runs only. A computer set up for runs sees what it
+  saw before. `doctor --json` gains `aiTools` and `runsUnasked`.
+- **Two programs that start adb at the same moment no longer stop the agent.** When adb says its port is in use, the agent looks
+  again at who holds it: another account gets the advice it had, and if nobody does, adb is asked once more.
 - **`doctor` no longer tells you to start Appium again** because of its log level. If you started it as shown, there is
   nothing to do, and it says so.
 - **The README says that the agent tells the farm whether a phone's screen lock needs a code.** It never sends the code.

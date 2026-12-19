@@ -94,6 +94,7 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		AppChanges:   inv.Bools[flagAppChanges],
 		Says:         stderr,
 		Now:          time.Now,
+		ReadAhead:    true,
 	}
 	defer desk.LetGo()
 

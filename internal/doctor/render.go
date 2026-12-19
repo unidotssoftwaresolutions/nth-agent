@@ -67,7 +67,13 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 		}
 	}
 	// SINGULAR AND PLURAL, WRITTEN OUT: "1 thing stops", "2 things stop" — never "thing(s)".
+	if r.RunsUnasked {
+		writeAITools(say, m, r.AITools, width)
+		say("")
+	}
 	switch {
+	case r.RunsUnasked && len(blocking) > 0:
+		say(m.Headline(ui.LevelLook, things(len(blocking), "thing")+" to do for NthCase test runs, which need Appium. Your AI tool does not"))
 	case len(blocking) == 1:
 		say(m.Headline(ui.LevelStop, "1 thing stops runs on this machine"))
 	case len(blocking) > 1:
@@ -114,7 +120,7 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 		writeReference(say, m, pad, c, opts, width)
 	}
 
-	if r.AITools != nil {
+	if r.AITools != nil && !r.RunsUnasked {
 		say("")
 		writeAITools(say, m, r.AITools, width)
 	}

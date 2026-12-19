@@ -170,6 +170,7 @@ const restartOwnServer = "`adb kill-server`, then `adb start-server` (this ends 
 func serverRefusal(err error, system string) (reason, remedy string) {
 	var gone *serverGone
 	var pointed *serverPointed
+	var taken *serverPortTaken
 	trouble, whose := WhoseServer(err)
 	switch {
 	case whose && trouble.Known:
@@ -178,6 +179,9 @@ func serverRefusal(err error, system string) (reason, remedy string) {
 		return fmt.Sprintf("adb could not be asked: %s", err), trouble.Remedy(system)
 	case errors.As(err, &pointed):
 		return fmt.Sprintf("adb could not be asked: %s", err), ServerTrouble{Pointed: true}.Remedy(system)
+	case errors.As(err, &taken):
+		return fmt.Sprintf("adb could not start: %s", err), fmt.Sprintf("Try again in a moment: two programs that start adb together do this, and it passes. "+
+			"If it stays, see what holds port %d: `%s`. %s.", taken.port, localconn.HoldsCommand(system, taken.port), localconn.YoursOrTheirs)
 	case errors.As(err, &gone):
 		return fmt.Sprintf("adb could not be asked: %s", err), "Nothing needs stopping. Run `adb start-server` as yourself; the agent asks again by itself."
 	}
@@ -276,7 +280,48 @@ func (e *serverGone) Error() string {
 		" — the program that answered has gone, so its answer was not used"
 }
 
+// runAdbGuarded is one adb command, behind the guard. A PORT THAT WAS TAKEN AS adb STARTED IS ASKED ABOUT AGAIN: two programs
+// that start adb at the same moment race for its port, and the one that loses says "Address already in use". Who holds the port
+// then decides. Another account: the guard says so. Nobody, or this account's own server by now: the command never reached a
+// phone, so it is asked once more after a moment. WAS: the general advice, which ends in restarting adb.
 func runAdbGuarded(ctx context.Context, guard ServerGuard, run func(context.Context, ...string) (string, error), args ...string) (string, error) {
+	out, err := askAdbOnce(ctx, guard, run, args...)
+	if !portWasTaken(err) {
+		return out, err
+	}
+	select {
+	case <-ctx.Done():
+		return out, err
+	case <-time.After(portTakenWait):
+	}
+	if out, err = askAdbOnce(ctx, guard, run, args...); portWasTaken(err) {
+		address, _, _ := serverAddress(os.Getenv)
+		return "", &serverRefused{&serverPortTaken{localconn.PortOf(address)}}
+	}
+	return out, err
+}
+
+// portTakenWait is long enough for a server that is starting to be listening, or for one that failed to be gone.
+const portTakenWait = 700 * time.Millisecond
+
+// portWasTaken says whether adb could not start its server because its port was in use: adb's own name for that port, and the
+// system's word for it. Windows says it in the computer's language, and always with its number, 10048.
+func portWasTaken(err error) bool {
+	if err == nil || isServerRefused(err) {
+		return false
+	}
+	said := err.Error()
+	return strings.Contains(said, "*smartsocket*") && (strings.Contains(said, "Address already in use") || strings.Contains(said, "10048"))
+}
+
+// serverPortTaken is adb's port in use both times adb tried to start its server.
+type serverPortTaken struct{ port int }
+
+func (e *serverPortTaken) Error() string {
+	return fmt.Sprintf("its port (%d) was in use as it started, and again a moment later", e.port)
+}
+
+func askAdbOnce(ctx context.Context, guard ServerGuard, run func(context.Context, ...string) (string, error), args ...string) (string, error) {
 	if err := guard.Before(ctx, os.Getenv); err != nil {
 		return "", &serverRefused{err}
 	}

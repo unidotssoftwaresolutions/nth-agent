@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image/jpeg"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/fakephone"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
 )
@@ -40,6 +42,7 @@ func desk(t *testing.T, p *fakephone.Phone) (*Desk, *kept) {
 		Hold:         func(string) (func(), error) { return func() {}, nil },
 		Log:          log,
 		Now:          time.Now,
+		beat:         time.Millisecond,
 	}
 	t.Cleanup(d.LetGo)
 	return d, log
@@ -103,10 +106,16 @@ func idOf(t *testing.T, list, what string) string {
 	return ""
 }
 
+// ran is every command line the phone was given. Pictures may still be under way after a call has its answer, so the phone is asked for them.
+func ran(p *fakephone.Phone) (lines []string) {
+	p.Be(func() { lines = slices.Clone(p.Ran) })
+	return lines
+}
+
 func touched(p *fakephone.Phone) []string {
 	var lines []string
-	for _, line := range p.Ran {
-		if strings.Contains(line, "shell input ") || strings.Contains(line, "input text") || strings.Contains(line, "shell am ") || strings.Contains(line, "shell pm ") {
+	for _, line := range ran(p) {
+		if strings.Contains(line, "nth-did") || strings.Contains(line, "shell input ") || strings.Contains(line, "input text") || strings.Contains(line, "shell am ") || strings.Contains(line, "shell pm ") {
 			lines = append(lines, line)
 		}
 	}
@@ -169,15 +178,17 @@ func TestAnAIToolSignsInAndReadsWhatCame(t *testing.T) {
 		t.Fatalf("the field holds %q", p.Fields["email"])
 	}
 	list = works(t, d, "elements", nil)
-	works(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in")}, `Tapped "Sign in" button on Pixel 8. The screen changed. New: "Enter your password".`)
+	works(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in"), "show_elements": true}, `Tapped "Sign in" button on Pixel 8. The screen changed. New: "Enter your password".`)
 
 	list = works(t, d, "elements", nil)
 	works(t, d, "type", map[string]any{"id": idOf(t, list, "password field"), "text": "correct horse", "secret": true, "step": "sign in"}, "Typed a secret into")
 	list = works(t, d, "elements", nil, "password field", "filled")
 	after := works(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in"), "show_elements": true}, "The screen changed.", `"Lobby"`)
-	works(t, d, "tap", map[string]any{"id": idOf(t, after, `"Reset"`)}, `Tapped "Reset" button`, `New: "Touched: Reset"`)
+	works(t, d, "tap", map[string]any{"id": idOf(t, after, `"Reset"`)}, `Tapped "Reset" button on Pixel 8. The screen changed.`)
+	works(t, d, "elements", nil, "Touched: Reset")
 	works(t, d, "tap", map[string]any{"x": 418.0, "y": 182.0}, `Tapped 418,182 ("Reset" button)`)
-	works(t, d, "scroll", map[string]any{"direction": "down"}, "Scrolled down", "Oak Tray")
+	works(t, d, "scroll", map[string]any{"direction": "down"}, "Scrolled down on Pixel 8. The screen changed.")
+	works(t, d, "elements", nil, "Oak Tray")
 	works(t, d, "press", map[string]any{"key": "home"}, "Pressed home", "In front now: com.google.android.apps.nexuslauncher")
 	works(t, d, "open_app", map[string]any{"app": fakephone.Shop}, "Opened "+fakephone.Shop)
 	works(t, d, "stop_app", map[string]any{"app": fakephone.Shop}, "Stopped "+fakephone.Shop)
@@ -197,7 +208,7 @@ func TestAnOldIdIsRefusedAndNothingIsTouched(t *testing.T) {
 	refuses(t, d, "tap", map[string]any{"id": first}, "not on the latest list", "Call elements again.")
 	refuses(t, d, "tap", map[string]any{"id": "z99"}, "Call elements again.")
 
-	p.Screen = "home" // the app was left behind the AI tool's back
+	p.Be(func() { p.Screen = "home" }) // the app was left behind the AI tool's back
 	refuses(t, d, "tap", map[string]any{"id": second}, "has changed since", "nothing was touched. Call elements again.")
 	refuses(t, d, "type", map[string]any{"id": second, "text": "x"}, "Call elements again.")
 	if got := touched(p); len(got) != 0 {
@@ -215,7 +226,7 @@ func TestTwoElementsAlikeAreToldApartOnlyWhileNothingMoved(t *testing.T) {
 	if p.Fields["bought"] != "750" {
 		t.Fatalf("the second one was meant, and the tap was at y %s", p.Fields["bought"])
 	}
-	p.Fields["banner"], p.Fields["bought"] = "Sale", ""
+	p.Be(func() { p.Fields["banner"], p.Fields["bought"] = "Sale", "" })
 	refuses(t, d, "tap", map[string]any{"id": second}, "Call elements again.")
 	if p.Fields["bought"] != "" {
 		t.Fatal("one of two alike was touched after the screen moved")
@@ -256,7 +267,7 @@ func TestASecretNeverComesBack(t *testing.T) {
 			t.Fatalf("the session log holds the secret: %s", asJSON(t, e))
 		}
 	}
-	for _, line := range p.Ran {
+	for _, line := range ran(p) {
 		if strings.Contains(line, "correct") {
 			t.Fatalf("the secret was an argument of a command, where another account can read it: %s", line)
 		}
@@ -296,7 +307,7 @@ func TestNoPictureIsSentWhenAFieldCouldNotBePaintedOver(t *testing.T) {
 	p.Screen, p.Keyboard = "moving", true
 	d, _ := desk(t, p)
 	refuses(t, d, "screen", nil, "No picture", "Try again in a moment.")
-	p.Keyboard = false
+	p.Be(func() { p.Keyboard = false })
 	works(t, d, "screen", nil, "Its elements cannot be read: its screen never stops moving.")
 	refuses(t, d, "elements", nil, "never stops moving", "Call screen to see it, and tap by x and y.")
 }
@@ -310,14 +321,14 @@ func TestOnlyAPhoneOfferedHereIsEverUsed(t *testing.T) {
 	for _, id := range []string{"192.168.1.20:5555", "R5CT99ZZZZZ", "-s", "x; reboot"} {
 		refuses(t, d, "press", map[string]any{"device": id, "key": "back"}, "is not a phone offered here, so nothing was done")
 	}
-	for _, line := range p.Ran {
+	for _, line := range ran(p) {
 		if strings.Contains(line, "-s 192") || strings.Contains(line, "R5CT99") {
 			t.Fatalf("a phone outside the offered ones was asked: %s", line)
 		}
 	}
 	works(t, d, "devices", nil, "192.168.1.20:5555: not offered")
 
-	p.Second = true
+	p.Be(func() { p.Second = true })
 	refuses(t, d, "elements", nil, "More than one phone", fakephone.Serial, "R5CT20FGHIJ")
 	d.Only = []string{"R5CT20FGHIJ"}
 	works(t, d, "elements", nil)
@@ -329,16 +340,16 @@ func TestAPhoneThatCannotBeTouchedIsSaid(t *testing.T) {
 	d, _ := desk(t, p)
 	list := works(t, d, "elements", nil)
 	id := idOf(t, list, "Sign in")
-	p.Off = true
+	p.Be(func() { p.Off = true })
 	refuses(t, d, "tap", map[string]any{"id": id}, "screen is off", `"wake"`)
 	works(t, d, "press", map[string]any{"key": "wake"}, "screen is on")
-	p.Locked = true
+	p.Be(func() { p.Locked = true })
 	refuses(t, d, "tap", map[string]any{"id": id}, "locked behind its code", "Ask the person to unlock it")
 	refuses(t, d, "screen", nil, "locked behind its code")
 	d.LetGo()
 	refuses(t, d, "elements", nil, "locked behind its code")
 	works(t, d, "devices", nil, "cannot be used", "Ask the person to unlock it.")
-	p.Locked, p.Gone = false, true
+	p.Be(func() { p.Locked, p.Gone = false, true })
 	refuses(t, d, "elements", nil, "Call devices to see why.")
 	works(t, d, "devices", nil, "No phone can be used.", "doctor")
 	if got := touched(p); len(got) != 1 { // the wake alone
@@ -383,7 +394,7 @@ func TestAPermissionAndACrashAreSaidPlainly(t *testing.T) {
 	works(t, d, "elements", nil, `An app has crashed, and Android is saying so: "Shop keeps stopping".`)
 	works(t, d, "logs", map[string]any{"app": fakephone.Shop}, "is not running", "Its last crash", "Offers.kt:42")
 	// An app that dies as it opens leaves no dialog.
-	p.Screen, p.Crashed = "home", 0
+	p.Be(func() { p.Screen, p.Crashed = "home", 0 })
 	works(t, d, "open_app", map[string]any{"app": "com.example.notes"}, "com.example.notes crashed:")
 }
 
@@ -452,8 +463,77 @@ func TestAnActionIsKeptAsTheRecorderWouldKeepIt(t *testing.T) {
 	if tap.Element == nil || tap.Element.Class != "android.widget.Button" || tap.Element.ContentDesc != "Reset" || tap.ScreenChanged == nil || !*tap.ScreenChanged {
 		t.Fatalf("the tap is kept as %s", asJSON(t, tap))
 	}
-	// The Recorder names a scroll by the way the finger moves.
-	if s := log.entries[2].Step; s.Kind != "scroll" || s.Direction != "up" || s.ScrollContainer != "resource-id=lobby_page" {
+	// The Recorder names a scroll by the way the finger moves; the sentence says the way the person looked.
+	if s := log.entries[2].Step; s.Kind != "scroll" || s.Direction != "up" || s.Instruction != "Scroll down the list" || s.ScrollContainer != "resource-id=lobby_page" {
 		t.Fatalf("the scroll is kept as %s", asJSON(t, log.entries[2]))
+	}
+}
+
+// THE SEARCH SCREEN OF THE FIRST LIVE TEST, as close as a screen written by hand comes: typing was kept as a tap on the suggestion over the field.
+func TestWhatWasTypedIsKeptAtTheFieldsOwnAddress(t *testing.T) {
+	p := fakephone.New()
+	p.Screen, p.Focus, p.Keyboard = "search", "search", true
+	d, log := desk(t, p)
+	list := works(t, d, "elements", nil, `field "Search settings" empty focused`, `"lamp"`)
+	works(t, d, "type", map[string]any{"id": idOf(t, list, "field"), "text": "oak"}, `Typed "oak" into "Search settings" field`)
+	works(t, d, "type", map[string]any{"text": " tray"})
+	for i, want := range []string{"Type oak into the Search settings field", "Type tray into the Search settings field"} {
+		s := log.entries[1+i].Step
+		if s.Selector != "resource-id=com.example.shop:id/search_text" || !s.Unique || s.Instruction != want {
+			t.Fatalf("kept as %s", asJSON(t, s))
+		}
+	}
+	if e := log.entries[2]; e.Element.Text != "" || e.Element.TextKept == nil || e.Step.Value != " tray" {
+		t.Fatalf("kept as %s", asJSON(t, e))
+	}
+	works(t, d, "tap", map[string]any{"id": idOf(t, works(t, d, "elements", nil), `"Search"`)})
+	if s := log.entries[4].Step; s.Instruction != "Tap the Search button" || s.Selector != "accessibility-id=Search" {
+		t.Fatalf("kept as %s", asJSON(t, s))
+	}
+}
+
+// Every step's words name what it was on as a person would.
+func TestAStepsWords(t *testing.T) {
+	d, button := &Desk{}, "android.widget.Button"
+	for _, c := range []struct {
+		does, noun, said, want string
+		on                     *screen.Node
+	}{
+		{"Tap", "", "open it", "Tap Search", &screen.Node{Desc: "Search"}},
+		{"Tap", "", "", "Tap the Search button", &screen.Node{Desc: "Search", Class: button}},
+		{"Tap", "", "", "Tap the Back button", &screen.Node{Desc: "Back button", Class: button}},
+		{"Tap", "", "open the search", "open the search", &screen.Node{ResourceID: "x:id/search_plate"}},
+		{"Tap", "", "", "Tap the search plate", &screen.Node{ResourceID: "x:id/search_plate"}},
+		{"Long-press", "", "", "Long-press the button", &screen.Node{Class: button}},
+		{"Tap", "", "", "Tap the screen at 5,7", &screen.Node{Class: "android.view.View"}},
+		{"Tap", "", "", "Tap the screen at 5,7", nil},
+		{"Type a secret into", "field", "", "Type a secret into the focused field", nil},
+	} {
+		if got := d.named(&deed{meant: c.on, said: c.said, x: 5, y: 7}, c.does, c.noun); got != c.want {
+			t.Errorf("%q, want %q", got, c.want)
+		}
+	}
+	for way, want := range map[toward]string{"down": "Scroll down the Settings list", "up": "Scroll up the Settings list", "right": "Scroll right in the Settings list"} {
+		if got := d.scrolled(way, &screen.Node{Desc: "Settings"}, "look for it"); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	if got := d.scrolled("down", &screen.Node{}, "look for it"); got != "look for it" {
+		t.Error(got)
+	}
+	// The finger goes the other way, every way.
+	for way, finger := range map[toward]sessionlog.Finger{"down": "up", "up": "down", "left": "right", "right": "left"} {
+		x1, y1, o := scrollIn(screen.Box{X2: 100, Y2: 100}, way)
+		var ax, ay, bx, by, ms int
+		if _, err := fmt.Sscanf(o.line, "input swipe %d %d %d %d %d", &ax, &ay, &bx, &by, &ms); err != nil || ax != x1 || ay != y1 {
+			t.Fatal(o.line)
+		}
+		went := map[bool]sessionlog.Finger{true: "up", false: "down"}[by < ay]
+		if ay == by {
+			went = map[bool]sessionlog.Finger{true: "left", false: "right"}[bx < ax]
+		}
+		if went != finger || way.finger() != finger {
+			t.Errorf("to see what is %s the finger went %s and is kept as %s", way, went, way.finger())
+		}
 	}
 }

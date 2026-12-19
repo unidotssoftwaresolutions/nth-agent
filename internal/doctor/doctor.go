@@ -131,6 +131,9 @@ type Report struct {
 	// AITools is whether an AI tool can drive a phone here through `nth-agent mcp` (aitools.go). Like Capture, it is no requirement of a
 	// run, so it is no check and stops nothing. nil = not read.
 	AITools *AITools `json:"aiTools,omitempty"`
+	// RunsUnasked says that an AI tool can drive the phone here and nothing shows that this computer is meant for NthCase's test
+	// runs (aitools.go). What a run would need is still listed, and is said to be a run's.
+	RunsUnasked bool `json:"runsUnasked,omitempty"`
 }
 
 // Blocking is every check that stops a run happening on this machine.
@@ -151,6 +154,8 @@ type Env struct {
 	// Platforms is which phones this computer is for, and who decided it. The zero value is undecided: what is attached
 	// then says what is needed.
 	Platforms platforms.Decision
+	// Connected says this computer has offered phones to the farm before, so it is meant for runs (aitools.go).
+	Connected bool
 	// Workspace is the farm's latest word on which phones this workspace tests (state.LoadWorkspace). The zero value is none.
 	Workspace platforms.Heard
 	// LookPath resolves a binary on PATH (os/exec.LookPath).

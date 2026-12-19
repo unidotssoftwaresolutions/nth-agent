@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 )
 
 func asJSON(t *testing.T, v any) []byte {
@@ -34,12 +33,12 @@ func TestNoCharacterOfATextIsReadByTheShell(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "input"), []byte("#!/bin/sh\nprintf '%s|%s\\n' \"$1\" \"$2\" >> "+got+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	d := &Desk{Ask: func(ctx context.Context, q android.Question) ([]byte, error) {
+	ask := func(ctx context.Context, q android.Question) ([]byte, error) {
 		cmd := exec.CommandContext(ctx, "/bin/sh", "-c", q.Args[3])
 		cmd.Stdin = strings.NewReader(q.Input)
 		cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
 		return cmd.CombinedOutput()
-	}}
+	}
 	for text, want := range map[string]string{
 		`$(reboot) "a" 'b' \ ; & | < > * ~ #`: `text|$(reboot)%s"a"%s'b'%s\%s;%s&%s|%s<%s>%s*%s~%s#` + "\n",
 		" -n":                                 "text|%s-n\n",
@@ -47,8 +46,8 @@ func TestNoCharacterOfATextIsReadByTheShell(t *testing.T) {
 		"%s%s":                                "text|%\ntext|s%\ntext|s\n",
 	} {
 		_ = os.Remove(got)
-		if err := d.typeText(context.Background(), &phone{Offerable: inventory.Offerable{ID: "X"}}, text); err != nil {
-			t.Fatalf("%q: %v", text, err)
+		if did, err := (eye{ask: ask, serial: "X"}).act(context.Background(), typing(text)); err != nil || !did {
+			t.Fatalf("%q: %v %v", text, did, err)
 		}
 		if b, _ := os.ReadFile(got); string(b) != want {
 			t.Fatalf("%q was typed as %q, want %q", text, b, want)

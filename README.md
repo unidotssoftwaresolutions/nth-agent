@@ -64,8 +64,10 @@ It prints the line or the file for each tool. Add yours, then ask it: *"What is 
 
 - **To see what it did:** `npx {{PACKAGE}}@latest mcp log`. The record stays on this computer.
 - **To let it look and not touch:** add `--read-only` after `mcp setup`.
-- **What it sees, its maker sees.** Your AI tool gets what is on the phone's screen, as text and pictures. We get nothing.
-  Password fields are painted over in the pictures, and left out of the text.
+- **It sees everything on the phone's screen while it uses it,** names, messages and notifications too, and sends what it
+  reads to its own provider. We get nothing. Password fields are painted over in the pictures, and left out of the text.
+- **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
+- **It can type only what an English keyboard has.** Type other letters, such as ş or é, on the phone yourself.
 
 More is under *`mcp`, its options and tools*, further down.
 
@@ -784,7 +786,8 @@ while `connect` offers it, an AI tool is told so and leaves it alone. An AI tool
 using it.
 
 **It never taps a place from memory.** Before each tap the screen is read again. When the element is gone, or cannot be
-told from another, nothing is touched and the AI tool is told to look again.
+told from another, nothing is touched and the AI tool is told to look again. When a picture of the screen, compared on the phone
+itself, is the same to the last pixel as when it was last read, the status bar aside, that counts as reading it again and saves time.
 
 **Passwords.** What is typed into a password field, or typed as a secret, is never sent back to the AI tool, never written
 to the record, and never an argument of a program on this computer. It does go to your AI tool first, since it is the one
@@ -794,8 +797,9 @@ that types it: use a test account, or type it on the phone yourself. A phone loc
 alone, 5 MB each at most, the newest 20, for 30 days. It holds what was touched, on which screen, and what you were told; what
 was typed into a plain field is in it, a secret is not.
 
-**Plain adb has limits.** Only the characters of an English keyboard can be typed. A screen that never stops moving cannot be
-read as text; the AI tool then uses the picture. What is inside a web page is seen as far as Android itself describes it.
+**Plain adb has limits.** Only the characters of an English keyboard can be typed: Android's own command for typing does
+not cover the others, and nothing is installed on the phone to get round it. A screen that never stops moving cannot be read as text; the AI
+tool then uses the picture. What is inside a web page is seen as far as Android itself describes it.
 
 It speaks the Model Context Protocol over standard input and output, revision 2026-07-28, and the earlier ones back to
 2024-11-05. It opens no port.

@@ -123,8 +123,15 @@ func short(w io.Writer, r Report, opts Options) error {
 		}
 	}
 
+	if r.RunsUnasked { // what works here comes first
+		writeAITools(say, m, r.AITools, width)
+	}
 	for _, line := range r.Platforms {
 		text := platforms.Name(line.Platform) + ": " + line.Says
+		if r.RunsUnasked {
+			say(m.Marked(ui.MarkNote, text, m.Dim, width)...)
+			continue
+		}
 		switch line.Readiness {
 		case Ready:
 			say(m.Marked(ui.MarkOK, text, m.Good, width)...)
@@ -137,9 +144,11 @@ func short(w io.Writer, r Report, opts Options) error {
 		}
 	}
 
-	writeAITools(say, m, r.AITools, width)
+	if !r.RunsUnasked {
+		writeAITools(say, m, r.AITools, width)
+	}
 
-	if len(r.Platforms) > 0 {
+	if len(r.Platforms) > 0 && !r.RunsUnasked {
 		says, change := setFor(r.DecidedBy, r)
 		if change != "" {
 			label := " To change it: "
@@ -157,6 +166,10 @@ func short(w io.Writer, r Report, opts Options) error {
 		say(m.Indented("", says, m.Dim, width)...)
 	}
 	steps := withEveryStop(r)
+	if r.RunsUnasked {
+		say("", m.Bold("Only for NthCase test runs"))
+		say(m.Indented("", "Skip this if you only want your AI tool to use the phone.", m.Dim, width)...)
+	}
 	for i, step := range steps {
 		say("")
 		number := fmt.Sprintf("%d. ", i+1)
@@ -218,6 +231,9 @@ func short(w io.Writer, r Report, opts Options) error {
 	}
 	say(m.Indented("", count+". All of them, and why: "+command.Line("doctor "+WhyFlag), m.Dim, width)...)
 	switch {
+	case r.RunsUnasked:
+		say("", "Nothing is installed for you. After the steps, check again:")
+		commands(pad, command.Line("doctor"))
 	case len(steps) > 0:
 		say("", "Nothing is installed for you. Do the steps in order, then check again:")
 		commands(pad, command.Line("doctor"))

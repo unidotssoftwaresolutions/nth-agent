@@ -44,8 +44,10 @@ type Desk struct {
 	Says         io.Writer                                              // stderr, which the AI tool keeps in its own log
 	Now          func() time.Time
 	LetGoAfter   time.Duration // a phone nobody used for this long is given back
+	ReadAhead    bool          // read the screen while the AI tool thinks (glance.go)
 
 	mu      sync.Mutex
+	beat    time.Duration // between two pictures; none = beat, which only a test changes
 	phones  map[string]*phone
 	listed  int      // lists made so far: each one's ids begin with a letter of its own
 	secrets []string // values typed as secret, kept in memory only, so none is ever sent back
@@ -62,6 +64,12 @@ type phone struct {
 	only    bool // it was chosen without being named, as the only one there was
 	idle    *time.Timer
 	list    *screen.List // the latest list of its elements, whose ids are good
+
+	seen     *look             // the last reading a picture proves
+	restless bool              // the last reading had none: something on the screen moves all the time
+	bar      int               // one more than the bytes of its status bar, 0 while they are not known
+	ahead    *ahead            // a reading under way
+	opens    map[string]string // what each app's icon opens, once asked
 }
 
 // trouble is a call that could not do what was asked, in the words the AI tool is given: what is wrong, and what to do next.
@@ -93,8 +101,9 @@ func (d *Desk) allowed(serial string) bool {
 }
 
 // pick is the phone a call is about: the one it names, the one its element id belongs to, or the only one there is. It is
-// claimed for this AI tool. Callers hold d.mu.
-func (d *Desk) pick(ctx context.Context, serial, id string) (*phone, error) {
+// claimed for this AI tool. first, when there is one, is run beside the question whether a phone already claimed is still offered: it
+// only reads, and what it read of a phone that is not is thrown away. Callers hold d.mu.
+func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)) (*phone, error) {
 	if serial == "" && id != "" {
 		for _, p := range d.phones {
 			if p.list != nil && p.list.Find(id) != nil {
@@ -113,7 +122,21 @@ func (d *Desk) pick(ctx context.Context, serial, id string) (*phone, error) {
 		return nil, notOffered(serial)
 	}
 	if p := d.phones[serial]; p != nil {
-		still, err := d.StillOffered(ctx, serial)
+		var still bool
+		var err error
+		asked := make(chan struct{})
+		go func() {
+			defer close(asked)
+			_, err = timed(ctx, "offered", func() (string, error) {
+				var err error
+				still, err = d.StillOffered(ctx, serial)
+				return "", err
+			})
+		}()
+		if first != nil {
+			first(p)
+		}
+		<-asked
 		if err != nil {
 			return nil, d.adbTrouble(p.Name(), err)
 		}
@@ -205,6 +228,7 @@ func (d *Desk) letGo(p *phone) {
 	if p.idle != nil {
 		p.idle.Stop()
 	}
+	p.settle()
 	delete(d.phones, p.ID)
 	p.release()
 	d.note("%s (%s) was given back", p.Name(), p.ID)
@@ -228,8 +252,10 @@ func (d *Desk) note(format string, a ...any) {
 // shell runs one command line on the phone and gives what it printed. Every word of the line is the agent's own, or one that
 // was held to a shape first (appShape, partShape); a person's text goes by input, never in the line.
 func (d *Desk) shell(ctx context.Context, p *phone, input, line string) (string, error) {
-	out, err := d.Ask(ctx, android.Question{Args: []string{"-s", p.ID, "shell", line}, Input: input})
-	return string(out), err
+	return timed(ctx, "shell", func() (string, error) {
+		out, err := d.Ask(ctx, android.Question{Args: []string{"-s", p.ID, "shell", line}, Input: input})
+		return string(out), err
+	})
 }
 
 // adbTrouble is an adb command that failed, in words.
@@ -237,6 +263,10 @@ func (d *Desk) adbTrouble(name string, err error) error {
 	var t trouble
 	if errors.As(err, &t) {
 		return t
+	}
+	var no errNotDone
+	if errors.As(err, &no) {
+		return d.refusal(name, no.said)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return sayf("%s did not answer in time. Check its cable, then call devices.", name)
