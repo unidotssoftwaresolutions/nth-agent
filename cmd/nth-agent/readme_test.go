@@ -450,6 +450,9 @@ func TestEveryFlagInTheTableIsDocumentedInTheReadmeAndNoOtherFlagIs(t *testing.T
 		// ⚠️ AND APPIUM'S FLAG FOR WHERE IT LISTENS. AMENDED (N1): the README now gives `appium --address 127.0.0.1`, which keeps
 		// Appium on this computer — somebody else's command, like the two above. WAS: the two flags above and no third.
 		"--address": true,
+		// ⚠️ AND HOMEBREW'S. AMENDED (THE_FIRST_MINUTE_ON_A_BARE_COMPUTER): the README gives `brew install --cask` for adb, in the
+		// words the agent itself says — somebody else's command again. WAS: the flags above and not this one.
+		"--cask": true,
 	}
 	for _, q := range questionsIn(t, filepath.Join(root, "cmd", "nth-agent", "cli.go")) {
 		allowed[q] = true

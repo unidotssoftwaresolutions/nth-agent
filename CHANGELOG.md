@@ -4,6 +4,21 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.7.2
+
+- **When adb is missing, every answer says how to install it.** Your AI tool, `devices`, `doctor` and `mcp setup` each name the one
+  step for your computer: Homebrew or winget when you have it, Google's download when you do not. Before, they sent you to
+  `doctor`, and `doctor` did not say.
+- **Install adb, then just ask again.** You do not have to restart your AI tool. The agent finds adb in the places these
+  installs put it, also when your AI tool was started from the Dock or the Start menu.
+- **Each phone that is not ready says its next step:** none found, USB debugging off, waiting for you to tap Allow, or not answering.
+  Your AI tool hears it at its first question.
+- **`doctor` opens with that step** on a computer that nothing shows is for NthCase test runs. A computer set up for runs sees what it
+  saw before. When `doctor` asks which phones you test, you can now answer that only your AI tool uses the phone.
+- **`devices` shows each phone's id,** the one `mcp --device` takes.
+- **For scripts:** in `doctor --json`, `aiTools` gains `command` and `then`, and `runsUnasked` can now be true before a phone is ready.
+  In `devices --json`, `remedy` says the install step when adb is missing.
+
 ## 0.7.1
 
 - **The agent has a name of its own in your AI tool: `nthcase-phone`.** 0.7.0 called it `nthcase`. If you already had NthCase's

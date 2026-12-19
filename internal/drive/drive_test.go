@@ -397,8 +397,8 @@ func aPhoneThatCannotBeTouchedIsSaid(t *testing.T) {
 	refuses(t, d, "elements", nil, "locked behind its code")
 	works(t, d, "devices", nil, "cannot be used", "Ask the person to unlock it.")
 	p.Be(func() { p.Locked, p.Gone = false, true })
-	refuses(t, d, "elements", nil, "Call devices to see why.")
-	works(t, d, "devices", nil, "No phone can be used.", "doctor")
+	refuses(t, d, "elements", nil, android.NoPhone)
+	works(t, d, "devices", nil, android.NoPhone)
 	if got := touched(p); len(got) != 1 { // the wake alone
 		t.Fatalf("a phone that cannot be touched was touched: %v", got)
 	}

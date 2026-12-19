@@ -66,10 +66,11 @@ type Phone struct {
 	Fields     map[string]string // what is in each field
 	Choice     string            // the lobby's radio button
 	Off        bool
-	Locked     bool // behind a code
-	Gone       bool // not attached
-	Second     bool // a second phone, R5CT20FGHIJ, is attached
-	OverWiFi   bool // a phone reached over the network is attached
+	Locked     bool   // behind a code
+	Gone       bool   // not attached
+	State      string // what adb says of it when it is not "device": unauthorized, offline, …
+	Second     bool   // a second phone, R5CT20FGHIJ, is attached
+	OverWiFi   bool   // a phone reached over the network is attached
 	Keyboard   bool
 	Installed  []string          // third-party apps
 	Crashed    int64             // when the shop crashed, in the phone's seconds
@@ -143,6 +144,9 @@ func (p *Phone) do(args []string, input string) ([]byte, error) {
 
 func (p *Phone) devices() string {
 	out := "List of devices attached\n"
+	if p.State != "" {
+		return out + Serial + " " + p.State + " usb:2-1 transport_id:1\n"
+	}
 	if !p.Gone {
 		out += Serial + " device usb:2-1 product:shiba model:Pixel_8 device:shiba transport_id:1\n"
 	}

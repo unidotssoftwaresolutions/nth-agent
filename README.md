@@ -11,10 +11,10 @@ out, it says so instead of reporting an empty list.
 npx {{PACKAGE}}@latest doctor
 ```
 
-The first time, it asks which phones this computer will run tests on: Android, iPhone or both. It does not ask when
-`connect` has already heard from the farm which phones your workspace tests. Then it says whether the computer is ready for
-them and, if it is not, what to do, step by step, with the commands for your system. Run it again after each step. When
-everything is ready, its last line is the `connect` command to run.
+The first time, it asks which phones this computer will run tests on: Android, iPhone or both, or none if you only want your
+AI tool to use your phone. It does not ask when `connect` has already heard from the farm which phones your workspace tests.
+Then it says whether the computer is ready for them and, if it is not, what to do, step by step, with the commands for your
+system. Run it again after each step. When everything is ready, its last line is the `connect` command to run.
 
 ## The commands
 
@@ -54,13 +54,25 @@ The platform is a **field on a device**, never a verb: there is no `ios-devices`
 ## Use it from your AI tool
 
 Claude Code, Claude Desktop, Cursor, VS Code with Copilot and Codex can look at the Android phone or emulator on this
-computer, and use it for you. You need `adb` and the phone: no account, no Appium, and nothing is installed on the phone.
+computer, and use it for you. No account, no Appium, and nothing is installed on the phone. You need three things:
+
+1. **Node 18 or newer,** which `npx` comes with.
+2. **adb, the program that talks to Android phones.** To install it:
+   - on a Mac with Homebrew, run this in a terminal: `brew install --cask android-platform-tools`
+   - on Windows, run this in a terminal: `winget install Google.PlatformTools`
+   - anywhere else, download SDK Platform-Tools from https://developer.android.com/tools/releases/platform-tools, open the
+     zip file, and move the platform-tools folder in it to your home folder.
+3. **A phone with USB debugging on,** plugged in with a USB cable. Search the phone's Settings for "Build number" and tap it
+   seven times, then turn on USB debugging in Developer options. Tap Allow when the phone asks.
+
+Then connect your tool:
 
 ```
 npx {{PACKAGE}}@latest mcp setup
 ```
 
-It prints the line or the file for each tool. Add yours, then ask it: *"What is on my phone's screen?"*
+It prints the line or the file for each tool. Add yours, then ask it: *"What is on my phone's screen?"* If something is still
+missing, the answer says what to do. Do it and ask again: you do not have to restart your AI tool.
 
 - **To see what it did:** `npx {{PACKAGE}}@latest mcp log`. The record stays on this computer.
 - **To let it look and not touch:** add `--read-only` after `mcp setup`.
@@ -87,7 +99,8 @@ machine — and `doctor` checks each one and gives the command for the system it
 
 **adb does not have to be on your `PATH`.** The agent looks on `PATH` first, then in the SDK that `ANDROID_HOME` or
 `ANDROID_SDK_ROOT` names, then where Android Studio puts the SDK: `%LOCALAPPDATA%\Android\Sdk` on Windows (read from
-`LOCALAPPDATA`), `~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux.
+`LOCALAPPDATA`), `~/Library/Android/sdk` on macOS, `~/Android/Sdk` on Linux. Last, it looks where the ways to install adb
+alone put it (*Use it from your AI tool*, above): Homebrew's folders, winget's, and `platform-tools` in your home folder.
 
 ### Android on Windows
 
@@ -104,7 +117,7 @@ machine — and `doctor` checks each one and gives the command for the system it
 ### `devices` — what is attached
 
 The inventory, and the three outcomes below are its whole vocabulary. Exit 0 when at least one probe
-established the truth; **zero devices attached is a success**.
+established the truth; **zero devices attached is a success**. The last column is each phone's id, which `mcp --device` takes.
 
 ### `doctor` — what this machine is missing
 
@@ -125,8 +138,8 @@ system), **Appium driver xcuitest**, the **Xcode command-line tools**, **iOS
 Developer Mode**, the **iOS signing identity**, the **iOS provisioning profile**, the **iOS WebDriverAgent
 project** and the **iOS WebDriverAgent port** — and last, one **live view** line per phone (*Watching a run on
 your phone*, below). Each is reported in one of six states. After them `--why` says whether network capture is on, which phones are set up for it, and when its
-certificate authority ends. One line says whether your AI tool can drive a phone here, and why not if it cannot (*Use it
-from your AI tool*, above); it never counts against a run. `doctor` **installs nothing, changes nothing and starts nothing**: it reads facts that are
+certificate authority ends. One line says whether your AI tool can drive a phone here, and what to do if it cannot (*Use it
+from your AI tool*, above); it comes first when nothing shows that this computer is for test runs, and never counts against a run. `doctor` **installs nothing, changes nothing and starts nothing**: it reads facts that are
 already true and reports the ones it could not.
 
 ```

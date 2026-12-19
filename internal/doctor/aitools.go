@@ -3,6 +3,7 @@ package doctor
 import (
 	"strings"
 
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
@@ -14,7 +15,14 @@ import (
 type AITools struct {
 	Ready bool   `json:"ready"`
 	Says  string `json:"says"`
+	// Command is the one thing to type next, and Then what comes after it: on a computer that leads with this line (RunsUnasked), and
+	// cannot do it yet for want of something a command installs.
+	Command string `json:"command,omitempty"`
+	Then    string `json:"then,omitempty"`
 }
+
+// onceUnlocked ends the line about a phone locked behind its code, which is its own next step.
+const onceUnlocked = "once it is unlocked."
 
 // AIToolsHere reads it from the same look at this computer's phones the rest of the report is made from.
 func AIToolsHere(outcomes []inventory.Outcome) *AITools {
@@ -34,9 +42,36 @@ func AIToolsHere(outcomes []inventory.Outcome) *AITools {
 		case len(o.Offerable()) > 0:
 			return &AITools{Ready: true, Says: "can drive the Android phone here. To connect yours: " + command.Line("mcp setup")}
 		case withheld:
-			return &AITools{Says: "can drive the Android phone here once it is unlocked."}
+			return &AITools{Says: "can drive the Android phone here " + onceUnlocked}
 		}
 		return &AITools{Says: "can drive an Android phone here once one is connected and ready, or an emulator runs."}
+	}
+	return nil
+}
+
+// notYet is AIToolsHere's answer on a computer that is for nothing but an AI tool as far as anybody said, and whose AI tool cannot use
+// a phone yet: the one next step, in the words the AI tool itself is given (internal/android/install.go).
+func notYet(w android.Where, outcomes []inventory.Outcome) *AITools {
+	const cannot = "cannot use a phone here yet. "
+	for _, o := range outcomes {
+		if o.Platform() != inventory.Android {
+			continue
+		}
+		switch {
+		case android.IsNotInstalled(o):
+			step := android.InstallAdb(w)
+			if step.Command == "" {
+				return &AITools{Says: cannot + android.NoAdb + " " + step.Says + " " + android.AfterInstall}
+			}
+			return &AITools{Says: cannot + android.NoAdb + " " + step.Says, Command: step.Command, Then: android.AfterInstall}
+		case o.IsCouldNotAsk():
+			return &AITools{Says: cannot + strings.ToUpper(o.Reason()[:1]) + strings.TrimSuffix(o.Reason()[1:], ".") + ".", Then: o.Remedy()}
+		case len(o.Unusable()) > 0:
+			return &AITools{Says: cannot + android.StateStep(o.Unusable()[0].State)}
+		case len(o.LeftOut()) > 0:
+			return &AITools{Says: cannot + "The phone " + o.LeftOut()[0].ID + " is " + o.LeftOut()[0].How + ". Plug it in with a USB cable, then ask again."}
+		}
+		return &AITools{Says: cannot + android.NoPhone}
 	}
 	return nil
 }
@@ -47,11 +82,14 @@ func AIToolsHere(outcomes []inventory.Outcome) *AITools {
 // to go" on it: what `mcp setup` sends a person here to read was a list of things their AI tool does not need. So when the AI tool
 // can work and nobody showed that this computer is for NthCase's runs, the AI tool leads and the steps are said to be a run's.
 //
+// AND SO IS ONE WHERE IT CANNOT WORK YET (THE_FIRST_MINUTE_ON_A_BARE_COMPUTER): a person with nothing installed was sent here by their
+// AI tool, and read that nobody had said whether this computer is for Android phones. The line leads there too, and carries its step.
+//
 // ANYTHING THAT SHOWS IT IS FOR RUNS KEEPS EVERY WORD AS IT WAS: somebody chose its phones, the farm named them, it connected
 // before, an Appium is here or was named. Nothing is left out either way, and the exit code is the same.
 func (r *Report) ForAITools(env Env, outcomes []inventory.Outcome) {
 	r.AITools = AIToolsHere(outcomes)
-	if r.AITools == nil || !r.AITools.Ready || env.Connected || env.AppiumURL != "" {
+	if r.AITools == nil || env.Connected || env.AppiumURL != "" {
 		return
 	}
 	if env.Platforms.Decided() && env.Platforms.By != platforms.System {
@@ -61,7 +99,7 @@ func (r *Report) ForAITools(env Env, outcomes []inventory.Outcome) {
 	for _, c := range r.Checks {
 		switch c.Name {
 		case "Appium":
-			noAppium = c.Blocks()
+			noAppium = c.State == Missing // asked for or not: with no phone attached it stops nothing, and is still not here
 		case appiumEndpointName:
 			if c.State == Satisfied {
 				return
@@ -72,6 +110,21 @@ func (r *Report) ForAITools(env Env, outcomes []inventory.Outcome) {
 		return
 	}
 	r.RunsUnasked = true
+	if !r.AITools.Ready {
+		where := env.computer()
+		withheld := strings.HasSuffix(r.AITools.Says, onceUnlocked)
+		if !withheld {
+			r.AITools = notYet(where, outcomes)
+		}
+		for i, c := range r.Checks { // doctor --why says the same step
+			if c.Name == "adb" && c.State == Missing {
+				r.Checks[i].Remedy = android.InstallAdb(where).Sentence()
+			}
+		}
+	}
+	if len(r.Steps) == 0 {
+		return // nothing here is asked for yet, and each platform's line says that
+	}
 	for i, line := range r.Platforms {
 		if line.Platform == inventory.Android {
 			r.Platforms[i].Says = things(len(r.Steps), "step") + " to go for NthCase test runs, which need Appium. Your AI tool does not."
@@ -79,7 +132,8 @@ func (r *Report) ForAITools(env Env, outcomes []inventory.Outcome) {
 	}
 }
 
-func writeAITools(say func(...string), m ui.Mode, a *AITools, width int) {
+// writeAITools says the line; leads, when it opens the report.
+func writeAITools(say func(...string), m ui.Mode, a *AITools, leads bool, width int) {
 	if a == nil {
 		return
 	}
@@ -87,5 +141,16 @@ func writeAITools(say func(...string), m ui.Mode, a *AITools, width int) {
 		say(m.Marked(ui.MarkOK, "AI tools: "+a.Says, m.Good, width)...)
 		return
 	}
-	say(m.Marked(ui.MarkNote, "AI tools: "+a.Says, m.Dim, width)...)
+	if !leads {
+		say(m.Marked(ui.MarkNote, "AI tools: "+a.Says, m.Dim, width)...)
+		return
+	}
+	say(m.Marked(ui.MarkLook, "AI tools: "+a.Says, nil, width)...)
+	pad := strings.Repeat(" ", m.GutterWidth())
+	if a.Command != "" {
+		say(m.DoLine(pad, a.Command, 0)...) // never folded: one broken over two lines is copied in halves
+	}
+	if a.Then != "" {
+		say(m.Indented(pad, a.Then, nil, width)...)
+	}
 }

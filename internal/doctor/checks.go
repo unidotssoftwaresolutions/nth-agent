@@ -284,6 +284,16 @@ func unusableDevices(outcomes []inventory.Outcome, chosen platforms.Decision) Ch
 	return c
 }
 
+// computer is this computer as adb is looked for on it, with the doctor's own look at PATH.
+func (env Env) computer() android.Where {
+	w := android.Where{System: env.System, Getenv: func(string) string { return "" }, IsFile: func(string) bool { return false }}
+	if env.SDK != nil {
+		w = *env.SDK
+	}
+	w.LookPath = env.LookPath
+	return w
+}
+
 func adbBinary(ctx context.Context, env Env) Check {
 	c := Check{
 		Name: "adb",
@@ -291,9 +301,7 @@ func adbBinary(ctx context.Context, env Env) Check {
 	}
 	path, from, found := "", "", false
 	if env.SDK != nil {
-		where := *env.SDK
-		where.LookPath = env.LookPath
-		if adb, ok := android.FindAdb(where); ok {
+		if adb, ok := android.FindAdb(env.computer()); ok {
 			path, from, found = adb.Path, adb.From, true
 		}
 	} else if p, err := env.LookPath("adb"); err == nil {

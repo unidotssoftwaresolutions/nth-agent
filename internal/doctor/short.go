@@ -123,8 +123,16 @@ func short(w io.Writer, r Report, opts Options) error {
 		}
 	}
 
-	if r.RunsUnasked { // what works here comes first
-		writeAITools(say, m, r.AITools, width)
+	forRuns := func() {
+		say("", m.Bold("Only for NthCase test runs"))
+		say(m.Indented("", "Skip this if you only want your AI tool to use the phone.", m.Dim, width)...)
+	}
+	if r.RunsUnasked { // what works here comes first, or the one step to it
+		writeAITools(say, m, r.AITools, true, width)
+	}
+	notYet := r.RunsUnasked && !r.AITools.Ready // nothing about runs is between that step and its reader
+	if notYet {
+		forRuns()
 	}
 	for _, line := range r.Platforms {
 		text := platforms.Name(line.Platform) + ": " + line.Says
@@ -145,10 +153,10 @@ func short(w io.Writer, r Report, opts Options) error {
 	}
 
 	if !r.RunsUnasked {
-		writeAITools(say, m, r.AITools, width)
+		writeAITools(say, m, r.AITools, false, width)
 	}
 
-	if len(r.Platforms) > 0 && !r.RunsUnasked {
+	if len(r.Platforms) > 0 && (!r.RunsUnasked || notYet) {
 		says, change := setFor(r.DecidedBy, r)
 		if change != "" {
 			label := " To change it: "
@@ -166,9 +174,8 @@ func short(w io.Writer, r Report, opts Options) error {
 		say(m.Indented("", says, m.Dim, width)...)
 	}
 	steps := withEveryStop(r)
-	if r.RunsUnasked {
-		say("", m.Bold("Only for NthCase test runs"))
-		say(m.Indented("", "Skip this if you only want your AI tool to use the phone.", m.Dim, width)...)
+	if r.RunsUnasked && !notYet {
+		forRuns()
 	}
 	for i, step := range steps {
 		say("")
@@ -231,6 +238,7 @@ func short(w io.Writer, r Report, opts Options) error {
 	}
 	say(m.Indented("", count+". All of them, and why: "+command.Line("doctor "+WhyFlag), m.Dim, width)...)
 	switch {
+	case r.RunsUnasked && len(steps) == 0: // the step is at the top
 	case r.RunsUnasked:
 		say("", "Nothing is installed for you. After the steps, check again:")
 		commands(pad, command.Line("doctor"))

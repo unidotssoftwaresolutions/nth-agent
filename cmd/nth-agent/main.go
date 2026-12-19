@@ -130,6 +130,7 @@ func runDevices(inv *invocation, stdout, stderr io.Writer) int {
 	// same per-probe budgets. A probe list copied here would be the two-homes drift this replaced.
 	offerUncabled := inv.Bools[inventory.OfferUncabledFlag]
 	outcomes := connect.ProbeSet(skip, android.AdbRunner, ios.UsbmuxdListerFor(offerUncabled), probeTimeout, offerUncabled)(context.Background())
+	outcomes = android.WithInstallStep(android.ThisMachine(), outcomes)
 	// ONE LINE PER USABLE PHONE about its live view — the judgement the connect loop declares each phone's mirror port
 	// from, over the same rule and the same loopback check, so `devices` and the farm cannot disagree about a phone.
 	liveView := liveViewJudge(context.Background(), &liveview.Chooser{})
@@ -175,7 +176,7 @@ func doctorTeamID(inv *invocation) (string, string) {
 //
 // IT INSTALLS NOTHING, CHANGES NOTHING, STARTS NOTHING. See package doctor.
 func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
-	decision, code := choosePlatforms(inv, choosing{in: stdin, out: stdout, errOut: stderr, mayAsk: !inv.Bools["--json"]})
+	decision, code := choosePlatforms(inv, choosing{in: stdin, out: stdout, errOut: stderr, mayAsk: !inv.Bools["--json"], aiTool: true})
 	if code >= 0 {
 		return code
 	}

@@ -1,0 +1,49 @@
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Linux from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 6 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Open https://nodejs.org/en/download, choose Linux, and run the commands it
+     shows.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → Install a JDK, version 17 or newer, with your distribution's package
+     manager.
+
+5. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+6. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor

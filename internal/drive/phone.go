@@ -43,8 +43,9 @@ type Desk struct {
 	Log          interface{ Add(sessionlog.Entry) error }               // the session log
 	Says         io.Writer                                              // stderr, which the AI tool keeps in its own log
 	Now          func() time.Time
-	LetGoAfter   time.Duration // a phone nobody used for this long is given back
-	ReadAhead    bool          // read the screen while the AI tool thinks (glance.go)
+	LetGoAfter   time.Duration        // a phone nobody used for this long is given back
+	ReadAhead    bool                 // read the screen while the AI tool thinks (glance.go)
+	Computer     func() android.Where // where adb's install step is read from; nil = this one. A TEST SEAM
 
 	mu      sync.Mutex
 	phones  map[string]*phone
@@ -83,6 +84,13 @@ var serialShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:\-]{0,127}$`)
 // offered is the phones the AI tool may use now, and the ones it may not with the reason, from a whole probe.
 func (d *Desk) offered(ctx context.Context) ([]inventory.Offerable, inventory.Outcome, error) {
 	o := d.Probe(ctx)
+	if android.IsNotInstalled(o) {
+		computer := android.ThisMachine
+		if d.Computer != nil {
+			computer = d.Computer
+		}
+		return nil, o, trouble{android.NoAdbHere(computer())}
+	}
 	if !o.IsAnswered() {
 		return nil, o, sayf("This computer's phones could not be read: %s. %s", strings.TrimSuffix(o.Reason(), "."), fullStop(o.Remedy()))
 	}
@@ -165,7 +173,7 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 	case serial != "":
 		return nil, notOffered(serial)
 	case len(phones) == 0:
-		return nil, sayf("No Android phone can be used here. Call devices to see why.")
+		return nil, trouble{strings.Join(d.notUsable(o), "\n")}
 	}
 	ids := make([]string, len(phones))
 	for i, p := range phones {

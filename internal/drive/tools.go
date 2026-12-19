@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
@@ -297,6 +296,13 @@ func (d *Desk) devices(ctx context.Context, _ given) mcp.Answer {
 	for _, p := range phones {
 		lines = append(lines, d.describe(ctx, p))
 	}
+	return answer(strings.Join(append(lines, d.notUsable(o)...), "\n"))
+}
+
+// notUsable is a line for each phone here that cannot be used, with the one thing to do about it; and, when there is no phone at all,
+// what to do about that. The AI tool repeats it to the person, so it names nothing only this program knows.
+func (d *Desk) notUsable(o inventory.Outcome) []string {
+	var lines []string
 	for _, n := range o.Notes() {
 		if n.Withheld() && d.allowed(n.Device.ID) {
 			lines = append(lines, fmt.Sprintf("%s: cannot be used, %s is %s. Ask the person to unlock it.", n.Device.ID, n.Device.Name(), n.State))
@@ -304,7 +310,7 @@ func (d *Desk) devices(ctx context.Context, _ given) mcp.Answer {
 	}
 	for _, u := range o.Unusable() {
 		if d.allowed(u.ID) {
-			lines = append(lines, fmt.Sprintf("%s: cannot be used, adb says %s. %s", u.ID, u.State, fullStop(u.Remedy)))
+			lines = append(lines, fmt.Sprintf("%s: cannot be used yet. %s", u.ID, android.StateStep(u.State)))
 		}
 	}
 	for _, l := range o.LeftOut() {
@@ -313,15 +319,16 @@ func (d *Desk) devices(ctx context.Context, _ given) mcp.Answer {
 		}
 	}
 	for _, only := range d.Only {
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, only) }) {
-			lines = append(lines, only+": not attached. This server was started for it alone (--device).")
+		seen := slices.ContainsFunc(o.Offerable(), func(p inventory.Offerable) bool { return p.ID == only }) ||
+			slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, only+":") })
+		if !seen {
+			lines = append(lines, only+": was not found, and this AI tool was set up for that phone alone. Plug it in with a USB cable and turn on USB debugging on it, then ask again.")
 		}
 	}
-	if len(phones) == 0 {
-		lines = append(lines, "No phone can be used. Ask the person to plug in an Android phone by USB with USB debugging on, or to start an emulator. "+
-			command.Line("doctor")+" tells them what is missing.")
+	if len(lines) == 0 && len(o.Offerable()) == 0 {
+		lines = append(lines, android.NoPhone)
 	}
-	return answer(strings.Join(lines, "\n"))
+	return lines
 }
 
 // describe is one phone in a line: id, name, Android version, screen, and whether it is ready to be touched.

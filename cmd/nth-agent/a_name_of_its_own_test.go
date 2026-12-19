@@ -37,7 +37,7 @@ func TestNoAIToolTakesThisServerForTheHostedOne(t *testing.T) {
 		t.Fatalf("the name is %q: people have added nthcase-phone, and NthCase's docs print it", mcpsetup.Name)
 	}
 	for _, system := range []string{"darwin", "linux", "windows"} {
-		text := mcpsetup.Text(system, []string{"npx", "-y", "nthcase-agent@latest", "mcp"}, nil, ui.Mode{})
+		text := mcpsetup.Text(system, []string{"npx", "-y", "nthcase-agent@latest", "mcp"}, nil, "", ui.Mode{})
 		var printed []string
 		for _, m := range addedByCommand.FindAllStringSubmatch(text, -1) {
 			printed = append(printed, m[2])

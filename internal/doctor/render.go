@@ -68,10 +68,12 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 	}
 	// SINGULAR AND PLURAL, WRITTEN OUT: "1 thing stops", "2 things stop" — never "thing(s)".
 	if r.RunsUnasked {
-		writeAITools(say, m, r.AITools, width)
+		writeAITools(say, m, r.AITools, true, width)
 		say("")
 	}
 	switch {
+	case r.RunsUnasked && len(blocking) == 0: // "nothing stops a run" is no answer to somebody whose AI tool cannot use a phone yet
+		say(m.Headline(ui.LevelLook, "What NthCase test runs would need. Skip it if you only want your AI tool to use the phone"))
 	case r.RunsUnasked && len(blocking) > 0:
 		say(m.Headline(ui.LevelLook, things(len(blocking), "thing")+" to do for NthCase test runs, which need Appium. Your AI tool does not"))
 	case len(blocking) == 1:
@@ -122,7 +124,7 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 
 	if r.AITools != nil && !r.RunsUnasked {
 		say("")
-		writeAITools(say, m, r.AITools, width)
+		writeAITools(say, m, r.AITools, false, width)
 	}
 	writeCapture(say, r.Capture, width)
 	if r.Workspace.Decision().Decided() {
@@ -347,7 +349,7 @@ func fitForTerminal(r Report) Report {
 	r.Checks = checks
 	if r.AITools != nil {
 		tools := *r.AITools
-		tools.Says = farm.OneLineForTerminal(tools.Says)
+		tools.Says, tools.Then = farm.OneLineForTerminal(tools.Says), farm.ForTerminal(tools.Then)
 		r.AITools = &tools
 	}
 	if r.Capture != nil {

@@ -1,12 +1,12 @@
 ✓ Android: 3 usable, 1 attached but unusable
 ! iPhone: could not check
 
-NAME             PLATFORM          OS  STATE
-SM-A546B         Android           14  ready to offer
-Pixel 8          Android           15  ready to offer
-Pixel_8_API_35   Android emulator  15  ready to offer
-R5CT32ABCDE      Android           —   left out: unauthorized
-192.0.2.10:5555  Android           —   left out: not on a USB cable
+NAME             PLATFORM          OS  STATE                         ID
+SM-A546B         Android           14  ready to offer                R5CT30ABCDE
+Pixel 8          Android           15  ready to offer                39051FDJH00ABC
+Pixel_8_API_35   Android emulator  15  ready to offer                emulator-5554
+R5CT32ABCDE      Android           —   left out: unauthorized        R5CT32ABCDE
+192.0.2.10:5555  Android           —   left out: not on a USB cable  192.0.2.10:5555
 
 SM-A546B
   live view: yes — its mirror is 127.0.0.1:35118, reserved on this machine for

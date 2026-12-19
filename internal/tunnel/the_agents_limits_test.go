@@ -102,9 +102,18 @@ func TestHandbackQuestionsAreAnsweredAFewAtATime(t *testing.T) {
 
 // A frame the full request queue refused was answered from a goroutine that held the whole frame, body and all,
 // until the farm read again — with no count and no byte bound.
+//
+// NOTHING HERE WAITS FOR A TIME, ONLY FOR WHAT HAPPENED. It slept half a second and then read the heap, whether or not the 16 MiB
+// answers had arrived; on a slow runner they came after that reading and were counted as what the refusals held. Now the one big answer
+// is in the send queue before the first reading, and every refused frame has been looked at before the second.
 func TestARefusalHoldsNoFrameAndOnlyAFewWait(t *testing.T) {
 	big := strings.Repeat("A", 16<<20)
+	var asked atomic.Int32
 	appium := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked.Add(1) > 1 {
+			_, _ = w.Write([]byte(`{"value":""}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"value":"` + big + `"}`))
 	}))
 	t.Cleanup(appium.Close)
@@ -116,12 +125,21 @@ func TestARefusalHoldsNoFrameAndOnlyAFewWait(t *testing.T) {
 		c.MaxPendingRefusals = 8
 	})
 	conn := farm.next(t)
-	// THE FARM READS NOTHING: the 16 MiB answer to the first status read stays in the send queue, above
-	// ResponseHighWater.
+	happens := func(what string, happened func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(time.Minute); !happened(); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) { // no computer is so slow: this only ends a test that hangs
+				t.Fatalf("it never happened: %s\n%s", what, out.String())
+			}
+		}
+	}
+	// THE FARM READS NOTHING: the 16 MiB answer to the first status read stays in the send queue, above ResponseHighWater. The second
+	// is sent once the first has left the request queue, which holds one; and Appium is asked it only when the first's answer is queued
+	// whole, since a lane forwards one request at a time.
 	send(t, conn, frame("34343434-0000-0000-0000-000000000001", "GET", "/status"))
+	happens("the first request reaches Appium", func() bool { return asked.Load() >= 1 })
 	send(t, conn, frame("34343434-0000-0000-0000-000000000002", "GET", "/status"))
-	send(t, conn, frame("34343434-0000-0000-0000-000000000003", "GET", "/status"))
-	time.Sleep(500 * time.Millisecond)
+	happens("the big answer is queued", func() bool { return asked.Load() >= 2 })
 
 	body := strings.Repeat("B", 256<<10)
 	runtime.GC()
@@ -132,8 +150,12 @@ func TestARefusalHoldsNoFrameAndOnlyAFewWait(t *testing.T) {
 	for i := 0; i < refused; i++ {
 		send(t, conn, requestWithBody(fmt.Sprintf("34343434-0000-0000-0001-%012d", i), "GET", "/status", body))
 	}
-	waitFor(t, "the refusals are said", func() bool { return strings.Contains(out.String(), "more requests than this agent keeps waiting") })
-	time.Sleep(500 * time.Millisecond)
+	// The agent looks at its frames in order, so once it has spoken of this one it has refused every frame before it.
+	send(t, conn, frame(strings.Repeat("x", tunnel.MaxFrameIDBytes+1), "GET", "/status"))
+	happens("every frame is looked at", func() bool { return strings.Contains(out.String(), "longer than the 128 this agent echoes") })
+	if !strings.Contains(out.String(), "more requests than this agent keeps waiting") {
+		t.Errorf("the terminal must say requests are refused:\n%s", out.String())
+	}
 	runtime.GC()
 	var after runtime.MemStats
 	runtime.ReadMemStats(&after)

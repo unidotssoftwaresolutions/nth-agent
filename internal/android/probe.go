@@ -48,8 +48,9 @@ func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
 	}
 	if errors.Is(err, exec.ErrNotFound) {
 		// NOT INSTALLED is a computer that is not set up yet, and one thing answers it: doctor, which lists everything Android
-		// needs here in order. WAS: the remedy below, whose `adb kill-server` is no help to somebody who has no adb.
-		return inventory.CouldNotAsk(inventory.Android, "the Android tools are not installed on this computer (adb was not found)",
+		// needs here in order. WAS: the remedy below, whose `adb kill-server` is no help to somebody who has no adb. Whoever
+		// needs adb alone says the install step itself (install.go: WithInstallStep, NoAdbHere).
+		return inventory.CouldNotAsk(inventory.Android, NotInstalled,
 			"see what to install, in order: "+command.Line("doctor"))
 	}
 	if err != nil {

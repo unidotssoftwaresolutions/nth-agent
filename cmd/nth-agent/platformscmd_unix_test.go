@@ -105,6 +105,23 @@ func TestTheQuestionIsAskedOnceAndItsAnswerKept(t *testing.T) {
 	}
 }
 
+// doctor takes "none, only my AI tool" for an answer: it chooses nothing, so no run is planned for, and keeps nothing.
+func TestAPersonWhoWantsOnlyTheirAIToolSaysSo(t *testing.T) {
+	dir := onSystem(t, "darwin")
+	terminal, person := atATerminal(t)
+	go func() {
+		person.waitsFor("  4  none, I only want my AI tool to use my phone", 1)
+		person.waitsFor("Type 1, 2, 3 or 4: ", 1)
+		person.types("nokia")
+		person.waitsFor("3 is both, 4 is none: ", 1)
+		person.types("4")
+	}()
+	d := askedOrSystem(choosing{in: terminal, out: terminal, errOut: terminal, mayAsk: true, aiTool: true}, true)
+	if d.Decided() || state.LoadPlatforms(dir) != "" || strings.Contains(person.sees(), "No answer") {
+		t.Fatalf("%+v:\n%s", d, person.sees())
+	}
+}
+
 func TestAWrongAnswerIsAskedAgainAndThenLetBe(t *testing.T) {
 	dir := onSystem(t, "darwin")
 	terminal, person := atATerminal(t)

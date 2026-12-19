@@ -29,6 +29,7 @@ type computer struct {
 	set    platforms.Decision
 	appium error // what asking for Appium's status answers
 	phones []inventory.Offerable
+	stuck  []inventory.Unusable // attached, and not to be used yet
 	apples []inventory.Offerable
 	heard  platforms.Heard // what the farm said this workspace tests
 	adbUID int             // the other account that runs adb's server, 0 for none
@@ -48,9 +49,9 @@ func (m computer) look(name string) (string, error) {
 func (m computer) outcomes() []inventory.Outcome {
 	droid := inventory.NotAsked(inventory.Android)
 	if !m.set.Skips()[inventory.Android] {
-		droid = inventory.CouldNotAsk(inventory.Android, "adb was not found", "see doctor")
+		droid = inventory.CouldNotAsk(inventory.Android, android.NotInstalled, "see doctor")
 		if _, err := m.look("adb"); err == nil {
-			droid = inventory.Answered(inventory.Android, m.phones, nil)
+			droid = inventory.Answered(inventory.Android, m.phones, m.stuck)
 		}
 		if m.adbUID != 0 {
 			droid = inventory.CouldNotAsk(inventory.Android, "another account has them", "see whose")
@@ -155,13 +156,12 @@ func TestAComputerForAnAIToolAloneIsNotCalledNotReady(t *testing.T) {
 	}
 
 	for name, change := range map[string]func(*computer, *Env){
-		"its owner chose":      func(_ *computer, e *Env) { e.Platforms = told(true, false) },
-		"the farm said":        func(_ *computer, e *Env) { e.Platforms = platforms.Decision{By: platforms.Farm, Android: true} },
-		"it connected before":  func(_ *computer, e *Env) { e.Connected = true },
-		"an Appium was named":  func(_ *computer, e *Env) { e.AppiumURL = "http://127.0.0.1:4725" },
-		"an Appium answers":    func(_ *computer, e *Env) { e.AppiumStatus = func(context.Context, string) error { return nil } },
-		"Appium is installed":  func(m *computer, e *Env) { m.has += " node npm appium"; e.LookPath = m.look },
-		"no phone is attached": func(m *computer, _ *Env) { m.phones = nil },
+		"its owner chose":     func(_ *computer, e *Env) { e.Platforms = told(true, false) },
+		"the farm said":       func(_ *computer, e *Env) { e.Platforms = platforms.Decision{By: platforms.Farm, Android: true} },
+		"it connected before": func(_ *computer, e *Env) { e.Connected = true },
+		"an Appium was named": func(_ *computer, e *Env) { e.AppiumURL = "http://127.0.0.1:4725" },
+		"an Appium answers":   func(_ *computer, e *Env) { e.AppiumStatus = func(context.Context, string) error { return nil } },
+		"Appium is installed": func(m *computer, e *Env) { m.has += " node npm appium"; e.LookPath = m.look },
 	} {
 		m, env := only, only.env()
 		change(&m, &env)
@@ -317,8 +317,8 @@ func TestAChosenIPhoneWithNoSignedAgentIsNotReady(t *testing.T) {
 
 func TestTheShortGoldensAreAllRead(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join("testdata", "short-*.golden"))
-	if len(files) != 10 {
-		t.Fatalf("%d short goldens on disk, 10 read by the tests above: %v", len(files), files)
+	if len(files) != 16 {
+		t.Fatalf("%d short goldens on disk, 16 read by the tests above: %v", len(files), files)
 	}
 	for _, f := range files {
 		if text, _ := os.ReadFile(f); strings.Contains(string(text), "\t") {

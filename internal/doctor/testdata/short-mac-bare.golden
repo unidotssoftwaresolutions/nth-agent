@@ -1,0 +1,14 @@
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, run this in a terminal:
+  → brew install --cask android-platform-tools
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: no phone attached — needed only if you test Android phones
+· iPhone: no phone attached — needed only if you test iPhones
+Nobody has said which phones this computer is for. To say so (or iphone, or
+both): npx nthcase-agent@latest doctor --platforms android
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why

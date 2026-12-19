@@ -1,0 +1,14 @@
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: no phone attached — needed only if you test Android phones
+· iPhone: needs a Mac
+Nobody has said whether this computer is for Android phones. To say so:
+npx nthcase-agent@latest doctor --platforms android
+
+19 checks made, 2 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why

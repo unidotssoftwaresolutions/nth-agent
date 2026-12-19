@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
@@ -43,6 +44,7 @@ type choosing struct {
 	out    io.Writer
 	errOut io.Writer
 	mayAsk bool
+	aiTool bool            // "none, only my AI tool" is an answer too: doctor's, which says what that needs
 	within time.Duration   // 0 = as long as it takes
 	stop   <-chan struct{} // closed when the run is stopped, which ends the question without a word; nil = never
 }
@@ -97,7 +99,7 @@ func askedOrSystem(c choosing, noColor bool) platforms.Decision {
 		return platforms.Decision{By: platforms.System, Android: true}
 	}
 	answer, ok := askPlatforms(c)
-	if !ok {
+	if !ok || !answer.Decided() {
 		return platforms.Decision{}
 	}
 	keepPlatforms(answer, c.errOut, noColor)
@@ -199,7 +201,12 @@ func keepPlatforms(d platforms.Decision, errOut io.Writer, noColor bool) {
 // askPlatforms is the question, and whether it was answered. A wrong answer is asked again, twice; then the run goes on
 // without one, because doctor and connect both have something true to say undecided.
 func askPlatforms(c choosing) (platforms.Decision, bool) {
-	fmt.Fprint(c.out, "Which phones will this computer run tests on?\n  1  Android\n  2  iPhone\n  3  both\nType 1, 2 or 3: ")
+	asks, again := "Type 1, 2 or 3: ", "1 is Android, 2 is iPhone, 3 is both: "
+	if c.aiTool {
+		asks = "  4  none, I only want my AI tool to use my phone\nType 1, 2, 3 or 4: "
+		again = "1 is Android, 2 is iPhone, 3 is both, 4 is none: "
+	}
+	fmt.Fprint(c.out, "Which phones will this computer run tests on?\n  1  Android\n  2  iPhone\n  3  both\n"+asks)
 	type read struct {
 		decision platforms.Decision
 		ok       bool
@@ -212,6 +219,10 @@ func askPlatforms(c choosing) (platforms.Decision, bool) {
 				answered <- read{}
 				return
 			}
+			if c.aiTool && strings.TrimSpace(line) == "4" {
+				answered <- read{ok: true} // undecided, and nothing is kept: no run was asked for
+				return
+			}
 			d, err := platforms.Parse(line)
 			if err == nil {
 				answered <- read{d, true}
@@ -221,7 +232,7 @@ func askPlatforms(c choosing) (platforms.Decision, bool) {
 				answered <- read{}
 				return
 			}
-			fmt.Fprint(c.out, "1 is Android, 2 is iPhone, 3 is both: ")
+			fmt.Fprint(c.out, again)
 		}
 	}()
 	var timeout <-chan time.Time

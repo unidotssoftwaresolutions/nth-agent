@@ -141,8 +141,12 @@ func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 		home, _ := os.UserHomeDir()
 		return home
 	})
+	first := ""
+	if computer := android.ThisMachine(); !android.HasAdb(computer) {
+		first = android.NoAdb + " " + android.InstallAdb(computer).Sentence()
+	}
 	m := ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]})
-	if _, err := io.WriteString(stdout, mcpsetup.Text(runtime.GOOS, command.Served(executable, hasNpx, args...), old, m)); err != nil {
+	if _, err := io.WriteString(stdout, mcpsetup.Text(runtime.GOOS, command.Served(executable, hasNpx, args...), old, first, m)); err != nil {
 		refuse(stderr, inv.Bools["--no-color"], reportNotWritten(err))
 		return 1
 	}

@@ -16,7 +16,9 @@ import (
 //  2. platform-tools in the SDK that ANDROID_HOME names, then the one ANDROID_SDK_ROOT names (the SDK's own variables,
 //     which Android Studio's guide and Appium's uiautomator2 driver both read);
 //  3. platform-tools in the folder Android Studio installs the SDK to: %LOCALAPPDATA%\Android\Sdk on Windows,
-//     ~/Library/Android/sdk on macOS, ~/Android/Sdk on Linux.
+//     ~/Library/Android/sdk on macOS, ~/Android/Sdk on Linux;
+//  4. where each install route the agent itself names puts it (install.go): Homebrew's folders, winget's, and
+//     platform-tools in the home folder. A program started from the Dock or the Start menu has a PATH without them.
 //
 // On Windows the program is adb.exe. Nothing is found → the bare name, and running it fails the way it always did, with
 // the sentence that says to install platform-tools.
@@ -79,6 +81,11 @@ func FindAdb(w Where) (Found, bool) {
 			return Found{Path: path, From: sdk.From}, true
 		}
 	}
+	for _, folder := range routeFolders(w) {
+		if path := w.Join(folder.Path, program); w.IsFile(path) {
+			return Found{Path: path, From: folder.From}, true
+		}
+	}
 	return Found{}, false
 }
 
@@ -117,7 +124,7 @@ func StudioSDK(w Where) string {
 }
 
 // Program is the adb each command is run with (FindAdb), or the bare name when none was found. It is looked for again for
-// every command — a PATH lookup and at most three file checks — so an SDK installed while the agent runs is found.
+// every command — a PATH lookup and at most six file checks — so an adb installed while the agent runs is found.
 func Program() string {
 	if found, ok := FindAdb(ThisMachine()); ok {
 		return found.Path

@@ -33,11 +33,15 @@ const Name = "nthcase-phone"
 const OldName = "nthcase"
 
 // Text is the whole answer of `mcp setup`: the line or the file for each AI tool, which starts served. old names the files that still
-// have this server under its old name (OldEntries).
-func Text(system string, served, old []string, m ui.Mode) string {
+// have this server under its old name (OldEntries), and first is what to do before any of it, "" when there is nothing: adb's install
+// step, on a computer that has none.
+func Text(system string, served, old []string, first string, m ui.Mode) string {
 	var b strings.Builder
 	say := func(s string) { b.WriteString(s + "\n") }
 	say(m.Bold("Let your AI tool use the Android phone on this computer"))
+	if first != "" {
+		say("\n" + strings.Join(ui.Fold(first, "", "", m.Report()), "\n") + "\n")
+	}
 	say("Find your tool, and do that one step.")
 	for _, add := range []struct{ tool, line string }{
 		{"Claude Code", "claude mcp add --scope user " + Name + " -- "},
