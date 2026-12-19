@@ -151,7 +151,7 @@ func (a *aiTool) leaves() {
 		if err != nil {
 			a.t.Fatalf("it ended with %v: %s", err, a.stderr)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(2 * time.Minute): // it lets go of the phone in seconds, and no computer is so slow: this only ends a test that hangs
 		a.t.Fatal("it still runs after the AI tool went")
 	}
 }

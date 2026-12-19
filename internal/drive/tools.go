@@ -242,6 +242,8 @@ func (d *Desk) on(ctx context.Context, g given, need needs, work func(ctx contex
 		return d.refused(err)
 	}
 	a.p = p
+	p.idle.Stop()
+	defer d.keep(p)
 	if see != nil && first != p { // claimed just now
 		see(p)
 	}
@@ -255,7 +257,7 @@ func (d *Desk) on(ctx context.Context, g given, need needs, work func(ctx contex
 		}
 	}
 	if err != nil {
-		ans = d.refused(d.adbTrouble(p.Name(), err))
+		ans = d.refused(d.adbTrouble(ctx, p, err))
 	}
 	return d.keepRecord(a, ans)
 }
@@ -274,7 +276,7 @@ func (d *Desk) act(ctx context.Context, g given, need needs, touch func(ctx cont
 		show := g.yes("show_elements")
 		after, done, err := d.carry(ctx, p, a.before, o, show)
 		if err != nil && done {
-			err = sayf("%s on %s, but the screen could not be read afterwards: %s", did, p.Name(), d.adbTrouble(p.Name(), err))
+			err = sayf("%s on %s, but the screen could not be read afterwards: %s", did, p.Name(), d.adbTrouble(ctx, p, err))
 		}
 		if err != nil {
 			p.opens = nil // an app that does not open may be gone
@@ -324,9 +326,9 @@ func (d *Desk) devices(ctx context.Context, _ given) mcp.Answer {
 
 // describe is one phone in a line: id, name, Android version, screen, and whether it is ready to be touched.
 func (d *Desk) describe(ctx context.Context, p inventory.Offerable) string {
-	ctx, stop := context.WithTimeout(ctx, 10*time.Second)
+	ctx, stop := context.WithTimeout(ctx, answerWithin)
 	defer stop()
-	out, _ := d.shell(ctx, &phone{Offerable: p}, "", "wm size; dumpsys power | grep mWakefulness=; echo nth-trust; dumpsys trust | grep 'current):'; echo nth-screen")
+	out, err := d.shell(ctx, &phone{Offerable: p}, "", "wm size; dumpsys power | grep mWakefulness=; echo nth-trust; dumpsys trust | grep 'current):'; echo nth-screen")
 	l := parseFacts(out, d.Now())
 	words := p.ID + ": " + p.Name()
 	if p.Emulator {
@@ -339,6 +341,8 @@ func (d *Desk) describe(ctx context.Context, p inventory.Offerable) string {
 		words += fmt.Sprintf(", %dx%d", l.scale.Width, l.scale.Height)
 	}
 	switch {
+	case errors.Is(err, context.DeadlineExceeded): // what it did not say is not "ready"
+		return words + ", attached, but too slow to answer"
 	case l.locked:
 		return words + ", locked behind its code"
 	case l.off:
@@ -489,7 +493,7 @@ func (d *Desk) typeInto(ctx context.Context, g given) mcp.Answer {
 		o := typing(text)
 		if g.yes("clear") && field != nil {
 			if empty := clearing(field); empty != "" {
-				o.line = empty + " && " + o.line
+				o.line, o.keys = empty+" && "+o.line, o.keys+len([]rune(field.Text))
 			}
 		}
 		did := "Typed a secret into " + into
@@ -669,7 +673,7 @@ const appsLine = "cmd package query-activities --brief -a android.intent.action.
 func (d *Desk) appsOn(ctx context.Context, p *phone) (opens map[string]string, installed map[string]bool, err error) {
 	out, err := d.shell(ctx, p, "", appsLine)
 	if err != nil {
-		return nil, nil, d.adbTrouble(p.Name(), err)
+		return nil, nil, d.adbTrouble(ctx, p, err)
 	}
 	icons, own, _ := strings.Cut(out, "nth-installed")
 	opens, installed = map[string]string{}, map[string]bool{}
@@ -806,7 +810,7 @@ func (d *Desk) logs(ctx context.Context, g given) mcp.Answer {
 		line := fmt.Sprintf("p=$(pidof %s); if [ -n \"$p\" ]; then echo nth-running; logcat -d -v time -t %d --pid=${p%%%% *} '*:%s'; else echo nth-gone; logcat -b crash -d -v time -t 400; fi", app, logLinesMost*5, level)
 		out, err := d.Ask(ctx, android.Question{Args: []string{"-s", p.ID, "shell", line}, Max: 4 << 20})
 		if err != nil {
-			return mcp.Answer{}, d.adbTrouble(p.Name(), err)
+			return mcp.Answer{}, d.adbTrouble(ctx, p, err)
 		}
 		running := strings.Contains(string(out), "nth-running")
 		lines := logLinesOf(string(out), app, running)
@@ -894,7 +898,7 @@ func (d *Desk) install(ctx context.Context, g given) mcp.Answer {
 		ctx, stop := context.WithTimeout(ctx, 5*time.Minute)
 		defer stop()
 		out, err := d.Ask(ctx, android.Question{Args: []string{"-s", p.ID, "install", "-r", path}})
-		return d.came(p, string(out), err, "Installed "+filepath.Base(path))
+		return d.came(ctx, p, string(out), err, "Installed "+filepath.Base(path))
 	})
 }
 
@@ -921,12 +925,12 @@ func (d *Desk) change(ctx context.Context, g given, line, did string) mcp.Answer
 			return mcp.Answer{}, sayf("%s is not an app the person installed on %s, so nothing was changed. Call apps to see the ones that are.", app, p.Name())
 		}
 		out, err := d.shell(ctx, p, "", line+app)
-		return d.came(p, out, err, did+app)
+		return d.came(ctx, p, out, err, did+app)
 	})
 }
 
 // came reads what Android's package manager said: Success, or Failure with its own word for why.
-func (d *Desk) came(p *phone, out string, err error, did string) (mcp.Answer, error) {
+func (d *Desk) came(ctx context.Context, p *phone, out string, err error, did string) (mcp.Answer, error) {
 	p.opens = nil // another app opens now, or one less
 	if err == nil && strings.Contains(out, "Success") {
 		return answer(did + " on " + p.Name() + "."), nil
@@ -938,5 +942,5 @@ func (d *Desk) came(p *phone, out string, err error, did string) (mcp.Answer, er
 		}
 		err = errors.New(strings.Join(last, " "))
 	}
-	return mcp.Answer{}, d.adbTrouble(p.Name(), err)
+	return mcp.Answer{}, d.adbTrouble(ctx, p, err)
 }

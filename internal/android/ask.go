@@ -42,6 +42,9 @@ func askGuarded(ctx context.Context, guard ServerGuard, q Question) ([]byte, err
 	out, err := runAdbGuarded(ctx, guard, func(ctx context.Context, args ...string) (string, error) {
 		return execAdbWith(ctx, q.Input, q.Max, args...)
 	}, q.Args...)
+	if err != nil && ctx.Err() != nil { // adb was stopped for the time it took, and "signal: killed" says nothing of that
+		err = ctx.Err()
+	}
 	return []byte(out), err
 }
 

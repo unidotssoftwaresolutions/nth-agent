@@ -1,6 +1,7 @@
 package fakephone
 
 import (
+	"context"
 	"strings"
 	"time"
 )
@@ -10,6 +11,9 @@ import (
 // Each time is the median of nine on a mid-range phone of 2022 (Android 16, 1080x2340, on a USB cable), from the beginning of adb on the
 // computer to its end, while nothing else was asked. Two or three asked side by side take about as long as one. A change to how the agent
 // looks at a phone is tried against these before it is tried on one: an answer that comes at once hides every mistake of timing.
+//
+// THE TIME IS THE TEST'S. Inside testing/synctest a wait here costs the computer nothing, and the computer's own work costs no time, so a slow
+// computer and a quick one see the same phone. Only the stand-in adb, a program of its own, waits in real time.
 
 // Pace is what each kind of question takes.
 var Pace = map[string]time.Duration{
@@ -29,6 +33,30 @@ var Pace = map[string]time.Duration{
 	"type":     235 * time.Millisecond,
 	"open":     217 * time.Millisecond,
 	"other":    64 * time.Millisecond,
+}
+
+// aKey is what each key of a text takes beyond the short word "type" was measured with. An estimate, from a word and a single key.
+const aKey = 20 * time.Millisecond
+
+const shortWord = 6
+
+// uiautomator waits for a second of stillness, and gives up after ten without it. No phone is quicker or slower at that.
+const (
+	stillness = time.Second
+	givesUp   = 10 * time.Second
+)
+
+// takes is how long this phone takes for that kind of question.
+func (p *Phone) takes(kind string) time.Duration {
+	times := time.Duration(max(p.Slow, 1))
+	if kind != "read" {
+		return Pace[kind] * times
+	}
+	waits := stillness
+	if p.Screen == "moving" {
+		waits = givesUp
+	}
+	return (Pace[kind]-stillness)*times + waits
 }
 
 // kind is which of them a command line is.
@@ -57,7 +85,7 @@ type due struct {
 
 // due is when this question is answered. A READING waits for two pictures of a screen that stands still, paced or not: uiautomator waits for a
 // second of stillness, and the agent takes pictures all the while.
-func (p *Phone) due(args []string) due {
+func (p *Phone) due(args []string, input string) due {
 	k, d := kind(args), due{}
 	if k == "read" {
 		d.frame = p.Frame + p.Sliding + 2
@@ -65,7 +93,10 @@ func (p *Phone) due(args []string) due {
 	if !p.Paced {
 		return d
 	}
-	took := Pace[k]
+	took := p.takes(k)
+	if k == "type" {
+		took += time.Duration(max(len(input)-shortWord, 0)*max(p.Slow, 1)) * aKey
+	}
 	switch k {
 	case "picture", "photo", "png": // the picture is taken first, and the rest is adding it up, squeezing it or sending it
 		d.before = took / 4
@@ -91,14 +122,34 @@ func between(args []string) string {
 	return ""
 }
 
-// waitsMost is how long a reading waits for pictures nobody takes.
-const waitsMost = 2 * time.Second
+// waitsMost is how long a reading waits for pictures nobody takes. Where the time is real, a slow computer may be long in taking them.
+const waitsMost = 30 * time.Second
+
+// pause waits, unless ctx ends first, as adb does when it is stopped.
+func pause(ctx context.Context, long time.Duration) error {
+	if long <= 0 {
+		return ctx.Err()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(long):
+		return nil
+	}
+}
 
 // Serve answers one command line in its time. turn runs a function while it has the phone to itself.
-func Serve(turn func(func(*Phone)), args []string, input string) (out []byte, err error) {
+func Serve(ctx context.Context, turn func(func(*Phone)), args []string, input string) (out []byte, err error) {
 	var d due
-	turn(func(p *Phone) { d = p.due(args) })
-	time.Sleep(d.before)
+	silent := false
+	turn(func(p *Phone) { d, silent = p.due(args, input), p.Silent && kind(args) != "devices" })
+	if silent {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if err := pause(ctx, d.before); err != nil {
+		return nil, err
+	}
 	for began, answered := time.Now(), false; !answered; {
 		turn(func(p *Phone) {
 			if answered = p.Frame >= d.frame || time.Since(began) > waitsMost; answered {
@@ -106,9 +157,13 @@ func Serve(turn func(func(*Phone)), args []string, input string) (out []byte, er
 			}
 		})
 		if !answered {
-			time.Sleep(time.Millisecond)
+			if err := pause(ctx, 10*time.Millisecond); err != nil {
+				return nil, err
+			}
 		}
 	}
-	time.Sleep(d.after)
+	if err := pause(ctx, d.after); err != nil {
+		return nil, err
+	}
 	return out, err
 }

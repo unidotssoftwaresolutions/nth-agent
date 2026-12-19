@@ -49,8 +49,19 @@ var (
 // removed in the same command line that made it.
 const screenFile = "/data/local/tmp/nth-agent-screen.xml"
 
-// lookWithin bounds one look: uiautomator gives up by itself after ten seconds of a screen that moves.
-const lookWithin = 25 * time.Second
+// answerWithin is how long the phone has for ONE answer. Past it the phone is not slow, it is stuck or gone, and adbTrouble asks which.
+//
+// The slowest answer of a mid-range phone is its elements: 2 to 3.5 s, and about 12 s on a screen that moves all the time, since uiautomator
+// gives up by itself only after ten. Ten times that phone's 2.4 s still fits. It is not longer because some AI tools stop waiting for a
+// call after sixty seconds, and then nobody would hear what is wrong.
+//
+// EACH ANSWER HAS IT TO ITSELF. WAS: 25 s for a whole reading, which is a dozen answers, so that a slow phone or a busy computer whose every
+// answer came was said not to have answered.
+const answerWithin = 45 * time.Second
+
+// keyWithin is what each key of a text adds to that: a phone presses them one after another, at about 20 ms each on the same phone, and a
+// text may have typeMost of them.
+const keyWithin = 200 * time.Millisecond
 
 var (
 	sizeLine   = regexp.MustCompile(`(Physical|Override) size: (\d{2,5})x(\d{2,5})`)

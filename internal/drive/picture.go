@@ -14,7 +14,6 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
-	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
@@ -50,16 +49,21 @@ func (d *Desk) cameraOn(p *phone) camera {
 }
 
 func photographed(ctx context.Context, ask android.Asker, serial string, skip int) (image.Image, string, error) {
-	ctx, stop := context.WithTimeout(ctx, 20*time.Second)
-	defer stop()
 	get := func(line string) (raw []byte, err error) {
+		ctx, stop := context.WithTimeout(ctx, answerWithin)
+		defer stop()
 		_, err = timed(ctx, "photo", func() (string, error) {
 			raw, err = ask(ctx, android.Question{Args: []string{"-s", serial, "exec-out", line}, Max: pictureBytes})
 			return "", err
 		})
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return raw, err
 	}
-	if raw, err := get("screencap 2>/dev/null | gzip -1 2>/dev/null"); err == nil {
+	if raw, err := get("screencap 2>/dev/null | gzip -1 2>/dev/null"); errors.Is(err, context.DeadlineExceeded) {
+		return nil, "", err
+	} else if err == nil {
 		if img, sum := pixels(unsqueezed(raw), skip); img != nil {
 			return img, sum, nil
 		}

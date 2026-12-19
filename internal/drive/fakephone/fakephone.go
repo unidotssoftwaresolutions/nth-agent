@@ -13,6 +13,7 @@ package fakephone
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/md5"
 	_ "embed"
 	"encoding/binary"
@@ -82,6 +83,8 @@ type Phone struct {
 	Caret      bool              // the caret blinks: it shows in three pictures, and not in the next three
 	Names      bool              // it writes the flags of a window by their names, and not as one number
 	Paced      bool              // it takes as long as a real phone (pace.go)
+	Slow       int               // …and this many times as long, when it is more than one
+	Silent     bool              // it is attached, and answers nothing
 	NoPicture  bool              // screencap gives nothing
 	Refuses    bool              // it lets no computer touch it, as some makers' phones do until a second switch is on
 	Displays   int               // beside the first
@@ -105,9 +108,9 @@ func (p *Phone) Be(what func()) {
 	what()
 }
 
-// Answer is adb with these arguments and this standard input.
-func (p *Phone) Answer(args []string, input string) ([]byte, error) {
-	return Serve(func(what func(*Phone)) { p.Be(func() { what(p) }) }, args, input)
+// Answer is adb with these arguments and this standard input. It is stopped when ctx ends.
+func (p *Phone) Answer(ctx context.Context, args []string, input string) ([]byte, error) {
+	return Serve(ctx, func(what func(*Phone)) { p.Be(func() { what(p) }) }, args, input)
 }
 
 func (p *Phone) do(args []string, input string) ([]byte, error) {
@@ -414,6 +417,10 @@ func (p *Phone) moving() byte {
 	return 0
 }
 
+// summed is Sums for every phone of this process. The key says all that is on a picture, so two phones that show the same have one sum, and
+// the tests do not draw and add up the same ten megabytes for each phone.
+var summed sync.Map
+
 // sum is what the phone's own shell prints of its picture: its size, its form, and the sum of all but the first skip bytes.
 func (p *Phone) sum(skip int) string {
 	if p.NoPicture {
@@ -429,7 +436,12 @@ func (p *Phone) sum(skip int) string {
 		if p.Sums == nil || len(p.Sums) > 200 {
 			p.Sums = map[string]string{}
 		}
-		p.Sums[key] = fmt.Sprintf("%x", md5.Sum(p.pixels(moves)[16+skip:]))
+		made, known := summed.Load(key)
+		if !known {
+			made = fmt.Sprintf("%x", md5.Sum(p.pixels(moves)[16+skip:]))
+			summed.Store(key, made)
+		}
+		p.Sums[key] = made.(string)
 	}
 	return fmt.Sprintf("       %d       %d          1          1\n%s  -\n", Width, Height, p.Sums[key])
 }
@@ -452,7 +464,8 @@ func squeezed(raw []byte) []byte {
 
 // pixels is the picture. The clock in the status bar is another one each time.
 func (p *Phone) pixels(moves byte) []byte {
-	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
+	raw := make([]byte, 16+Width*Height*4)
+	img := &image.RGBA{Pix: raw[16:], Stride: Width * 4, Rect: image.Rect(0, 0, Width, Height)}
 	if p.Secret {
 		draw.Draw(img, img.Bounds(), image.Black, image.Point{}, draw.Src)
 	} else {
@@ -466,11 +479,10 @@ func (p *Phone) pixels(moves byte) []byte {
 	for x := range Width * bar {
 		img.Pix[x*4] = byte(p.Frame)
 	}
-	var head [16]byte
 	for i, v := range []uint32{Width, Height, 1, 1} {
-		binary.LittleEndian.PutUint32(head[i*4:], v)
+		binary.LittleEndian.PutUint32(raw[i*4:], v)
 	}
-	return append(head[:], img.Pix...)
+	return raw
 }
 
 // XML is the phone's screen as uiautomator writes it.
@@ -660,15 +672,29 @@ var lobby = sync.OnceValue(func() image.Image {
 })
 
 func (p *Phone) drawn() image.Image {
-	if p.Screen == "lobby" {
+	switch p.Screen {
+	case "lobby":
 		return lobby()
+	case "signin":
+		return signin()
 	}
-	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
-	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
-	if p.Screen == "signin" {
+	return blank()
+}
+
+// signin and blank are drawn once too.
+var (
+	signin = sync.OnceValue(func() image.Image {
+		img := white()
 		draw.Draw(img, image.Rect(64, 680, 1016, 820), image.NewUniform(Secret), image.Point{}, draw.Src)
 		draw.Draw(img, image.Rect(64, 900, 1016, 1040), image.NewUniform(color.RGBA{0x20, 0x50, 0xd0, 0xff}), image.Point{}, draw.Src)
-	}
+		return img
+	})
+	blank = sync.OnceValue(func() image.Image { return white() })
+)
+
+func white() *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
 	return img
 }
 
@@ -687,11 +713,14 @@ func Load(path string) (*Phone, error) {
 	return p, json.Unmarshal(b, p)
 }
 
-// Save keeps p in a file.
+// Save keeps p in a file, whole or not at all: the stand-in adb may be stopped at any moment.
 func (p *Phone) Save(path string) error {
 	b, err := json.MarshalIndent(p, "", " ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o600)
+	if err := os.WriteFile(path+".new", b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(path+".new", path)
 }

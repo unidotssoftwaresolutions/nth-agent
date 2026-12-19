@@ -2,6 +2,7 @@ package android_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
@@ -127,6 +129,31 @@ func TestNoAdbServerYetIsNotARefusal(t *testing.T) {
 	outcome := android.Probe{Run: android.NewGuardedAdbRunner(guard), Enabled: true}.Outcome(context.Background())
 	if !outcome.IsAnswered() || !ran(mark) {
 		t.Fatalf("with no server listening adb starts this account's own: %s %q", outcome.KindString(), outcome.Reason())
+	}
+}
+
+// AN adb THAT IS STOPPED because its caller's time was up says that, and not "signal: killed", which is all adb itself leaves behind. The
+// caller tells a phone that is slow from one that refused by it (internal/drive).
+func TestAnAdbStoppedInTheMiddleSaysWhoseTimeWasUp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake adb here is a #!/bin/sh script")
+	}
+	mark := adbStub(t)
+	script := "#!/bin/sh\ntouch " + shellQuote(mark) + "\nexec sleep 600\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(mark), "adb"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	adbServerHeldByThisTest(t)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	go func() {
+		for !ran(mark) { // stopped once it runs, however long that takes here
+			time.Sleep(time.Millisecond)
+		}
+		stop()
+	}()
+	if _, err := android.Ask(ctx, android.Question{Args: []string{"-s", "X", "shell", "true"}}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("it says %v", err)
 	}
 }
 

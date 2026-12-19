@@ -271,7 +271,7 @@ func typing(text string) doing {
 		}
 		pieces[i] = strings.ReplaceAll(pieces[i], " ", "%s")
 	}
-	return doing{line: fmt.Sprintf(`i=0; while [ $i -lt %d ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done`, len(pieces)),
+	return doing{keys: len(text), line: fmt.Sprintf(`i=0; while [ $i -lt %d ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done`, len(pieces)),
 		input: strings.Join(pieces, "\n") + "\n"}
 }
 

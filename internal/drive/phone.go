@@ -47,7 +47,6 @@ type Desk struct {
 	ReadAhead    bool          // read the screen while the AI tool thinks (glance.go)
 
 	mu      sync.Mutex
-	beat    time.Duration // between two pictures; none = beat, which only a test changes
 	phones  map[string]*phone
 	listed  int      // lists made so far: each one's ids begin with a letter of its own
 	secrets []string // values typed as secret, kept in memory only, so none is ever sent back
@@ -102,7 +101,8 @@ func (d *Desk) allowed(serial string) bool {
 
 // pick is the phone a call is about: the one it names, the one its element id belongs to, or the only one there is. It is
 // claimed for this AI tool. first, when there is one, is run beside the question whether a phone already claimed is still offered: it
-// only reads, and what it read of a phone that is not is thrown away. Callers hold d.mu.
+// only reads, and what it read of a phone that is not is thrown away. Callers hold d.mu, and keep the phone when they are done with it:
+// no idle time runs while it is in use.
 func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)) (*phone, error) {
 	if serial == "" && id != "" {
 		for _, p := range d.phones {
@@ -122,6 +122,7 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 		return nil, notOffered(serial)
 	}
 	if p := d.phones[serial]; p != nil {
+		p.idle.Stop()
 		var still bool
 		var err error
 		asked := make(chan struct{})
@@ -138,10 +139,10 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 		}
 		<-asked
 		if err != nil {
-			return nil, d.adbTrouble(p.Name(), err)
+			d.keep(p)
+			return nil, d.adbTrouble(ctx, p, err)
 		}
 		if still {
-			d.keep(p)
 			return p, nil
 		}
 		d.letGo(p)
@@ -204,7 +205,8 @@ func (d *Desk) claim(o inventory.Offerable, only bool) (*phone, error) {
 	return p, nil
 }
 
-// keep begins p's idle time again.
+// keep begins p's idle time again. It is asked as a call ends: counted from its beginning, a long one on a slow phone would end with the
+// phone given back, and the AI tool's list of its elements with it.
 func (d *Desk) keep(p *phone) {
 	after := d.LetGoAfter
 	if after <= 0 {
@@ -258,8 +260,31 @@ func (d *Desk) shell(ctx context.Context, p *phone, input, line string) (string,
 	})
 }
 
-// adbTrouble is an adb command that failed, in words.
-func (d *Desk) adbTrouble(name string, err error) error {
+// late is an answer of p's that did not come in its time, in words. ADB IS ASKED WHETHER THE PHONE IS STILL THERE, since only a phone that is
+// gone needs its cable checked. One that is there may have done what was asked before its time was up, so nothing says "try again".
+func (d *Desk) late(ctx context.Context, p *phone) error {
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), stillThereWithin)
+	defer stop()
+	switch still, err := d.StillOffered(ctx, p.ID); {
+	case err != nil:
+		return sayf("%s did not answer in time, and neither did adb. Check its cable, then call devices.", p.Name())
+	case !still:
+		return gone(p.Name())
+	}
+	return sayf("%s is still attached, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. "+
+		"If this goes on, ask the person to restart the phone.", p.Name())
+}
+
+// stillThereWithin bounds that question, which adb's own server answers at once.
+const stillThereWithin = 5 * time.Second
+
+func gone(name string) error {
+	return sayf("%s is no longer attached. Ask the person to check the cable, then call devices.", name)
+}
+
+// adbTrouble is an adb command for p that failed, in words.
+func (d *Desk) adbTrouble(ctx context.Context, p *phone, err error) error {
+	name := p.Name()
 	var t trouble
 	if errors.As(err, &t) {
 		return t
@@ -269,14 +294,14 @@ func (d *Desk) adbTrouble(name string, err error) error {
 		return d.refusal(name, no.said)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return sayf("%s did not answer in time. Check its cable, then call devices.", name)
+		return d.late(ctx, p)
 	}
 	if reason, remedy, ok := android.ServerRefusal(err, runtime.GOOS); ok {
 		return sayf("%s: %s. %s", name, reason, remedy)
 	}
 	said := strings.ToLower(err.Error())
 	if strings.Contains(said, "not found") && strings.Contains(said, "device") || strings.Contains(said, "no devices") || strings.Contains(said, "offline") {
-		return sayf("%s is no longer attached. Ask the person to check the cable, then call devices.", name)
+		return gone(name)
 	}
 	if strings.Contains(said, "unauthorized") {
 		return sayf("%s no longer allows this computer. Ask the person to unlock it and tap Allow, then call devices.", name)

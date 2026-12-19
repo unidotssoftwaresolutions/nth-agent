@@ -62,7 +62,10 @@ const askClock = `echo "nth-clock $EPOCHREALTIME"`
 const askElements = "rm -f " + screenFile + "; uiautomator dump " + screenFile + " 2>&1; " + askClock + "; cat " + screenFile + " 2>/dev/null; echo; rm -f " + screenFile
 
 // doing is what an action does on the phone: one command line, and what that reads on its standard input.
-type doing struct{ line, input string }
+type doing struct {
+	line, input string
+	keys        int // how many keys it presses, beyond the few any action may
+}
 
 var (
 	didLine     = regexp.MustCompile(`(?m)^nth-did (\d+)\r?$`)
@@ -163,26 +166,25 @@ func photographable(facts string) bool {
 type eye struct {
 	ask    android.Asker
 	serial string
-	beat   time.Duration // between the beginnings of two pictures in a row
 	now    func() time.Time
 }
 
-// beat is long enough that two equal pictures in a row are a screen that holds still, and short enough that three fall in each half of a
+// beat is the time between the beginnings of two pictures in a row. It is long enough that two equal pictures in a row are a screen that holds still, and short enough that three fall in each half of a
 // caret's blink. A picture begun every half second once fell on the other half each time, and a still screen was never seen to be one.
 const beat = 200 * time.Millisecond
 
 func (d *Desk) eyeOn(p *phone) eye {
-	every := d.beat
-	if every <= 0 {
-		every = beat
-	}
-	return eye{ask: d.Ask, serial: p.ID, beat: every, now: d.Now}
+	return eye{ask: d.Ask, serial: p.ID, now: d.Now}
 }
 
 // says runs one line on the phone and gives what it printed. The line's last word is ours, since a shell's exit code is its last
 // command's, and grep's says only that it found nothing.
 func (e eye) says(ctx context.Context, what, line, input string) (string, error) {
-	ctx, stop := context.WithTimeout(ctx, lookWithin)
+	return e.saysWithin(ctx, answerWithin, what, line, input)
+}
+
+func (e eye) saysWithin(ctx context.Context, within time.Duration, what, line, input string) (string, error) {
+	ctx, stop := context.WithTimeout(ctx, within)
 	defer stop()
 	out, err := timed(ctx, what, func() (string, error) {
 		raw, err := e.ask(ctx, android.Question{Args: []string{"-s", e.serial, "shell", line + "; echo nth-end"}, Input: input})
@@ -207,7 +209,7 @@ func (e errNotDone) Error() string { return e.said }
 
 // act does it. did is false when the phone did not.
 func (e eye) act(ctx context.Context, o doing) (did bool, err error) {
-	out, err := e.says(ctx, "act", "( "+o.line+` ) 2>&1; echo "nth-did $?"`, o.input)
+	out, err := e.saysWithin(ctx, answerWithin+time.Duration(o.keys)*keyWithin, "act", "( "+o.line+` ) 2>&1; echo "nth-did $?"`, o.input)
 	if err != nil {
 		return false, err
 	}
@@ -278,11 +280,15 @@ func (e eye) shoot(ctx context.Context, skip int) shot {
 	return s
 }
 
+// atOnce is the most pictures under way together. The phone the beat was measured on never has more than three. A slower phone, or a busy
+// computer, would be given more and more of them, and every other answer would wait behind them all.
+const atOnce = 4
+
 // film takes pictures, one begun every so often though the one before may still be under way, and gives them in the order they were
 // begun. stop ends it.
 func (e eye) film(ctx context.Context, skip int, every time.Duration, most int) (shots <-chan shot, stop func()) {
 	ctx, stop = context.WithCancel(ctx)
-	order, out := make(chan chan shot, most), make(chan shot)
+	order, out, places := make(chan chan shot, most), make(chan shot), make(chan struct{}, atOnce)
 	go func() {
 		defer close(order)
 		for i := range most {
@@ -293,9 +299,17 @@ func (e eye) film(ctx context.Context, skip int, every time.Duration, most int) 
 				case <-time.After(every):
 				}
 			}
+			select {
+			case <-ctx.Done():
+				return
+			case places <- struct{}{}:
+			}
 			one := make(chan shot, 1)
 			order <- one
-			go func() { one <- e.shoot(ctx, skip) }()
+			go func() {
+				one <- e.shoot(ctx, skip)
+				<-places
+			}()
 		}
 	}()
 	go func() {
@@ -327,7 +341,7 @@ type camera func(ctx context.Context, skip int) (image.Image, string, error)
 // stillness, and only the last two before it wrote count, so a screen that was still sliding in as the reading began is proven too.
 // tries is how many pictures more may be taken afterwards: a caret blinks, and shows in half of them.
 func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
-	ctx, stop := context.WithTimeout(ctx, lookWithin)
+	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	type answer struct {
 		out string
@@ -348,7 +362,7 @@ func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
 	if skip < 0 {
 		dump = <-written
 	} else {
-		shots, cut := e.film(ctx, skip, 3*e.beat, int(lookWithin/beat))
+		shots, cut := e.film(ctx, skip, 3*beat, int(answerWithin/(3*beat)))
 		for waiting := true; waiting; {
 			select {
 			case s, more := <-shots:
@@ -403,7 +417,7 @@ func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
 		same(sum)
 	}
 	if !proven && skip >= 0 {
-		shots, cut := e.film(ctx, skip, e.beat, 1+tries)
+		shots, cut := e.film(ctx, skip, beat, 1+tries)
 		for s := range shots {
 			all = append(all, s)
 			if s.sum == "" || same(s.sum) || len(early) == 0 && tries == 0 {
@@ -512,7 +526,7 @@ func (d *Desk) glance(ctx context.Context, p *phone, elements bool, take camera)
 
 // await takes up to most pictures until one is want, and gives the last one's sum.
 func (e eye) await(ctx context.Context, skip int, want string, most int) (last string) {
-	shots, cut := e.film(ctx, skip, e.beat, most)
+	shots, cut := e.film(ctx, skip, beat, most)
 	defer cut()
 	for s := range shots {
 		if last = s.sum; last == "" || last == want {
@@ -590,7 +604,7 @@ const (
 // believed only after watchedLong of them. Where a caret blinked before, its other half is no change: the picture of before must have been
 // missing from as many pictures in a row as both halves take.
 func (e eye) settle(ctx context.Context, before *look) (shown string, still bool) {
-	shots, cut := e.film(ctx, skipOf(before.pic), e.beat, watchedMost)
+	shots, cut := e.film(ctx, skipOf(before.pic), beat, watchedMost)
 	defer cut()
 	seen, gone := 0, 0
 	for s := range shots {

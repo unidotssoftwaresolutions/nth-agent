@@ -3,6 +3,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,27 +12,34 @@ import (
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/fakephone"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
 )
 
 func main() {
 	self, _ := os.Executable()
-	state := filepath.Join(filepath.Dir(self), "phone.json")
+	dir := filepath.Dir(self)
+	kept := filepath.Join(dir, "phone.json")
 	input, _ := io.ReadAll(os.Stdin)
 	var broken error
-	out, err := fakephone.Serve(func(what func(*fakephone.Phone)) {
-		// The agent asks several things at once, and the phone is one file: each waits its turn, and none sleeps in it.
-		turn := state + ".turn"
-		for began := time.Now(); os.Mkdir(turn, 0o700) != nil && time.Since(began) < 20*time.Second; {
+	out, err := fakephone.Serve(context.Background(), func(what func(*fakephone.Phone)) {
+		// The agent asks several things at once, and the phone is one file: each waits its turn, and none sleeps in it. The agent also stops a
+		// question it no longer needs, perhaps in the middle of its turn, so the turn is a lock the system lets go of with the program.
+		done, err := state.HoldConnect(dir)
+		for ; errors.Is(err, state.ErrAnotherConnect); done, err = state.HoldConnect(dir) {
 			time.Sleep(2 * time.Millisecond)
 		}
-		defer os.Remove(turn)
-		phone, err := fakephone.Load(state)
+		if err != nil {
+			broken = err
+			return
+		}
+		defer done()
+		phone, err := fakephone.Load(kept)
 		if err != nil { // what follows is said of a phone nobody keeps
 			broken, phone = err, fakephone.New()
 		}
 		what(phone)
 		if broken == nil {
-			broken = phone.Save(state)
+			broken = phone.Save(kept)
 		}
 	}, os.Args[1:], string(input))
 	_, _ = os.Stdout.Write(out)

@@ -9,8 +9,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,7 +37,9 @@ func readings(p *fakephone.Phone) int {
 
 func TestAnActionOnAKnownScreenReadsNothingAgain(t *testing.T) {
 	for name, byName := range map[string]bool{"flags in one number": false, "flags by their names": true} {
-		t.Run(name, func(t *testing.T) { aKnownScreenIsNotReadAgain(t, byName) })
+		t.Run(name, func(t *testing.T) {
+			inThePhonesTime(t, func(t *testing.T) { aKnownScreenIsNotReadAgain(t, byName) })
+		})
 	}
 }
 
@@ -74,7 +78,9 @@ func aKnownScreenIsNotReadAgain(t *testing.T, byName bool) {
 	}
 }
 
-func TestAnActionThatDidNothingSaysSo(t *testing.T) {
+func TestAnActionThatDidNothingSaysSo(t *testing.T) { inThePhonesTime(t, anActionThatDidNothingSaysSo) }
+
+func anActionThatDidNothingSaysSo(t *testing.T) {
 	p := fakephone.New()
 	p.Screen = "lobby"
 	d, log := desk(t, p)
@@ -102,23 +108,29 @@ func TestWhatAPictureCannotProveIsReadAgain(t *testing.T) {
 		"no picture":                    func(p *fakephone.Phone) { p.NoPicture = true },
 		"two displays":                  func(p *fakephone.Phone) { p.Displays = 1 },
 	} {
-		t.Run(name, func(t *testing.T) {
-			p := fakephone.New()
-			make(p)
-			d, _ := desk(t, p)
-			list := works(t, d, "elements", nil)
-			works(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in")}, `The screen changed. New: "Enter your password".`)
-			works(t, d, "press", map[string]any{"key": "back"}, "The screen changed.")
-			if n := readings(p); n != 5 {
-				t.Fatalf("%d readings, want one for elements and two for each action", n)
-			}
-			refuses(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in")}, "Call elements again.")
-		})
+		t.Run(name, func(t *testing.T) { inThePhonesTime(t, func(t *testing.T) { isReadAgain(t, make) }) })
 	}
+}
+
+func isReadAgain(t *testing.T, make func(p *fakephone.Phone)) {
+	p := fakephone.New()
+	make(p)
+	d, _ := desk(t, p)
+	list := works(t, d, "elements", nil)
+	works(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in")}, `The screen changed. New: "Enter your password".`)
+	works(t, d, "press", map[string]any{"key": "back"}, "The screen changed.")
+	if n := readings(p); n != 5 {
+		t.Fatalf("%d readings, want one for elements and two for each action", n)
+	}
+	refuses(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in")}, "Call elements again.")
 }
 
 // A screen that was still sliding in as it was read is not taken for one that never holds still: the next step needs no reading.
 func TestAScreenThatSettlesIsNotOneThatNeverDoes(t *testing.T) {
+	inThePhonesTime(t, aScreenThatSettlesIsNotOneThatNeverDoes)
+}
+
+func aScreenThatSettlesIsNotOneThatNeverDoes(t *testing.T) {
 	p := fakephone.New()
 	p.Settles = true
 	d, _ := desk(t, p)
@@ -133,6 +145,10 @@ func TestAScreenThatSettlesIsNotOneThatNeverDoes(t *testing.T) {
 
 // A video that begins where none was: the picture never holds still, and the elements are read instead of believing it.
 func TestAVideoThatStartsIsNoProofOfAChange(t *testing.T) {
+	inThePhonesTime(t, aVideoThatStartsIsNoProofOfAChange)
+}
+
+func aVideoThatStartsIsNoProofOfAChange(t *testing.T) {
 	p := fakephone.New()
 	p.Screen = "lobby"
 	d, log := desk(t, p)
@@ -160,17 +176,26 @@ func TestAKnownScreenIsNeverTrustedOnceItMoved(t *testing.T) {
 		"its screen off":   {func(p *fakephone.Phone) { p.Off = true }, "screen is off"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			p := fakephone.New()
-			d, _ := desk(t, p)
-			list := works(t, d, "elements", nil)
-			id := idOf(t, list, "Sign in")
-			p.Be(func() { c.change(p) })
-			refuses(t, d, "tap", map[string]any{"id": id}, c.says)
-			if got := touched(p); len(got) != 0 {
-				t.Fatalf("touched: %v", got)
-			}
+			inThePhonesTime(t, func(t *testing.T) {
+				p := fakephone.New()
+				d, _ := desk(t, p)
+				list := works(t, d, "elements", nil)
+				id := idOf(t, list, "Sign in")
+				p.Be(func() { c.change(p) })
+				refuses(t, d, "tap", map[string]any{"id": id}, c.says)
+				if got := touched(p); len(got) != 0 {
+					t.Fatalf("touched: %v", got)
+				}
+			})
 		})
 	}
+}
+
+func TestWhatMovedOnAKnownScreenIsReadAgain(t *testing.T) {
+	inThePhonesTime(t, whatMovedOnAKnownScreenIsReadAgain)
+}
+
+func whatMovedOnAKnownScreenIsReadAgain(t *testing.T) {
 	// An error message came up: the button is still there, and is found on the new reading.
 	p := fakephone.New()
 	d, _ := desk(t, p)
@@ -207,6 +232,10 @@ func TestTheSamePictureUnderAnotherWindowIsNotTheSameScreen(t *testing.T) {
 }
 
 func TestAPhoneThatLetsNoComputerTouchItSaysWhichSwitch(t *testing.T) {
+	inThePhonesTime(t, aPhoneThatLetsNoComputerTouchItSaysWhichSwitch)
+}
+
+func aPhoneThatLetsNoComputerTouchItSaysWhichSwitch(t *testing.T) {
 	p := fakephone.New()
 	p.Refuses = true
 	d, log := desk(t, p)
@@ -220,6 +249,10 @@ func TestAPhoneThatLetsNoComputerTouchItSaysWhichSwitch(t *testing.T) {
 // ── a picture with a password on it ──────────────────────────────────────────────────────────────────────────────────
 
 func TestAProvenPictureIsPaintedWithoutReadingAgain(t *testing.T) {
+	inThePhonesTime(t, aProvenPictureIsPaintedWithoutReadingAgain)
+}
+
+func aProvenPictureIsPaintedWithoutReadingAgain(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	works(t, d, "elements", nil)
@@ -243,6 +276,10 @@ func TestAProvenPictureIsPaintedWithoutReadingAgain(t *testing.T) {
 // ── reading while the AI tool thinks ─────────────────────────────────────────────────────────────────────────────────
 
 func TestTheScreenIsReadWhileTheAIToolThinks(t *testing.T) {
+	inThePhonesTime(t, theScreenIsReadWhileTheAIToolThinks)
+}
+
+func theScreenIsReadWhileTheAIToolThinks(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	d.ReadAhead = true
@@ -269,6 +306,10 @@ func TestTheScreenIsReadWhileTheAIToolThinks(t *testing.T) {
 }
 
 func TestACallWaitsForTheReadingUnderWay(t *testing.T) {
+	inThePhonesTime(t, aCallWaitsForTheReadingUnderWay)
+}
+
+func aCallWaitsForTheReadingUnderWay(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	d.ReadAhead = true
@@ -299,6 +340,10 @@ func TestACallWaitsForTheReadingUnderWay(t *testing.T) {
 
 // What an action leaves fading goes away while the screen is read, so that reading is proven by nothing: it is read once more ahead.
 func TestWhatFadesAwayWhileItIsReadIsReadOnceMore(t *testing.T) {
+	inThePhonesTime(t, whatFadesAwayWhileItIsReadIsReadOnceMore)
+}
+
+func whatFadesAwayWhileItIsReadIsReadOnceMore(t *testing.T) {
 	p := fakephone.New()
 	p.Screen, p.Fades = "settings", true
 	d, _ := desk(t, p)
@@ -319,7 +364,9 @@ func TestWhatFadesAwayWhileItIsReadIsReadOnceMore(t *testing.T) {
 // ── a caret that blinks ──────────────────────────────────────────────────────────────────────────────────────────────
 
 // Both halves of a blink are one screen, for an action, for the list and for the picture; and nothing is read again for it.
-func TestABlinkingCaretCostsNoReading(t *testing.T) {
+func TestABlinkingCaretCostsNoReading(t *testing.T) { inThePhonesTime(t, aBlinkingCaretCostsNoReading) }
+
+func aBlinkingCaretCostsNoReading(t *testing.T) {
 	p := fakephone.New()
 	p.Focus, p.Caret = "email", true
 	d, _ := desk(t, p)
@@ -337,6 +384,10 @@ func TestABlinkingCaretCostsNoReading(t *testing.T) {
 
 // A picture of a filled password field, taken while a caret blinks in it, is covered each time.
 func TestASecretIsCoveredWhileTheCaretBlinks(t *testing.T) {
+	inThePhonesTime(t, aSecretIsCoveredWhileTheCaretBlinks)
+}
+
+func aSecretIsCoveredWhileTheCaretBlinks(t *testing.T) {
 	p := fakephone.New()
 	p.Caret, p.ShowsField = true, true
 	d, _ := desk(t, p)
@@ -363,6 +414,10 @@ func TestASecretIsCoveredWhileTheCaretBlinks(t *testing.T) {
 // ── where the time goes ──────────────────────────────────────────────────────────────────────────────────────────────
 
 func TestTheSessionKeepsWhereTheTimeWentAndTheAIToolIsNotTold(t *testing.T) {
+	inThePhonesTime(t, theSessionKeepsWhereTheTimeWentAndTheAIToolIsNotTold)
+}
+
+func theSessionKeepsWhereTheTimeWentAndTheAIToolIsNotTold(t *testing.T) {
 	p := fakephone.New()
 	d, log := desk(t, p)
 	said := works(t, d, "elements", nil)
@@ -397,20 +452,23 @@ func TestTheSessionKeepsWhereTheTimeWentAndTheAIToolIsNotTold(t *testing.T) {
 // ── a real phone's screens, in a real phone's time ───────────────────────────────────────────────────────────────────
 
 // THE FIRST LIVE TESTS, again: what took two whole readings a step on the phone took no time at all on a stand-in that answered at once, so
-// nobody saw it here. This one takes as long as that phone did, and a step that reads the screen again is too slow to pass.
+// nobody saw it here. This one takes as long as that phone did, on the phone's own clock, and a step that reads the screen again is too slow to pass.
 func TestAStepIsQuickOnAPhoneThatTakesItsTime(t *testing.T) {
-	t.Parallel()
+	inThePhonesTime(t, aStepIsQuickOnAPhoneThatTakesItsTime)
+}
+
+func aStepIsQuickOnAPhoneThatTakesItsTime(t *testing.T) {
 	p := fakephone.New()
 	p.Screen, p.Paced, p.Settles, p.Caret, p.Fades = "settings", true, true, true, true
 	d, _ := desk(t, p)
-	d.ReadAhead, d.beat = true, 0
+	d.ReadAhead = true
 	thinks := func() {
 		if a := d.phones[fakephone.Serial].ahead; a != nil {
 			<-a.done
 		}
 	}
-	// A reading takes 2.4 s and a step needed two, so this is under what one that reads can do, with room for a busy computer.
-	most := 2*fakephone.Pace["read"] - 400*time.Millisecond
+	// A reading takes 2.4 s, and a step that needed one before and one after could not be quicker than both.
+	most := 2 * fakephone.Pace["read"]
 	step := func(tool string, args map[string]any, says ...string) string {
 		t.Helper()
 		thinks()
@@ -418,7 +476,7 @@ func TestAStepIsQuickOnAPhoneThatTakesItsTime(t *testing.T) {
 		said := works(t, d, tool, args, says...)
 		took := time.Since(began)
 		t.Logf("%-9s %5d ms", tool, took.Milliseconds())
-		if took > most {
+		if took >= most {
 			t.Errorf("%s took %v", tool, took)
 		}
 		return said
@@ -435,6 +493,10 @@ func TestAStepIsQuickOnAPhoneThatTakesItsTime(t *testing.T) {
 // ROWS WITH A TITLE AND A LINE UNDER IT, on a screen recorded from a real phone: the step is kept by the title, which stays, and not by
 // the network's name under it, and its words say the same element.
 func TestARowIsKeptByItsTitleOnARealScreen(t *testing.T) {
+	inThePhonesTime(t, aRowIsKeptByItsTitleOnARealScreen)
+}
+
+func aRowIsKeptByItsTitleOnARealScreen(t *testing.T) {
 	p := fakephone.New()
 	p.Screen = "connections"
 	d, log := desk(t, p)
@@ -512,11 +574,13 @@ window) echo "    init=20x40 420dpi cur=20x40 app=20x40
     isVisible=true
   mCurrentFocus=Window{a1 u0 com.example.shop/.Main}";;
 esac`)
-	write("screencap", `[ -e $D/blind ] && exit 1
+	// An eager uiautomator writes before any picture is taken, however quick this computer is at either.
+	write("screencap", `[ -e $D/eager ] && until [ -e $D/written ]; do sleep 0.01; done
+[ -e $D/blind ] && exit 1
 n=$(cat $D/clock); echo $((n+1)) > $D/clock
 printf '\024\000\000\000\050\000\000\000\001\000\000\000\001\000\000\000%0160d%03040d' $n "$(cat $D/state)"`)
-	write("uiautomator", `[ -e $D/eager ] || sleep 0.8
-echo "<hierarchy rotation=\"0\"><node class=\"a\" package=\"com.example.shop\" text=\"page $(cat $D/state)\" bounds=\"[0,0][20,40]\"/></hierarchy>" > $2
+	write("uiautomator", `echo "<hierarchy rotation=\"0\"><node class=\"a\" package=\"com.example.shop\" text=\"page $(cat $D/state)\" bounds=\"[0,0][20,40]\"/></hierarchy>" > $2
+: > $D/written
 echo "UI hierchary dumped to: $2"`)
 	write("input", `[ -e $D/refuses ] && { echo "java.lang.SecurityException: INJECT_EVENTS"; exit 255; }
 [ "$1" = tap ] && echo $2 > $D/state; exit 0`)
@@ -536,6 +600,11 @@ echo "UI hierchary dumped to: $2"`)
 		t.Fatal(err)
 	}
 	return dir, func(ctx context.Context, q android.Question) ([]byte, error) {
+		// The second of stillness uiautomator waits for, on the phone's clock, which stands still while a program runs here: every picture
+		// begun in it is done and told by its end.
+		if _, err := os.Stat(filepath.Join(dir, "eager")); err != nil && strings.Contains(q.Args[3], "uiautomator dump") {
+			time.Sleep(time.Second)
+		}
 		cmd := exec.CommandContext(ctx, "/bin/sh", "-c", strings.NewReplacer("/data/local/tmp", dir+"/tmp", "$EPOCHREALTIME", "$(now)").Replace(q.Args[3]))
 		cmd.Env, cmd.Stdin = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH")), strings.NewReader(q.Input)
 		return cmd.Output()
@@ -543,10 +612,13 @@ echo "UI hierchary dumped to: $2"`)
 }
 
 func TestTheLinesDoOnAShellWhatTheySay(t *testing.T) {
-	t.Parallel()
+	inThePhonesTime(t, theLinesDoOnAShellWhatTheySay)
+}
+
+func theLinesDoOnAShellWhatTheySay(t *testing.T) {
 	dir, ask := scripted(t)
 	ctx := context.Background()
-	d, p := &Desk{Ask: ask, Now: time.Now, beat: 50 * time.Millisecond}, &phone{Offerable: inventory.Offerable{ID: "X"}}
+	d, p := &Desk{Ask: ask, Now: time.Now}, &phone{Offerable: inventory.Offerable{ID: "X"}}
 	set := func(name, value string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0o600); err != nil {
 			t.Fatal(err)
@@ -578,7 +650,7 @@ func TestTheLinesDoOnAShellWhatTheySay(t *testing.T) {
 	if after, did, err = d.carry(ctx, p, second, doing{line: "input keyevent 4"}, false); err != nil || !did || after.pic != second.pic || p.seen != second {
 		t.Fatalf("a key that changed nothing: %v %v %+v", err, did, after)
 	}
-	if watched := time.Since(began); watched < (watchedLong-1)*d.beat {
+	if watched := time.Since(began); watched < (watchedLong-1)*beat {
 		t.Fatalf("that nothing changed was believed after %v", watched)
 	}
 	if after, did, err = d.look(ctx, p, tapAt(3, 9), nil); err != nil || !did || after.tree.Nodes[0].Text != "page 3" || after.pic == "" {
@@ -601,6 +673,7 @@ func TestTheLinesDoOnAShellWhatTheySay(t *testing.T) {
 		{"eager", "", "elements written before the picture was taken"},
 		{"blind", "", "no picture"},
 	} {
+		_ = os.Remove(filepath.Join(dir, "written")) // by the readings before
 		set(c.name, c.value)
 		if l := read(); l.pic != "" || p.seen != nil {
 			t.Fatalf("%s: proven by %q", c.why, l.pic)
@@ -613,5 +686,137 @@ func TestTheLinesDoOnAShellWhatTheySay(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(filepath.Join(dir, "tmp")); len(left) != 0 {
 		t.Fatalf("left on the phone: %v", left)
+	}
+}
+
+// ── a phone that is slow, stuck or gone ──────────────────────────────────────────────────────────────────────────────
+
+// A PHONE TEN TIMES SLOWER THAN THE ONE THE TIMES ARE FROM IS STILL A PHONE: every tool works on it, with a text of full length and on a
+// screen that never stops moving, for which uiautomator takes ten seconds more.
+func TestASlowPhoneIsStillAPhone(t *testing.T) { inThePhonesTime(t, aSlowPhoneIsStillAPhone) }
+
+func aSlowPhoneIsStillAPhone(t *testing.T) {
+	p := fakephone.New()
+	p.Paced, p.Slow, p.Settles, p.Caret = true, 10, true, true
+	d, _ := desk(t, p)
+	d.ReadAhead = true
+	works(t, d, "devices", nil, "ready")
+	list := works(t, d, "elements", nil)
+	works(t, d, "type", map[string]any{"id": idOf(t, list, "Email"), "text": strings.Repeat("a", typeMost)}, "The screen changed.")
+	if d.phones[fakephone.Serial] == nil {
+		t.Fatal("the phone was given back because one call took longer than it may lie idle")
+	}
+	works(t, d, "screen", nil)
+	works(t, d, "press", map[string]any{"key": "home"}, "The screen changed.")
+	works(t, d, "open_app", map[string]any{"app": fakephone.Settings}, "The screen changed.")
+	works(t, d, "scroll", map[string]any{"direction": "down"}, "The screen changed.")
+	works(t, d, "elements", nil, `"Accessibility"`)
+	p.Be(func() { p.Screen = "moving" })
+	works(t, d, "screen", nil, "Its elements cannot be read: its screen never stops moving.")
+	refuses(t, d, "elements", nil, "never stops moving")
+	// Its longest single answers fit on one twice as slow as that: half a minute, and ten seconds more for the moving screen.
+	p.Be(func() { p.Slow = 20 })
+	refuses(t, d, "elements", nil, "never stops moving")
+	p.Be(func() { p.Screen = "lobby" })
+	works(t, d, "elements", nil, `"Lobby"`)
+}
+
+// However slow its pictures are, a phone is never given more than a few at once, and one as quick as the measured phone is given no fewer.
+func TestPicturesNeverPileUpOnASlowPhone(t *testing.T) {
+	inThePhonesTime(t, picturesNeverPileUpOnASlowPhone)
+}
+
+func picturesNeverPileUpOnASlowPhone(t *testing.T) {
+	for slow, want := range map[int]int{1: 3, 10: atOnce} {
+		p := fakephone.New()
+		p.Paced, p.Slow = true, slow
+		d, _ := desk(t, p)
+		answers := d.Ask
+		var mu sync.Mutex
+		var asked []context.Context // one that was cut short is under way no more
+		most := 0
+		d.Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
+			if strings.Contains(strings.Join(q.Args, " "), "md5sum") {
+				ctx, done := context.WithCancel(ctx)
+				defer done()
+				mu.Lock()
+				asked = slices.DeleteFunc(append(asked, ctx), func(c context.Context) bool { return c.Err() != nil })
+				most = max(most, len(asked))
+				mu.Unlock()
+			}
+			return answers(ctx, q)
+		}
+		works(t, d, "elements", nil)
+		works(t, d, "tap", map[string]any{"x": 1.0, "y": 1000.0}, "Nothing on the screen changed.")
+		if most != want {
+			t.Errorf("%d times as slow: %d pictures at once, want %d", slow, most, want)
+		}
+	}
+}
+
+// What is said of a phone that did not answer is what adb says of it, and it is said before an AI tool stops waiting for the call.
+func TestAPhoneThatDoesNotAnswerIsGoneOnlyWhenAdbSaysSo(t *testing.T) {
+	inThePhonesTime(t, aPhoneThatDoesNotAnswerIsGoneOnlyWhenAdbSaysSo)
+}
+
+func aPhoneThatDoesNotAnswerIsGoneOnlyWhenAdbSaysSo(t *testing.T) {
+	const toolsWait = time.Minute
+	for _, tool := range []struct {
+		name string
+		args map[string]any
+	}{{"elements", nil}, {"screen", nil}, {"press", map[string]any{"key": "home"}}} {
+		for _, c := range []struct {
+			what           string
+			gone, adbStuck bool
+			says, hush     string
+		}{
+			{"stuck", false, false, "is still attached, but took too long to answer.", "cable"},
+			{"gone", true, false, "is no longer attached. Ask the person to check the cable", "still attached"},
+			{"adb stuck too", false, true, "did not answer in time, and neither did adb. Check its cable", "still attached"},
+		} {
+			p := fakephone.New()
+			d, _ := desk(t, p)
+			works(t, d, "elements", nil)
+			p.Be(func() { p.Silent = true })
+			var adbStuck atomic.Bool
+			asks := d.StillOffered
+			d.StillOffered = func(ctx context.Context, serial string) (bool, error) {
+				if adbStuck.Load() {
+					<-ctx.Done()
+					return false, ctx.Err()
+				}
+				return asks(ctx, serial)
+			}
+			time.AfterFunc(answerWithin/2, func() { // while it is being waited for
+				adbStuck.Store(c.adbStuck)
+				p.Be(func() { p.Gone = c.gone })
+			})
+			began := time.Now()
+			said := refuses(t, d, tool.name, tool.args, c.says)
+			if strings.Contains(said, c.hush) {
+				t.Errorf("%s, %s: %s", tool.name, c.what, said)
+			}
+			if took := time.Since(began); took < answerWithin || took >= toolsWait {
+				t.Errorf("%s, %s: said after %v", tool.name, c.what, took)
+			}
+		}
+	}
+}
+
+// A phone in the list that answers nothing is not called ready.
+func TestAPhoneThatAnswersNothingIsNotReady(t *testing.T) {
+	inThePhonesTime(t, aPhoneThatAnswersNothingIsNotReady)
+}
+
+func aPhoneThatAnswersNothingIsNotReady(t *testing.T) {
+	p := fakephone.New()
+	d, _ := desk(t, p)
+	answers := d.Ask
+	d.Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
+		p.Be(func() { p.Silent = true }) // it was known by then
+		return answers(ctx, q)
+	}
+	if said := works(t, d, "devices", nil, "Pixel 8", "attached, but too slow to answer"); strings.Contains(said, "ready") {
+		t.Fatal(said)
 	}
 }

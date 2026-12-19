@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
@@ -27,22 +28,32 @@ type kept struct{ entries []sessionlog.Entry }
 
 func (k *kept) Add(e sessionlog.Entry) error { k.entries = append(k.entries, e); return nil }
 
+// inThePhonesTime runs a test on a clock of its own, which moves only while everything in it waits. WHAT THE COMPUTER COMPUTES TAKES NO TIME
+// there, and a wait costs the computer nothing: every time limit, beat and pace below is the real one, and a slow computer, the race detector
+// or a busy one beside it decides nothing. The tests take as long as their sums do, so they run side by side.
+func inThePhonesTime(t *testing.T, test func(t *testing.T)) {
+	t.Parallel()
+	synctest.Test(t, test)
+}
+
 func desk(t *testing.T, p *fakephone.Phone) (*Desk, *kept) {
 	t.Helper()
+	if time.Now().Year() != 2000 { // where synctest's clock begins
+		t.Fatal("a test of the stand-in phone runs inThePhonesTime, or the speed of this computer decides it")
+	}
 	log := &kept{}
-	run := func(_ context.Context, args ...string) (string, error) {
-		out, err := p.Answer(args, "")
+	run := func(ctx context.Context, args ...string) (string, error) {
+		out, err := p.Answer(ctx, args, "")
 		return string(out), err
 	}
 	probe := android.Probe{Run: run, Enabled: true}
 	d := &Desk{
-		Ask:          func(_ context.Context, q android.Question) ([]byte, error) { return p.Answer(q.Args, q.Input) },
+		Ask:          func(ctx context.Context, q android.Question) ([]byte, error) { return p.Answer(ctx, q.Args, q.Input) },
 		Probe:        probe.Outcome,
 		StillOffered: probe.StillOffered,
 		Hold:         func(string) (func(), error) { return func() {}, nil },
 		Log:          log,
 		Now:          time.Now,
-		beat:         time.Millisecond,
 	}
 	t.Cleanup(d.LetGo)
 	return d, log
@@ -132,7 +143,9 @@ func names(tools []mcp.Tool) []string {
 
 // ── what is in the list ──────────────────────────────────────────────────────────────────────────────────────────────
 
-func TestReadOnlyListsOnlyWhatLooks(t *testing.T) {
+func TestReadOnlyListsOnlyWhatLooks(t *testing.T) { inThePhonesTime(t, readOnlyListsOnlyWhatLooks) }
+
+func readOnlyListsOnlyWhatLooks(t *testing.T) {
 	d, _ := desk(t, fakephone.New())
 	d.ReadOnly = true
 	if got := names(d.Tools()); !slices.Equal(got, []string{"devices", "elements", "screen", "apps", "logs"}) {
@@ -141,6 +154,10 @@ func TestReadOnlyListsOnlyWhatLooks(t *testing.T) {
 }
 
 func TestChangingAppsIsListedOnlyWhenAllowed(t *testing.T) {
+	inThePhonesTime(t, changingAppsIsListedOnlyWhenAllowed)
+}
+
+func changingAppsIsListedOnlyWhenAllowed(t *testing.T) {
 	d, _ := desk(t, fakephone.New())
 	for _, name := range []string{"install", "uninstall", "clear_data"} {
 		if slices.Contains(names(d.Tools()), name) {
@@ -167,6 +184,10 @@ func TestTheInstructionsFitTheFirst512Characters(t *testing.T) {
 // ── a whole use ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func TestAnAIToolSignsInAndReadsWhatCame(t *testing.T) {
+	inThePhonesTime(t, anAIToolSignsInAndReadsWhatCame)
+}
+
+func anAIToolSignsInAndReadsWhatCame(t *testing.T) {
 	p := fakephone.New()
 	d, log := desk(t, p)
 	works(t, d, "devices", nil, fakephone.Serial+": Pixel 8", "Android 16", "1080x2400", "ready")
@@ -201,6 +222,10 @@ func TestAnAIToolSignsInAndReadsWhatCame(t *testing.T) {
 // ── an old id ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func TestAnOldIdIsRefusedAndNothingIsTouched(t *testing.T) {
+	inThePhonesTime(t, anOldIdIsRefusedAndNothingIsTouched)
+}
+
+func anOldIdIsRefusedAndNothingIsTouched(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	first := idOf(t, works(t, d, "elements", nil), "Sign in")
@@ -217,6 +242,10 @@ func TestAnOldIdIsRefusedAndNothingIsTouched(t *testing.T) {
 }
 
 func TestTwoElementsAlikeAreToldApartOnlyWhileNothingMoved(t *testing.T) {
+	inThePhonesTime(t, twoElementsAlikeAreToldApartOnlyWhileNothingMoved)
+}
+
+func twoElementsAlikeAreToldApartOnlyWhileNothingMoved(t *testing.T) {
 	p := fakephone.New()
 	p.Screen = "twins"
 	d, _ := desk(t, p)
@@ -235,7 +264,9 @@ func TestTwoElementsAlikeAreToldApartOnlyWhileNothingMoved(t *testing.T) {
 
 // ── a secret ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func TestASecretNeverComesBack(t *testing.T) {
+func TestASecretNeverComesBack(t *testing.T) { inThePhonesTime(t, aSecretNeverComesBack) }
+
+func aSecretNeverComesBack(t *testing.T) {
 	const secret = "correct horse 9!"
 	p := fakephone.New()
 	p.ShowsField = true // the person asked Android to show the letters
@@ -275,6 +306,10 @@ func TestASecretNeverComesBack(t *testing.T) {
 }
 
 func TestAPasswordFieldIsPaintedOverInThePicture(t *testing.T) {
+	inThePhonesTime(t, aPasswordFieldIsPaintedOverInThePicture)
+}
+
+func aPasswordFieldIsPaintedOverInThePicture(t *testing.T) {
 	d, _ := desk(t, fakephone.New())
 	a := call(t, d, "screen", nil)
 	if a.Failed || len(a.Content) != 2 || a.Content[1].MimeType != "image/jpeg" {
@@ -303,6 +338,10 @@ func TestAPasswordFieldIsPaintedOverInThePicture(t *testing.T) {
 }
 
 func TestNoPictureIsSentWhenAFieldCouldNotBePaintedOver(t *testing.T) {
+	inThePhonesTime(t, noPictureIsSentWhenAFieldCouldNotBePaintedOver)
+}
+
+func noPictureIsSentWhenAFieldCouldNotBePaintedOver(t *testing.T) {
 	p := fakephone.New()
 	p.Screen, p.Keyboard = "moving", true
 	d, _ := desk(t, p)
@@ -315,6 +354,10 @@ func TestNoPictureIsSentWhenAFieldCouldNotBePaintedOver(t *testing.T) {
 // ── which phone ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func TestOnlyAPhoneOfferedHereIsEverUsed(t *testing.T) {
+	inThePhonesTime(t, onlyAPhoneOfferedHereIsEverUsed)
+}
+
+func onlyAPhoneOfferedHereIsEverUsed(t *testing.T) {
 	p := fakephone.New()
 	p.OverWiFi = true
 	d, _ := desk(t, p)
@@ -336,6 +379,10 @@ func TestOnlyAPhoneOfferedHereIsEverUsed(t *testing.T) {
 }
 
 func TestAPhoneThatCannotBeTouchedIsSaid(t *testing.T) {
+	inThePhonesTime(t, aPhoneThatCannotBeTouchedIsSaid)
+}
+
+func aPhoneThatCannotBeTouchedIsSaid(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	list := works(t, d, "elements", nil)
@@ -358,6 +405,10 @@ func TestAPhoneThatCannotBeTouchedIsSaid(t *testing.T) {
 }
 
 func TestAPhoneInUseElsewhereIsLeftAlone(t *testing.T) {
+	inThePhonesTime(t, aPhoneInUseElsewhereIsLeftAlone)
+}
+
+func aPhoneInUseElsewhereIsLeftAlone(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	d.Hold = func(string) (func(), error) { return nil, state.ErrPhoneHeld }
@@ -366,22 +417,27 @@ func TestAPhoneInUseElsewhereIsLeftAlone(t *testing.T) {
 	refuses(t, d, "elements", nil, "cannot be used: no room.")
 }
 
-func TestAPhoneNobodyUsesIsGivenBack(t *testing.T) {
+func TestAPhoneNobodyUsesIsGivenBack(t *testing.T) { inThePhonesTime(t, aPhoneNobodyUsesIsGivenBack) }
+
+func aPhoneNobodyUsesIsGivenBack(t *testing.T) {
 	d, _ := desk(t, fakephone.New())
 	back := make(chan struct{})
 	d.Hold = func(string) (func(), error) { return func() { close(back) }, nil }
-	d.LetGoAfter = 20 * time.Millisecond
 	works(t, d, "elements", nil)
-	select {
-	case <-back:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the phone was never given back")
+	began := time.Now()
+	<-back
+	if after := time.Since(began); after != letGoAfter {
+		t.Fatalf("it was given back %v after it was last used", after)
 	}
 }
 
 // ── what stands in front of the app ──────────────────────────────────────────────────────────────────────────────────
 
 func TestAPermissionAndACrashAreSaidPlainly(t *testing.T) {
+	inThePhonesTime(t, aPermissionAndACrashAreSaidPlainly)
+}
+
+func aPermissionAndACrashAreSaidPlainly(t *testing.T) {
 	p := fakephone.New()
 	p.Screen = "lobby"
 	d, _ := desk(t, p)
@@ -400,7 +456,9 @@ func TestAPermissionAndACrashAreSaidPlainly(t *testing.T) {
 
 // ── mistakes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func TestAMistakeSaysWhatToDoNext(t *testing.T) {
+func TestAMistakeSaysWhatToDoNext(t *testing.T) { inThePhonesTime(t, aMistakeSaysWhatToDoNext) }
+
+func aMistakeSaysWhatToDoNext(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	for _, c := range []struct {
@@ -429,7 +487,9 @@ func TestAMistakeSaysWhatToDoNext(t *testing.T) {
 	}
 }
 
-func TestAppsAndTheirChanges(t *testing.T) {
+func TestAppsAndTheirChanges(t *testing.T) { inThePhonesTime(t, appsAndTheirChanges) }
+
+func appsAndTheirChanges(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
 	d.AppChanges = true
@@ -450,6 +510,10 @@ func TestAppsAndTheirChanges(t *testing.T) {
 // ── the record ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func TestAnActionIsKeptAsTheRecorderWouldKeepIt(t *testing.T) {
+	inThePhonesTime(t, anActionIsKeptAsTheRecorderWouldKeepIt)
+}
+
+func anActionIsKeptAsTheRecorderWouldKeepIt(t *testing.T) {
 	p := fakephone.New()
 	p.Screen = "lobby"
 	d, log := desk(t, p)
@@ -471,6 +535,10 @@ func TestAnActionIsKeptAsTheRecorderWouldKeepIt(t *testing.T) {
 
 // THE SEARCH SCREEN OF THE FIRST LIVE TEST, as close as a screen written by hand comes: typing was kept as a tap on the suggestion over the field.
 func TestWhatWasTypedIsKeptAtTheFieldsOwnAddress(t *testing.T) {
+	inThePhonesTime(t, whatWasTypedIsKeptAtTheFieldsOwnAddress)
+}
+
+func whatWasTypedIsKeptAtTheFieldsOwnAddress(t *testing.T) {
 	p := fakephone.New()
 	p.Screen, p.Focus, p.Keyboard = "search", "search", true
 	d, log := desk(t, p)

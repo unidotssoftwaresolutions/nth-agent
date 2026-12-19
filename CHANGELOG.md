@@ -17,6 +17,7 @@ example: run it through `npx` with that name in front, the way the README shows.
   when asked for one, and types nothing.
 - **It waits no longer than it must.** A tap, a key or typing takes about two seconds on a mid-range phone, and a scroll about
   three. A screen that has not changed is not read twice, and each tool says what changed.
+- **A slow phone is not taken for a missing one.** Each answer has 45 seconds, and the agent says whether the phone is still attached.
 - **`mcp log` shows what it did.** The record stays on your computer, without passwords. Each step names what was touched as
   a person would: "Tap Search", "Type hello into the search field". A row is kept by its title, not by the line under it,
   which changes. `mcp log --json` also says where each step's time went.
