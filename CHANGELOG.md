@@ -4,6 +4,14 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.7.1
+
+- **The agent has a name of its own in your AI tool: `nthcase-phone`.** 0.7.0 called it `nthcase`. If you already had NthCase's
+  hosted server under that name, Cursor showed you that one and added nothing. Now you can have both.
+- **If you added it with 0.7.0,** it still works. To move to the new name, run `mcp setup` again and remove the old entry. `mcp setup`
+  tells you when it finds one in the file of Claude Desktop, Cursor or VS Code with Copilot, and the README says how to remove it
+  from Claude Code and Codex.
+
 ## 0.7.0
 
 - **Your own AI tool can use the Android phone on your desk.** `mcp setup` prints what to give Claude Code, Claude Desktop,

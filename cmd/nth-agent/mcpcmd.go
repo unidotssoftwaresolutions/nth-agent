@@ -100,7 +100,7 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var who sync.Mutex
 	caller := mcp.Caller{}
-	server := &mcp.Server{Name: "nthcase", Title: "NthCase device agent", Version: version, Instructions: drive.Instructions, Tools: desk.Tools(),
+	server := &mcp.Server{Name: mcpsetup.Name, Title: "NthCase device agent", Version: version, Instructions: drive.Instructions, Tools: desk.Tools(),
 		Heard: func(c mcp.Caller) { who.Lock(); caller = c; who.Unlock() }}
 	if folder := stateFolder(); folder != "" {
 		log := &sessionlog.Log{Folder: sessionlog.Folder(folder), Now: time.Now, Session: func() sessionlog.Session {
@@ -134,8 +134,15 @@ func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 	executable, _ := os.Executable()
 	_, err := exec.LookPath("npx")
 	hasNpx := err == nil || command.This().Started == command.StartedByNpx
+	old := mcpsetup.OldEntries(runtime.GOOS, func(name string) string {
+		if name == "%APPDATA%" {
+			return os.Getenv("APPDATA")
+		}
+		home, _ := os.UserHomeDir()
+		return home
+	})
 	m := ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]})
-	if _, err := io.WriteString(stdout, mcpsetup.Text(runtime.GOOS, command.Served(executable, hasNpx, args...), m)); err != nil {
+	if _, err := io.WriteString(stdout, mcpsetup.Text(runtime.GOOS, command.Served(executable, hasNpx, args...), old, m)); err != nil {
 		refuse(stderr, inv.Bools["--no-color"], reportNotWritten(err))
 		return 1
 	}

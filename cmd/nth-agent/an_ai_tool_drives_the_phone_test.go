@@ -262,7 +262,7 @@ func TestAMistakeAfterMcpIsSaid(t *testing.T) {
 // What the AI tool sees, where it goes, how to stop it, and what it cannot type are said where a person connects one.
 func TestSetupSaysWhatTheAIToolSeesAndHowToStopIt(t *testing.T) {
 	for _, system := range []string{"darwin", "linux", "windows"} {
-		said := strings.Join(strings.Fields(mcpsetup.Text(system, []string{"npx", "-y", "nthcase-agent@latest", "mcp"}, ui.Mode{})), " ")
+		said := strings.Join(strings.Fields(mcpsetup.Text(system, []string{"npx", "-y", "nthcase-agent@latest", "mcp"}, nil, ui.Mode{})), " ")
 		for _, want := range []string{"sees everything on the phone's screen", "names, messages and notifications", "sends what it reads to its own provider",
 			"To stop it, close the AI tool", "after five minutes without use", "only what an English keyboard has"} {
 			if !strings.Contains(said, want) {
@@ -275,7 +275,7 @@ func TestSetupSaysWhatTheAIToolSeesAndHowToStopIt(t *testing.T) {
 func TestSetupCarriesTheLimitsToEveryAITool(t *testing.T) {
 	served := []string{"npx", "-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", fakephone.Serial}
 	for _, system := range []string{"darwin", "linux", "windows"} {
-		text := mcpsetup.Text(system, served, ui.Mode{})
+		text := mcpsetup.Text(system, served, nil, ui.Mode{})
 		if got := strings.Count(text, "-- npx -y nthcase-agent@latest mcp --read-only --device "+fakephone.Serial); got != 2 {
 			t.Fatalf("%s: %d commands:\n%s", system, got, text)
 		}
@@ -303,7 +303,7 @@ func TestSetupCarriesTheLimitsToEveryAITool(t *testing.T) {
 			t.Fatalf("%s: %d blocks", system, blocks)
 		}
 	}
-	own := mcpsetup.Text("windows", []string{`C:\Program Files\nth agent\nth-agent.exe`, "mcp"}, ui.Mode{})
+	own := mcpsetup.Text("windows", []string{`C:\Program Files\nth agent\nth-agent.exe`, "mcp"}, nil, ui.Mode{})
 	if !strings.Contains(own, `-- "C:\Program Files\nth agent\nth-agent.exe" mcp`) || !strings.Contains(own, `"command": "C:\\Program Files\\nth agent\\nth-agent.exe"`) {
 		t.Fatal(own)
 	}

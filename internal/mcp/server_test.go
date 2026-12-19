@@ -62,7 +62,7 @@ func dig(m map[string]any, path ...string) any {
 }
 
 func testServer() *Server {
-	return &Server{Name: "nthcase", Version: "1", Instructions: "Do it.", Tools: []Tool{
+	return &Server{Name: "nthcase-phone", Version: "1", Instructions: "Do it.", Tools: []Tool{
 		{Name: "echo", Description: "Say it back.", Input: json.RawMessage(`{"type":"object"}`), Looks: true,
 			Call: func(_ context.Context, args map[string]any) Answer { s, _ := args["say"].(string); return Text(s) }},
 		{Name: "wait", Input: json.RawMessage(`{"type":"object"}`),
@@ -99,7 +99,7 @@ func TestTheEarlierRevisionsBeginWithInitialize(t *testing.T) {
 	for asked, want := range map[string]string{"2025-06-18": "2025-06-18", "2024-11-05": "2024-11-05", "1999-01-01": "2025-11-25", Current: "2025-11-25"} {
 		l := open(t, testServer())
 		m := l.ask(`{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"` + asked + `","capabilities":{},"clientInfo":{"name":"old","version":"1"}}}`)
-		if dig(m, "result", "protocolVersion") != want || dig(m, "result", "serverInfo", "name") != "nthcase" {
+		if dig(m, "result", "protocolVersion") != want || dig(m, "result", "serverInfo", "name") != "nthcase-phone" {
 			t.Fatalf("%s: %v", asked, m)
 		}
 		l.send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)

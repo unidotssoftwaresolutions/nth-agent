@@ -11,6 +11,9 @@ package mcpsetup
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -20,11 +23,18 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
-// Name is what each AI tool calls this server.
-const Name = "nthcase"
+// Name is what each AI tool calls this server, and what the server calls itself.
+//
+// IT IS NOT A NAME NTHCASE'S HOSTED SERVER HAS, IN ANY CASE (A_NAME_OF_ITS_OWN). 0.7.0 called this one OldName. Cursor takes server
+// names without regard to case, so for a person who had the hosted server as "NthCase" it opened that one and added nothing.
+const Name = "nthcase-phone"
 
-// Text is the whole answer of `mcp setup`: the line or the file for each AI tool, which starts served.
-func Text(system string, served []string, m ui.Mode) string {
+// OldName is what 0.7.0 called it.
+const OldName = "nthcase"
+
+// Text is the whole answer of `mcp setup`: the line or the file for each AI tool, which starts served. old names the files that still
+// have this server under its old name (OldEntries).
+func Text(system string, served, old []string, m ui.Mode) string {
 	var b strings.Builder
 	say := func(s string) { b.WriteString(s + "\n") }
 	say(m.Bold("Let your AI tool use the Android phone on this computer"))
@@ -41,6 +51,9 @@ func Text(system string, served []string, m ui.Mode) string {
 		say(indent(block(served, file.typed, file.allTools)))
 	}
 	say("\n" + `If the file already has "mcpServers", add only the "` + Name + `" part inside it.`)
+	if len(old) > 0 {
+		say(`You added this before, under its old name. Take the "` + OldName + `" part out of ` + strings.Join(old, " and ") + ".")
+	}
 	say(`Then ask your AI tool: "What is on my phone's screen?"`)
 	say("\nWhile it uses the phone, your AI tool sees everything on the phone's screen: names, messages\n" +
 		"and notifications too. It sends what it reads to its own provider.")
@@ -70,6 +83,44 @@ func files(system string) []file {
 		{tool: "Cursor", path: strings.Join([]string{home, ".cursor", "mcp.json"}, slash), typed: true},
 		{tool: "VS Code with Copilot", path: strings.Join([]string{home, ".copilot", "mcp-config.json"}, slash), typed: true, allTools: true},
 	}
+}
+
+// OldEntries is which of the files `mcp setup` names still start this agent under OldName, each as it is written there. folder gives the
+// folder that a path's first part ("~", "%APPDATA%") stands for, or "".
+//
+// IT ONLY READS, AND ONLY THE FILES, which is quick and starts nothing. Claude Code and Codex are not asked: `claude mcp get` starts
+// the server to see whether it answers. The README says how to remove it there. A file that is missing or cannot be read says nothing,
+// and neither does an entry of that name that is not this agent: a person may have called the hosted server so.
+func OldEntries(system string, folder func(string) string) []string {
+	var old []string
+	for _, file := range files(system) {
+		parts := strings.FieldsFunc(file.path, func(r rune) bool { return r == '/' || r == '\\' })
+		root := folder(parts[0])
+		if root == "" {
+			continue
+		}
+		held, err := os.ReadFile(filepath.Join(append([]string{root}, parts[1:]...)...))
+		if err != nil {
+			continue
+		}
+		var read struct {
+			MCPServers map[string]json.RawMessage `json:"mcpServers"`
+		}
+		var entry struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		}
+		if json.Unmarshal(held, &read) != nil || json.Unmarshal(read.MCPServers[OldName], &entry) != nil {
+			continue
+		}
+		isAgent := func(word string) bool {
+			return strings.Contains(word, command.Package) || strings.Contains(word, command.Program)
+		}
+		if slices.Contains(entry.Args, "mcp") && slices.ContainsFunc(append(entry.Args, entry.Command), isAgent) {
+			old = append(old, file.path)
+		}
+	}
+	return old
 }
 
 // block is the JSON one tool's file holds.

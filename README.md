@@ -68,6 +68,8 @@ It prints the line or the file for each tool. Add yours, then ask it: *"What is 
   reads to its own provider. We get nothing. Password fields are painted over in the pictures, and left out of the text.
 - **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
 - **It can type only what an English keyboard has.** Type other letters, such as ş or é, on the phone yourself.
+- **Added it with 0.7.0?** It was called `nthcase` then. Remove that one with `claude mcp remove nthcase` or
+  `codex mcp remove nthcase`, or take the `nthcase` part out of your tool's file.
 
 More is under *`mcp`, its options and tools*, further down.
 
