@@ -102,8 +102,12 @@ type Step struct {
 // Finger is the way a finger moves over the screen: up, down, left or right. A finger that moves up brings in what is further down.
 type Finger string
 
+// Hidden is what stands in a record where a secret was.
+const Hidden = "••••"
+
 // Entry is one action.
 type Entry struct {
+	Number        int            `json:"number,omitempty"` // its place in the session, from 1; counted when a session is read, and not in the file
 	At            time.Time      `json:"at"`
 	TookMs        int64          `json:"tookMs"`
 	Tool          string         `json:"tool"`
@@ -114,6 +118,7 @@ type Entry struct {
 	Screen        *Size          `json:"screen,omitempty"`
 	Point         *Point         `json:"point,omitempty"`
 	Element       *Element       `json:"element,omitempty"`
+	InWebPage     bool           `json:"inWebPage,omitempty"` // what it was on is inside a web page that the app shows
 	Step          *Step          `json:"step,omitempty"`
 	ScreenChanged *bool          `json:"screenChanged,omitempty"`
 	AppAfter      string         `json:"appAfter,omitempty"`
@@ -315,6 +320,7 @@ func Last(folder string) (Read, error) {
 		case line.Full != nil:
 			read.Full = true
 		default:
+			line.Entry.Number = len(read.Entries) + 1
 			read.Entries = append(read.Entries, line.Entry)
 		}
 	}

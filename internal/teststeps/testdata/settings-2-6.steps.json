@@ -1,0 +1,20 @@
+{
+ "app": "com.android.settings",
+ "calls": 6,
+ "from": 2,
+ "steps": [
+  {
+   "order": 1,
+   "instruction": "Tap Connections",
+   "kind": "tap",
+   "selector": "text=Connections"
+  },
+  {
+   "order": 2,
+   "instruction": "Go back",
+   "kind": "back"
+  }
+ ],
+ "leftOut": [],
+ "needs": []
+}

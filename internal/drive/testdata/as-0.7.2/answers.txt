@@ -1,0 +1,152 @@
+devices null failed=false
+R5CT10ABCDE: Pixel 8, Android 16, 1080x2400, ready
+
+apps null failed=false
+On Pixel 8:
+com.example.notes
+com.example.shop
+1 more came with the phone; find one by a part of its name, such as settings.
+
+apps {"find":"settings"} failed=false
+On Pixel 8:
+com.android.settings
+
+screen null failed=false
+Pixel 8, com.example.shop, 461x1024
+
+elements null failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+type {"clear":true,"id":"a1","step":"the address","text":"ada@example.com"} failed=false
+Typed "ada@example.com" into "Email" field on Pixel 8. The screen changed.
+
+elements null failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+b1 field "Email" = "ada@example.com" focused 27,205,434,265
+b2 password field "Password" empty 27,290,434,350
+b3 button "Sign in" 27,384,434,444
+
+type {"enter":true,"id":"b2","show_elements":true,"text":"correct horse"} failed=false
+Typed a secret into "Password" password field and pressed enter on Pixel 8. The screen changed. New: "Back", "Lobby", "Touch log", "Touches: 0".
+c1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Nothing touched" 18,157,371,211
+c2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+c3 switch "Show the pager" off 391,220,443,250
+c4 radio "0 s" 19,256,103,301
+c5 radio "3 s" 103,256,187,301
+c6 radio "6 s" 187,256,272,301
+c7 radio "12 s" 272,256,357,301
+c8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+c9 sideways list "#lobby_top_row" 0,343,461,441
+c10 button "Tea Mug" 18,343,130,437
+c11 button "Pocket Notebook" 139,343,251,437
+c12 button "Hanging Planter" 260,343,372,437
+c13 button "Pine Candle" 381,343,461,437
+c14 list "#lobby_page" 0,441,461,908
+c15 sideways list "#lobby_chips" 0,441,461,497
+c16 button "All" selected 18,450,90,488
+c17 button "Kitchen" 99,450,183,488
+c18 button "Desk" 192,450,257,488
+c19 button "Garden" 266,450,347,488
+c20 button "Home" 356,450,428,488
+c21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+c22 sideways list "#lobby_row_1" 0,547,461,705
+c23 button "Stoneware Mug · No. 001" 18,547,130,701
+c24 button "Grid Notebook · No. 002" 139,547,251,701
+c25 button "Desk Fern · No. 003" 260,547,372,701
+c26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+c27 sideways list "#lobby_row_2" 0,755,461,908
+c28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+c29 button "Dot Journal · No. 012" 139,755,251,908
+c30 button "Succulent Trio · No. 013" 260,755,372,908
+c31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+c32 button "Home" selected 0,908,154,997
+c33 button "Live" 154,908,307,997
+c34 button "Offers" 307,908,461,997
+
+elements {"find":"Reset"} failed=false
+Pixel 8, com.example.shop, 461x1024
+d2 button "Reset" 384,155,452,209
+
+tap {"id":"d2"} failed=false
+Tapped "Reset" button on Pixel 8. The screen changed.
+
+tap {"id":"a1"} failed=true
+"a1" is not on the latest list of Pixel 8's elements, so nothing was touched. Call elements again.
+
+long_press {"x":418,"y":182} failed=false
+Long-pressed 418,182 ("Reset" button) on Pixel 8. The screen changed.
+
+scroll {"direction":"down"} failed=false
+Scrolled down on Pixel 8. Nothing on the screen changed.
+
+scroll {"direction":"sideways"} failed=true
+scroll: direction must be one of down, up, right, left.
+
+press {"key":"home"} failed=false
+Pressed home on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+press {"key":"wake"} failed=false
+Pixel 8's screen is on. In front: com.google.android.apps.nexuslauncher.
+
+open_app {"app":"com.android.settings"} failed=false
+Opened com.android.settings on Pixel 8. The screen changed.
+In front now: com.android.settings.
+
+open_app {"app":"com.example.absent"} failed=true
+Pixel 8 has no app com.example.absent that can be opened. Call apps to see the ones it has.
+
+elements null failed=false
+Pixel 8, com.android.settings, 461x1024
+e1 list "#coordinator" 0,0,461,998
+"Settings" 33,64,132,99
+e2 list "#recycler_view" 0,119,461,998
+e3 item 12,119,449,221
+e4 item "Ada" 12,119,449,172
+e5 item "Find your devices if they're lost" 12,175,449,221
+e6 item "Accessibility" 12,245,449,313
+e7 item "Connected devices" 12,313,449,380
+e8 item "Modes and Routines" 12,404,449,471
+e9 item "Sounds and vibration" 12,471,449,539
+e10 item "Notifications" 12,539,449,606
+e11 item "Language" 12,630,449,698
+e12 item "Help" 12,698,449,765
+e13 item "Wallpaper and style" 12,789,449,856
+e14 item "Themes" 12,856,449,924
+e15 item "Home screen" 12,924,449,991
+e16 item 12,991,449,998
+e17 item "Search" 84,867,377,929
+e18 item "Voice search" 317,867,360,929
+
+tap {"id":"e6"} failed=false
+Tapped "Accessibility" on Pixel 8. The screen changed.
+
+stop_app {"app":"com.example.shop"} failed=false
+Stopped com.example.shop on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+logs {"app":"com.example.shop"} failed=false
+com.example.shop is not running on Pixel 8, and no crash of it is kept. Open it first.
+
+clear_data {"app":"com.example.shop"} failed=false
+Deleted all data of com.example.shop on Pixel 8.
+
+uninstall {"app":"com.example.shop"} failed=false
+Uninstalled com.example.shop on Pixel 8.
+
+install {"path":"app.apk"} failed=true
+Give the whole path of the .apk file, from the root of the disk.
+

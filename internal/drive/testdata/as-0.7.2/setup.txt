@@ -1,0 +1,342 @@
+Let your AI tool use the Android phone on this computer
+Find your tool, and do that one step.
+
+Claude Code — run:
+  claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp
+
+Codex — run:
+  codex mcp add nthcase-phone -- npx -y nthcase-agent@latest mcp
+
+Claude Desktop — put this in ~/Library/Application Support/Claude/claude_desktop_config.json (Settings > Developer > Edit Config opens it), then quit and reopen Claude:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"]
+      }
+    }
+  }
+
+Cursor — put this in ~/.cursor/mcp.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"]
+      }
+    }
+  }
+
+VS Code with Copilot — put this in ~/.copilot/mcp-config.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"],
+        "tools": ["*"]
+      }
+    }
+  }
+
+If the file already has "mcpServers", add only the "nthcase-phone" part inside it.
+Then ask your AI tool: "What is on my phone's screen?"
+
+While it uses the phone, your AI tool sees everything on the phone's screen: names, messages
+and notifications too. It sends what it reads to its own provider.
+To stop it, close the AI tool. It also lets the phone go after five minutes without use.
+It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.
+
+If it finds no phone:          npx nthcase-agent@latest doctor
+To see what it did:            npx nthcase-agent@latest mcp log
+To let it look and not touch:  npx nthcase-agent@latest mcp setup --read-only
+
+────
+Let your AI tool use the Android phone on this computer
+
+Get adb first.
+
+Find your tool, and do that one step.
+
+Claude Code — run:
+  claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp --read-only --device R5CT10ABCDE
+
+Codex — run:
+  codex mcp add nthcase-phone -- npx -y nthcase-agent@latest mcp --read-only --device R5CT10ABCDE
+
+Claude Desktop — put this in ~/Library/Application Support/Claude/claude_desktop_config.json (Settings > Developer > Edit Config opens it), then quit and reopen Claude:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"]
+      }
+    }
+  }
+
+Cursor — put this in ~/.cursor/mcp.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"]
+      }
+    }
+  }
+
+VS Code with Copilot — put this in ~/.copilot/mcp-config.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"],
+        "tools": ["*"]
+      }
+    }
+  }
+
+If the file already has "mcpServers", add only the "nthcase-phone" part inside it.
+You added this before, under its old name. Take the "nthcase" part out of ~/.cursor/mcp.json.
+Then ask your AI tool: "What is on my phone's screen?"
+
+While it uses the phone, your AI tool sees everything on the phone's screen: names, messages
+and notifications too. It sends what it reads to its own provider.
+To stop it, close the AI tool. It also lets the phone go after five minutes without use.
+It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.
+
+If it finds no phone:          npx nthcase-agent@latest doctor
+To see what it did:            npx nthcase-agent@latest mcp log
+To let it look and not touch:  npx nthcase-agent@latest mcp setup --read-only
+
+────
+Let your AI tool use the Android phone on this computer
+Find your tool, and do that one step.
+
+Claude Code — run:
+  claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp
+
+Codex — run:
+  codex mcp add nthcase-phone -- npx -y nthcase-agent@latest mcp
+
+Claude Desktop — put this in ~/.config/Claude/claude_desktop_config.json (Settings > Developer > Edit Config opens it), then quit and reopen Claude:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"]
+      }
+    }
+  }
+
+Cursor — put this in ~/.cursor/mcp.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"]
+      }
+    }
+  }
+
+VS Code with Copilot — put this in ~/.copilot/mcp-config.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"],
+        "tools": ["*"]
+      }
+    }
+  }
+
+If the file already has "mcpServers", add only the "nthcase-phone" part inside it.
+Then ask your AI tool: "What is on my phone's screen?"
+
+While it uses the phone, your AI tool sees everything on the phone's screen: names, messages
+and notifications too. It sends what it reads to its own provider.
+To stop it, close the AI tool. It also lets the phone go after five minutes without use.
+It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.
+
+If it finds no phone:          npx nthcase-agent@latest doctor
+To see what it did:            npx nthcase-agent@latest mcp log
+To let it look and not touch:  npx nthcase-agent@latest mcp setup --read-only
+
+────
+Let your AI tool use the Android phone on this computer
+
+Get adb first.
+
+Find your tool, and do that one step.
+
+Claude Code — run:
+  claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp --read-only --device R5CT10ABCDE
+
+Codex — run:
+  codex mcp add nthcase-phone -- npx -y nthcase-agent@latest mcp --read-only --device R5CT10ABCDE
+
+Claude Desktop — put this in ~/.config/Claude/claude_desktop_config.json (Settings > Developer > Edit Config opens it), then quit and reopen Claude:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"]
+      }
+    }
+  }
+
+Cursor — put this in ~/.cursor/mcp.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"]
+      }
+    }
+  }
+
+VS Code with Copilot — put this in ~/.copilot/mcp-config.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"],
+        "tools": ["*"]
+      }
+    }
+  }
+
+If the file already has "mcpServers", add only the "nthcase-phone" part inside it.
+You added this before, under its old name. Take the "nthcase" part out of ~/.cursor/mcp.json.
+Then ask your AI tool: "What is on my phone's screen?"
+
+While it uses the phone, your AI tool sees everything on the phone's screen: names, messages
+and notifications too. It sends what it reads to its own provider.
+To stop it, close the AI tool. It also lets the phone go after five minutes without use.
+It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.
+
+If it finds no phone:          npx nthcase-agent@latest doctor
+To see what it did:            npx nthcase-agent@latest mcp log
+To let it look and not touch:  npx nthcase-agent@latest mcp setup --read-only
+
+────
+Let your AI tool use the Android phone on this computer
+Find your tool, and do that one step.
+
+Claude Code — run:
+  claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp
+
+Codex — run:
+  codex mcp add nthcase-phone -- npx -y nthcase-agent@latest mcp
+
+Claude Desktop — put this in %APPDATA%\Claude\claude_desktop_config.json (Settings > Developer > Edit Config opens it), then quit and reopen Claude:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"]
+      }
+    }
+  }
+
+Cursor — put this in %USERPROFILE%\.cursor\mcp.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"]
+      }
+    }
+  }
+
+VS Code with Copilot — put this in %USERPROFILE%\.copilot\mcp-config.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp"],
+        "tools": ["*"]
+      }
+    }
+  }
+
+If the file already has "mcpServers", add only the "nthcase-phone" part inside it.
+Then ask your AI tool: "What is on my phone's screen?"
+
+While it uses the phone, your AI tool sees everything on the phone's screen: names, messages
+and notifications too. It sends what it reads to its own provider.
+To stop it, close the AI tool. It also lets the phone go after five minutes without use.
+It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.
+
+If it finds no phone:          npx nthcase-agent@latest doctor
+To see what it did:            npx nthcase-agent@latest mcp log
+To let it look and not touch:  npx nthcase-agent@latest mcp setup --read-only
+
+────
+Let your AI tool use the Android phone on this computer
+
+Get adb first.
+
+Find your tool, and do that one step.
+
+Claude Code — run:
+  claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp --read-only --device R5CT10ABCDE
+
+Codex — run:
+  codex mcp add nthcase-phone -- npx -y nthcase-agent@latest mcp --read-only --device R5CT10ABCDE
+
+Claude Desktop — put this in %APPDATA%\Claude\claude_desktop_config.json (Settings > Developer > Edit Config opens it), then quit and reopen Claude:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"]
+      }
+    }
+  }
+
+Cursor — put this in %USERPROFILE%\.cursor\mcp.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"]
+      }
+    }
+  }
+
+VS Code with Copilot — put this in %USERPROFILE%\.copilot\mcp-config.json:
+  {
+    "mcpServers": {
+      "nthcase-phone": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "nthcase-agent@latest", "mcp", "--read-only", "--device", "R5CT10ABCDE"],
+        "tools": ["*"]
+      }
+    }
+  }
+
+If the file already has "mcpServers", add only the "nthcase-phone" part inside it.
+You added this before, under its old name. Take the "nthcase" part out of ~/.cursor/mcp.json.
+Then ask your AI tool: "What is on my phone's screen?"
+
+While it uses the phone, your AI tool sees everything on the phone's screen: names, messages
+and notifications too. It sends what it reads to its own provider.
+To stop it, close the AI tool. It also lets the phone go after five minutes without use.
+It can type only what an English keyboard has. Type other letters, such as ş or é, on the phone.
+
+If it finds no phone:          npx nthcase-agent@latest doctor
+To see what it did:            npx nthcase-agent@latest mcp log
+To let it look and not touch:  npx nthcase-agent@latest mcp setup --read-only
+
+────

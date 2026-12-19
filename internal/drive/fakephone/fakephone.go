@@ -61,7 +61,7 @@ const (
 
 // Phone is one phone. Its fields are its whole state, so it can be kept in a file between two runs of the stand-in adb.
 type Phone struct {
-	Screen     string            // home, signin, lobby, permission, crashed, twins, search, moving, settings, connections, settings-search
+	Screen     string            // home, signin, lobby, permission, crashed, twins, search, moving, settings, connections, settings-search, feed, web
 	Focus      string            // the field that has the focus
 	Fields     map[string]string // what is in each field
 	Choice     string            // the lobby's radio button
@@ -245,6 +245,15 @@ func (p *Phone) shell(line, input string) (string, error) {
 		return "", nil
 	}
 	if swipeLine.MatchString(line) {
+		if p.Screen == "feed" { // a long list: each finger that goes up brings in two more items
+			var from, to int
+			_, _ = fmt.Sscanf(line, "input swipe %d %d %d %d", new(int), &from, new(int), &to)
+			at, _ := strconv.Atoi(p.Fields["feed"])
+			if at += 2; to > from {
+				at -= 4
+			}
+			p.Fields["feed"] = strconv.Itoa(min(max(at, 0), 8))
+		}
 		if p.Screen == "lobby" || p.Screen == "settings" {
 			p.Fields["scrolled"], p.Fading = "yes", p.Fades
 		}
@@ -515,6 +524,10 @@ func (p *Phone) XML() string {
 			return strings.Replace(settingsSearchXML, `text="Search"`, `text="`+escape(typed)+`"`, 1)
 		}
 		return settingsSearchXML
+	case "feed":
+		return p.feed()
+	case "web":
+		return p.web()
 	}
 	var b strings.Builder
 	n := 0
@@ -573,6 +586,36 @@ func (p *Phone) XML() string {
 	return `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` + b.String() + `</hierarchy>`
 }
 
+// plainNode is one element of the two screens below, which hold others inside them; inner is what it holds.
+func plainNode(class, id, text, desc, more, bounds, inner string) string {
+	return fmt.Sprintf(`<node text="%s" resource-id="%s" class="%s" package="%s" content-desc="%s" enabled="true" %s bounds="%s">%s</node>`,
+		escape(text), id, class, Shop, escape(desc), more, bounds, inner)
+}
+
+const hierarchy = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">%s</hierarchy>`
+
+// feed is a list of fourteen items that shows six, BY HAND.
+func (p *Phone) feed() string {
+	at, _ := strconv.Atoi(p.Fields["feed"])
+	rows := ""
+	for i := range 6 {
+		rows += plainNode("android.widget.Button", "", fmt.Sprintf("Item %d", at+i+1), "", `clickable="true"`, fmt.Sprintf("[0,%d][1080,%d]", 400+i*300, 690+i*300), "")
+	}
+	return fmt.Sprintf(hierarchy, plainNode("android.widget.FrameLayout", "", "", "", "", "[0,0][1080,2400]",
+		plainNode("android.widget.TextView", "", "Chosen: "+p.Fields["touched"], "", "", "[0,120][1080,300]", "")+
+			plainNode("android.widget.ScrollView", Shop+":id/feed", "", "", `scrollable="true"`, "[0,400][1080,2200]", rows)))
+}
+
+// web is an app's screen with a web page in it, BY HAND, in the classes Android gives a page's elements.
+func (p *Phone) web() string {
+	page := plainNode("android.widget.EditText", "card-name", p.Fields["web"], "", fmt.Sprintf(`hint="Name on card" clickable="true" focused="%v"`, p.Focus == "web"), "[60,500][1020,640]", "") +
+		plainNode("android.widget.Button", "", "Pay", "", `clickable="true"`, "[60,700][1020,840]", "") +
+		plainNode("android.widget.TextView", "", "Pressed: "+p.Fields["touched"], "", "", "[60,900][1020,1000]", "")
+	return fmt.Sprintf(hierarchy, plainNode("android.widget.FrameLayout", Shop+":id/checkout", "", "", "", "[0,0][1080,2400]",
+		plainNode("android.widget.ImageButton", "", "", "Close", `clickable="true"`, "[0,120][140,260]", "")+
+			plainNode("android.webkit.WebView", "", "Checkout", "", `scrollable="true"`, "[0,300][1080,2300]", page)))
+}
+
 func escape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
 }
@@ -617,6 +660,14 @@ func (p *Phone) tap(x, y int) {
 		default:
 			p.Fields["touched"] = name
 		}
+	case "feed":
+		p.Fields["touched"] = name
+	case "web":
+		if hit.Editable() {
+			p.Focus, p.Keyboard = "web", true
+			return
+		}
+		p.Fields["touched"] = name
 	case "search":
 		if strings.HasSuffix(hit.Class, "AutoCompleteTextView") {
 			p.Focus, p.Keyboard = "search", true

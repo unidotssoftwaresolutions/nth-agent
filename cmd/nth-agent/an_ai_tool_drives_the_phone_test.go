@@ -11,10 +11,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -217,6 +219,79 @@ func TestAnAIToolDrivesThePhoneThroughTheRealProgram(t *testing.T) {
 	}
 }
 
+// STEP 2 IS STEP 2 EVERYWHERE: in what test_steps says, in what a person reads in `mcp log`, and in --json.
+func TestAStepHasOneNumberEverywhere(t *testing.T) {
+	agent, adbDir := built(t)
+	a := startAITool(t, agent, adbDir)
+	a.begin()
+	a.call("devices", nil) // about no phone, so it has no number
+	a.call("open_app", map[string]any{"app": fakephone.Shop})
+	list, _ := a.call("elements", nil)
+	id := ""
+	for _, line := range strings.Split(list, "\n") {
+		if strings.Contains(line, `"Email"`) {
+			id, _, _ = strings.Cut(line, " ")
+		}
+	}
+	if said, failed := a.call("type", map[string]any{"id": id, "text": "ada"}); failed {
+		t.Fatalf("type: %s", said)
+	}
+	const want = "A test of com.example.shop, 1 step:\n 3  Type ada into the Email field\nIt checks nothing yet. Give save_test a text the screen should show."
+	for range 2 { // asked twice, the same: asking is no step
+		if said, failed := a.call("test_steps", nil); failed || said != want {
+			t.Fatalf("test_steps: %s", said)
+		}
+	}
+	a.leaves()
+
+	shown := a.person(agent, adbDir, "mcp", "log")
+	if !regexp.MustCompile(`(?m)^ *3  \d\d:\d\d:\d\d  type  .*Typed "ada"`).MatchString(shown) || strings.Contains(shown, "test_steps") {
+		t.Fatalf("mcp log has another step 3:\n%s", shown)
+	}
+	var read sessionlog.Read
+	if err := json.Unmarshal([]byte(a.person(agent, adbDir, "mcp", "log", "--json")), &read); err != nil || len(read.Entries) != 3 {
+		t.Fatalf("%v: %+v", err, read)
+	}
+	for i, e := range read.Entries {
+		if e.Number != i+1 || (e.Number == 3) != (e.Tool == "type") {
+			t.Errorf("--json: %s is %d, in place %d", e.Tool, e.Number, i+1)
+		}
+	}
+}
+
+// Whatever test_steps is asked, the program makes no connection: not to adb's port, and not through any proxy this computer is told to use.
+func TestTheStepsOpenNoConnection(t *testing.T) {
+	agent, adbDir := built(t)
+	var connections atomic.Int32
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			connections.Add(1)
+			_ = c.Close()
+		}
+	}()
+	home, at := t.TempDir(), listener.Addr().String()
+	env := append(environment(t, home, adbDir), "ANDROID_ADB_SERVER_PORT="+strconv.Itoa(listener.Addr().(*net.TCPAddr).Port),
+		"HTTP_PROXY=http://"+at, "HTTPS_PROXY=http://"+at, "ALL_PROXY=http://"+at, "NO_PROXY=", "http_proxy=http://"+at, "https_proxy=http://"+at, "all_proxy=http://"+at, "no_proxy=")
+	a := startAIToolIn(t, agent, home, env)
+	a.begin()
+	for _, args := range []map[string]any{nil, {"from": 1}, {"to": 1}, {"from": 3, "to": 1}, {"from": "https://example.com"}, {"url": "https://example.com"}} {
+		a.call("test_steps", args)
+	}
+	a.leaves()
+	if n := connections.Load(); n != 0 {
+		t.Fatalf("%d connections", n)
+	}
+}
+
 func TestTheLimitsTypedAfterMcpHoldInTheRealProgram(t *testing.T) {
 	agent, adbDir := built(t)
 	list := func(flags ...string) (names []string) {
@@ -231,10 +306,10 @@ func TestTheLimitsTypedAfterMcpHoldInTheRealProgram(t *testing.T) {
 	if got := list("--read-only"); !slices.Equal(got, []string{"devices", "elements", "screen", "apps", "logs"}) {
 		t.Fatalf("--read-only: %v", got)
 	}
-	if got := list(); len(got) != 12 || slices.Contains(got, "install") {
+	if got := list(); len(got) != 13 || slices.Contains(got, "install") {
 		t.Fatalf("%v", got)
 	}
-	if got := list("--allow-app-changes"); len(got) != 15 || !slices.Contains(got, "clear_data") {
+	if got := list("--allow-app-changes"); len(got) != 16 || !slices.Contains(got, "clear_data") {
 		t.Fatalf("--allow-app-changes: %v", got)
 	}
 	a := startAITool(t, agent, adbDir, "--device", "R5CT20FGHIJ")

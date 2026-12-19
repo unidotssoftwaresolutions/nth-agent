@@ -1,0 +1,67 @@
+{
+ "app": "com.example.shop",
+ "calls": 17,
+ "from": 2,
+ "steps": [
+  {
+   "order": 1,
+   "instruction": "Tap the Sign in button",
+   "kind": "tap",
+   "selector": "resource-id=com.example.shop:id/sign_in"
+  },
+  {
+   "order": 2,
+   "instruction": "Type ada@example.com into the Email field",
+   "kind": "type",
+   "selector": "accessibility-id=Email",
+   "value": "ada@example.com"
+  },
+  {
+   "order": 3,
+   "instruction": "Type a secret into the Password field",
+   "kind": "type",
+   "selector": "accessibility-id=Password",
+   "value": "{{secret:Login.password}}"
+  },
+  {
+   "order": 4,
+   "instruction": "Tap the 3 s button",
+   "kind": "tap",
+   "selector": "accessibility-id=3 s"
+  },
+  {
+   "order": 5,
+   "instruction": "Scroll down the list",
+   "kind": "scroll",
+   "direction": "down",
+   "scrollContainer": "resource-id=lobby_page"
+  },
+  {
+   "order": 6,
+   "instruction": "Tap the Oak Tray button",
+   "kind": "tap",
+   "selector": "accessibility-id=Oak Tray"
+  }
+ ],
+ "leftOut": [
+  {
+   "call": 7,
+   "tool": "type",
+   "why": "it also pressed Enter, which a test cannot do yet",
+   "gap": true
+  },
+  {
+   "call": 9,
+   "tool": "tap",
+   "why": "it did not work",
+   "gap": false
+  },
+  {
+   "call": 15,
+   "tool": "tap",
+   "why": "nothing on the screen changed",
+   "gap": false
+  }
+ ],
+ "needs": []
+}

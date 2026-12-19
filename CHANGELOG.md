@@ -4,6 +4,17 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## Unreleased
+
+- **Your AI tool can show what it just did as the steps of a test.** Ask it: *"Show the steps you did as a test."* It reads them from the
+  record of its own session with the new tool `test_steps`. Nothing is sent, and no test is saved.
+- **It says what is left out, and why:** what failed, what changed nothing, and what a test cannot do, such as pressing Home or
+  touching a web page inside the app. When a left-out step moved the app, it says from where the rest would not work.
+- **A secret stays out.** A step that typed one says that the test needs a saved login there.
+- **`mcp log` numbers its lines,** and `test_steps` uses the same numbers. In `mcp log --json`, each entry gains `number`, and
+  `inWebPage` when it was inside a web page.
+- **Nothing new with `--read-only`:** an AI tool that may only look has no steps, so it does not get this tool.
+
 ## 0.7.2
 
 - **When adb is missing, every answer says how to install it.** Your AI tool, `devices`, `doctor` and `mcp setup` each name the one

@@ -7,6 +7,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/teststeps"
 )
 
 // ── THE RECORD OF A CALL ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -59,13 +60,19 @@ func (d *Desk) stepOf(a *deed, kind string) {
 		default:
 			at = a.before.tree.AddressAt(a.x, a.y)
 		}
-		a.step.Selector, a.step.Unique, a.step.Addressable = d.mask(at.Selector), at.Unique, at.Selector != ""
+		a.step.Selector, a.step.Unique, a.step.Addressable = d.address(at)
 		a.node = at.Node
 		if at.Node != nil { // the words name the element the address does
 			a.meant = at.Node
 		}
 	}
 	a.step.Instruction = d.named(a, map[string]string{"tap": "Tap", "longpress": "Long-press"}[kind], "")
+}
+
+// address is at as the log keeps it. ONE THAT HOLDS A SECRET IS NONE: without the secret it finds nothing.
+func (d *Desk) address(at screen.Address) (selector string, unique, addressable bool) {
+	selector = d.mask(at.Selector)
+	return selector, at.Unique, at.Selector != "" && selector == at.Selector
 }
 
 // typedOf is stepOf for a text.
@@ -75,10 +82,7 @@ func (d *Desk) typedOf(a *deed, text string, secret bool) {
 	what := "a secret"
 	if !secret {
 		a.step.Value = d.mask(text)
-		what = clipped(strings.Join(strings.Fields(a.step.Value), " "), 60)
-		if what == "" {
-			what = "a space"
-		}
+		what = teststeps.TypedWords(a.step.Value)
 	}
 	a.step.Instruction = d.named(a, "Type "+what+" into", "field")
 }
@@ -96,27 +100,19 @@ func (d *Desk) named(a *deed, does, noun string) string {
 	called, id := d.mask(n.Called()), d.mask(n.IDWords())
 	switch {
 	case called != "" && noun != "":
-		return does + " the " + withNoun(called, noun)
+		return does + " the " + teststeps.WithNoun(called, noun)
 	case called != "":
 		return does + " " + called
 	case a.said != "":
 		return d.mask(clipped(a.said, 200))
 	case id != "":
-		return does + " the " + withNoun(id, noun)
+		return does + " the " + teststeps.WithNoun(id, noun)
 	case noun == "field" && a.meant == nil:
 		return does + " the focused field"
 	case noun != "":
 		return does + " the " + noun
 	}
 	return fmt.Sprintf("%s the screen at %d,%d", does, a.x, a.y)
-}
-
-// withNoun is a name and what kind of thing it names, unless the name says so itself.
-func withNoun(name, noun string) string {
-	if noun == "" || strings.HasSuffix(strings.ToLower(name), noun) {
-		return name
-	}
-	return name + " " + noun
 }
 
 // scrolled is a scroll's sentence: the way the person looked, never the way the finger went.
@@ -131,25 +127,22 @@ func (d *Desk) scrolled(t toward, n *screen.Node, said string) string {
 	}
 	switch {
 	case name != "":
-		return does + " the " + withNoun(clipped(name, 60), "list")
+		return does + " the " + teststeps.WithNoun(clipped(name, 60), "list")
 	case said != "":
 		return d.mask(clipped(said, 200))
 	}
 	return does + " the list"
 }
 
-// keepRecord writes the call down. It is written after the answer is made and before it is sent.
+// keepRecord writes the call down, in the log and for test_steps. It is written after the answer is made and before it is sent.
 func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
-	if d.Log == nil || a == nil || a.p == nil {
+	if a == nil || a.p == nil {
 		return ans
 	}
 	e := sessionlog.Entry{At: a.began.UTC(), TookMs: d.Now().Sub(a.began).Milliseconds(), Tool: a.tool, Arguments: d.keptArgs(a.args), OK: !ans.Failed,
 		Device: &sessionlog.Device{ID: a.p.ID, Name: a.p.Name(), Android: a.p.OsVersion, Emulator: a.p.Emulator}, Told: a.told}
 	if ans.Failed || e.Told == "" {
 		e.Told = told(ans)
-	}
-	if a.watch != nil {
-		e.Adb = a.watch.since(a.began)
 	}
 	if l := a.before; l != nil {
 		e.App, e.Activity = l.app, l.activity
@@ -160,6 +153,9 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	if a.point {
 		e.Point = &sessionlog.Point{X: a.x, Y: a.y}
 		e.Element = d.elementOf(a.node)
+		if a.before != nil && a.before.tree != nil {
+			e.InWebPage = a.node.InWebPage() || (a.tool != "scroll" && a.before.tree.TouchesWebPage(a.node, a.x, a.y))
+		}
 	}
 	if a.step != nil && !ans.Failed {
 		a.step.Said = d.mask(clipped(a.said, 200))
@@ -170,6 +166,13 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	}
 	if a.after != nil {
 		e.AppAfter = a.after.app
+	}
+	d.done = append(d.done, e)
+	if d.Log == nil {
+		return ans
+	}
+	if a.watch != nil {
+		e.Adb = a.watch.since(a.began)
 	}
 	if err := d.Log.Add(e); err != nil && !d.logSaid {
 		d.logSaid = true

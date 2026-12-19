@@ -11,6 +11,7 @@ import (
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/teststeps"
 )
 
 // look is a phone as it is at one moment: whether it can be touched, which app is in front, and what its screen says.
@@ -191,7 +192,7 @@ func (d *Desk) front(l *look) string {
 		return "An app has stopped responding, and Android is asking whether to wait" + title + "."
 	case has("android:id/aerr_close") != nil, has("android:id/aerr_app_info") != nil, has("android:id/aerr_restart") != nil:
 		return "An app has crashed, and Android is saying so" + title + "."
-	case asksPermission(l.app):
+	case teststeps.AsksPermission(l.app):
 		return "Android is asking for a permission" + title + "."
 	case l.app == "android":
 		return "A system dialog is in front" + title + "."
@@ -199,10 +200,6 @@ func (d *Desk) front(l *look) string {
 		return "The phone's own screen is in front (its lock screen or notifications), not an app."
 	}
 	return ""
-}
-
-func asksPermission(app string) bool {
-	return strings.HasSuffix(app, ".permissioncontroller") || strings.HasSuffix(app, ".packageinstaller")
 }
 
 var (

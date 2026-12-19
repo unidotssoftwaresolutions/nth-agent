@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -172,7 +173,7 @@ func shellLine(system string, words []string) string {
 	return strings.Join(out, " ")
 }
 
-// LogText is the last session as a person reads it: who, when, and a line for each thing done.
+// LogText is the last session as a person reads it: who, when, and a numbered line for each thing done.
 func LogText(read sessionlog.Read, zone *time.Location, whole string, m ui.Mode) string {
 	var b strings.Builder
 	who := Plain(read.Session.AITool, 80)
@@ -180,12 +181,14 @@ func LogText(read sessionlog.Read, zone *time.Location, whole string, m ui.Mode)
 		who = "An AI tool"
 	}
 	b.WriteString(m.Bold(fmt.Sprintf("%s, %s", who, read.Session.Started.In(zone).Format("2006-01-02 15:04"))) + "\n")
-	for _, e := range read.Entries {
+	width := len(strconv.Itoa(len(read.Entries)))
+	for i, e := range read.Entries {
 		mark := strings.Repeat(" ", m.GutterWidth())
 		if !e.OK {
 			mark = m.Gutter(ui.MarkLook)
 		}
-		fmt.Fprintf(&b, "%s%s  %s  %s\n", mark, e.At.In(zone).Format("15:04:05"), fmt.Sprintf("%-10s", e.Tool), Plain(e.Told, 240))
+		// THE NUMBER IS THE ONE test_steps GIVES THE SAME ACTION, so "step 7" is one thing to the person and to the AI tool.
+		fmt.Fprintf(&b, "%s%*d  %s  %s  %s\n", mark, width, i+1, e.At.In(zone).Format("15:04:05"), fmt.Sprintf("%-10s", e.Tool), Plain(e.Told, 240))
 	}
 	if len(read.Entries) == 0 {
 		b.WriteString("  It did nothing.\n")

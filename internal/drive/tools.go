@@ -48,6 +48,7 @@ type tool struct {
 	args               []arg
 	looks, destroys    bool
 	changesApps        bool // only with --allow-app-changes
+	ofTouches          bool // it is about what was touched, so there is none of it with --read-only
 	do                 func(d *Desk, ctx context.Context, a given) mcp.Answer
 }
 
@@ -85,6 +86,10 @@ func tools() []tool {
 		{name: "logs", title: "Read an app's log", looks: true, do: (*Desk).logs, words: "The newest log lines of one app, or of its last crash.",
 			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name."}, {name: "errors", kind: "boolean", words: "Only warnings and errors."},
 				{name: "lines", kind: "integer", words: "How many, up to 200. 40 unless said."}, argDevice}},
+		{name: "test_steps", title: "See the steps as a test", looks: true, ofTouches: true, do: (*Desk).testSteps,
+			words: "The steps save_test would save, and what is left out. Sends nothing. For a clean test: stop the app, open it, do the steps once, then call this.",
+			args: []arg{{name: "from", kind: "integer", words: "First step number. Left out: where the app was last opened."},
+				{name: "to", kind: "integer", words: "Last step number."}}},
 		{name: "install", title: "Install an app", changesApps: true, destroys: true, do: (*Desk).install, words: "Install an .apk file from this computer, over an older one if there is one.",
 			args: []arg{{name: "path", kind: "string", needed: true, words: "Its full path."}, argStep, argDevice}},
 		{name: "uninstall", title: "Uninstall an app", changesApps: true, destroys: true, do: (*Desk).uninstall, words: "Remove an app the person installed, and its data.",
@@ -98,7 +103,7 @@ func tools() []tool {
 func (d *Desk) Tools() []mcp.Tool {
 	var list []mcp.Tool
 	for _, t := range tools() {
-		if (d.ReadOnly && !t.looks) || (t.changesApps && !d.AppChanges) {
+		if (d.ReadOnly && (!t.looks || t.ofTouches)) || (t.changesApps && !d.AppChanges) {
 			continue
 		}
 		list = append(list, mcp.Tool{Name: t.name, Title: t.title, Description: t.words, Input: t.schema(), Looks: t.looks, Destroys: t.destroys,
@@ -588,7 +593,7 @@ func (d *Desk) scroll(ctx context.Context, g given) mcp.Answer {
 			if meant != nil && meant.Scrolls() {
 				at = a.before.tree.ScrollerOf(meant)
 			}
-			a.step.ScrollContainer, a.step.Unique, a.step.Addressable = d.mask(at.Selector), at.Unique, at.Selector != ""
+			a.step.ScrollContainer, a.step.Unique, a.step.Addressable = d.address(at)
 			a.node = at.Node
 		}
 		a.step.Instruction = d.scrolled(way, a.node, a.said)

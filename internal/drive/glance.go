@@ -12,6 +12,7 @@ import (
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/teststeps"
 )
 
 // ── KNOWING A SCREEN WITHOUT READING IT AGAIN ────────────────────────────────────────────────────────────────────────
@@ -629,7 +630,7 @@ func (e eye) settle(ctx context.Context, before *look) (shown string, still bool
 
 // inTheWay says whether what has the focus may be something over the app, whose words are worth reading.
 func (l *look) inTheWay() bool {
-	return !focusLine.MatchString(l.focus) || asksPermission(l.app) || l.app == "android" || l.app == "com.android.systemui"
+	return !focusLine.MatchString(l.focus) || teststeps.AsksPermission(l.app) || l.app == "android" || l.app == "com.android.systemui"
 }
 
 // ── WHAT IS KEPT OF A PHONE BETWEEN TWO CALLS ────────────────────────────────────────────────────────────────────────

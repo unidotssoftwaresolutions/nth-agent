@@ -24,12 +24,17 @@ type changelogSection struct {
 }
 
 // changelogSections reads CHANGELOG.md the way the release step does: a `## <version>` heading, alone or followed by a
-// space, and everything under it up to the next `## `.
+// space, and everything under it up to the next `## `. What is written for the next release stands under `## Unreleased`,
+// above them all; it is the section of no version, so the release step finds no notes in it and refuses a tag until it is
+// given its number.
 func changelogSections(t *testing.T, text string) []changelogSection {
 	t.Helper()
 	var sections []changelogSection
 	var current *changelogSection
 	for _, line := range strings.Split(text, "\n") {
+		if line == "## Unreleased" && len(sections) == 0 {
+			continue
+		}
 		if strings.HasPrefix(line, "## ") {
 			m := versionHeading.FindStringSubmatch(line)
 			if m == nil {

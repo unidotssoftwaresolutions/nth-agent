@@ -52,6 +52,7 @@ type Desk struct {
 	listed  int      // lists made so far: each one's ids begin with a letter of its own
 	secrets []string // values typed as secret, kept in memory only, so none is ever sent back
 	logSaid bool
+	done    []sessionlog.Entry // what was done in this session, as the log has it: an action's number is its place here, from 1
 }
 
 // letGoAfter is LetGoAfter's default: long enough for an AI tool to think, short enough that `connect` gets the phone back.
@@ -319,7 +320,7 @@ func (d *Desk) adbTrouble(ctx context.Context, p *phone, err error) error {
 
 // ── A SECRET NEVER COMES BACK ────────────────────────────────────────────────────────────────────────────────────────
 
-const hidden = "••••"
+const hidden = sessionlog.Hidden
 
 func (d *Desk) remember(secret string) {
 	if secret != "" && !slices.Contains(d.secrets, secret) {

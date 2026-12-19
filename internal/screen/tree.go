@@ -222,6 +222,33 @@ func (n *Node) classHas(words ...string) bool {
 	return false
 }
 
+// WebPage says whether n is a web page an app shows inside itself: Android gives all of them one class, whoever made the page.
+func (n *Node) WebPage() bool { return n.classHas("WebView") }
+
+// InWebPage says whether n is a web page or stands in one.
+func (n *Node) InWebPage() bool {
+	for ; n != nil; n = n.Parent {
+		if n.WebPage() {
+			return true
+		}
+	}
+	return false
+}
+
+// TouchesWebPage says whether a touch at the point, kept as one on n, goes into a web page: n is in one, or is only what stands around one that
+// is under the point.
+func (t *Tree) TouchesWebPage(n *Node, x, y int) bool {
+	if n.InWebPage() {
+		return true
+	}
+	for _, page := range t.Nodes {
+		if page.WebPage() && page.Box.Holds(x, y) && (n == nil || page.family()[n]) {
+			return true
+		}
+	}
+	return false
+}
+
 // Slider is a control whose text is its value, which changes as it moves.
 func (n *Node) Slider() bool { return n.classHas("SeekBar", "Slider", "RatingBar") }
 
