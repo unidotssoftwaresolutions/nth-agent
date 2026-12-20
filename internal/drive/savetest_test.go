@@ -37,6 +37,9 @@ func saves(t *testing.T) *saver {
 	v.log = &sessionlog.Log{Folder: sessionlog.Folder(v.folder), Now: time.Now, Session: func() sessionlog.Session { return sessionlog.Session{Agent: "9.9.9"} }}
 	d.Log, d.Says = v.log, &v.stderr
 	d.Account = &account.Account{Folder: v.folder, Version: "9.9.9", Through: v.s}
+	// The session file is closed before t.TempDir removes its folder (cleanups run last-registered first): Windows will not
+	// delete a file that is still open.
+	t.Cleanup(func() { _ = v.log.Close() })
 	return v
 }
 
