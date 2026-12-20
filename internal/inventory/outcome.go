@@ -208,6 +208,14 @@ func WithNotes(o Outcome, notes []DeviceNote) Outcome {
 	return o
 }
 
+// WithoutCaveat is o without its stated blind spot, for a reader it does not concern. Any other outcome is itself.
+func (o Outcome) WithoutCaveat() Outcome {
+	if o.kind == kindAnswered {
+		o.reason, o.remedy = "", ""
+	}
+	return o
+}
+
 // HasCaveat reports whether an ANSWERED outcome carries a stated blind spot. False for CouldNotAsk, whose
 // reason is the failure itself and not a caveat — a reader must be able to tell those two apart.
 func (o Outcome) HasCaveat() bool { return o.kind == kindAnswered && o.reason != "" }

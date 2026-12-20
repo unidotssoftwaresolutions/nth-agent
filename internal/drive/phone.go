@@ -48,12 +48,13 @@ type Desk struct {
 	Computer     func() android.Where // where adb's install step is read from; nil = this one. A TEST SEAM
 	Account      Account              // where save_test sends a test
 
-	mu      sync.Mutex
-	phones  map[string]*phone
-	listed  int      // lists made so far: each one's ids begin with a letter of its own
-	secrets []string // values typed as secret, kept in memory only, so none is ever sent back
-	logSaid bool
-	done    []sessionlog.Entry // what was done in this session, as the log has it: an action's number is its place here, from 1
+	mu       sync.Mutex
+	phones   map[string]*phone
+	listed   int      // lists made so far: each one's ids begin with a letter of its own
+	secrets  []string // values typed as secret, kept in memory only, so none is ever sent back
+	logSaid  bool
+	installs []*installing      // installs under way, and those that ended and nobody was told of (install.go)
+	done     []sessionlog.Entry // what was done in this session, as the log has it: an action's number is its place here, from 1
 }
 
 // letGoAfter is LetGoAfter's default: long enough for an AI tool to think, short enough that `connect` gets the phone back.
@@ -241,6 +242,11 @@ func (d *Desk) letGo(p *phone) {
 		p.idle.Stop()
 	}
 	p.settle()
+	for _, in := range slices.Clone(d.installs) {
+		if in.serial == p.ID && in.running() {
+			d.drop(in)
+		}
+	}
 	delete(d.phones, p.ID)
 	p.release()
 	d.note("%s (%s) was given back", p.Name(), p.ID)
@@ -273,6 +279,15 @@ func (d *Desk) shell(ctx context.Context, p *phone, input, line string) (string,
 // late is an answer of p's that did not come in its time, in words. ADB IS ASKED WHETHER THE PHONE IS STILL THERE, since only a phone that is
 // gone needs its cable checked. One that is there may have done what was asked before its time was up, so nothing says "try again".
 func (d *Desk) late(ctx context.Context, p *phone) error {
+	if err := d.there(ctx, p); err != nil {
+		return err
+	}
+	return sayf("%s is still attached, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. "+
+		"If this goes on, ask the person to restart the phone.", p.Name())
+}
+
+// there asks adb, which answers at once, whether p is still attached, and says what to do when it is not.
+func (d *Desk) there(ctx context.Context, p *phone) error {
 	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), stillThereWithin)
 	defer stop()
 	switch still, err := d.StillOffered(ctx, p.ID); {
@@ -281,8 +296,7 @@ func (d *Desk) late(ctx context.Context, p *phone) error {
 	case !still:
 		return gone(p.Name())
 	}
-	return sayf("%s is still attached, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. "+
-		"If this goes on, ask the person to restart the phone.", p.Name())
+	return nil
 }
 
 // stillThereWithin bounds that question, which adb's own server answers at once.

@@ -5,12 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
@@ -940,22 +937,6 @@ func logLinesOf(out, app string, running bool) []string {
 
 // ── CHANGING APPS, only with --allow-app-changes ─────────────────────────────────────────────────────────────────────
 
-func (d *Desk) install(ctx context.Context, g given) mcp.Answer {
-	path := g.text("path")
-	return d.on(ctx, g, needsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		if !filepath.IsAbs(path) {
-			return mcp.Answer{}, sayf("Give the whole path of the .apk file, from the root of the disk.")
-		}
-		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(path), ".apk") {
-			return mcp.Answer{}, sayf("There is no .apk file at %s on this computer.", clipped(path, 200))
-		}
-		ctx, stop := context.WithTimeout(ctx, 5*time.Minute)
-		defer stop()
-		out, err := d.Ask(ctx, android.Question{Args: []string{"-s", p.ID, "install", "-r", path}})
-		return d.came(ctx, p, string(out), err, "Installed "+filepath.Base(path))
-	})
-}
-
 func (d *Desk) uninstall(ctx context.Context, g given) mcp.Answer {
 	return d.change(ctx, g, "pm uninstall ", "Uninstalled ")
 }
@@ -978,6 +959,7 @@ func (d *Desk) change(ctx context.Context, g given, line, did string) mcp.Answer
 		if !installed[app] {
 			return mcp.Answer{}, sayf("%s is not an app the person installed on %s, so nothing was changed. Call apps to see the ones that are.", app, p.Name())
 		}
+		d.forget(p) // the app may be one whose install nobody was told of, and asking for it again is then a new install
 		out, err := d.shell(ctx, p, "", line+app)
 		return d.came(ctx, p, out, err, did+app)
 	})

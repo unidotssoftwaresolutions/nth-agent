@@ -249,11 +249,16 @@ func StyledFor(w io.Writer, m ui.Mode, d platforms.Decision, outcomes []inventor
 					Why: "The agent offers phones on a USB cable and the emulators on this machine, so this one is left out.",
 					Do:  "connect it by USB cable, or offer it too: start connect with " + inventory.OfferUncabledFlag}, width, false)...)
 			}
-			// The platform ANSWERED and still has something it could not establish. Worded as a note, never as a failure: a
-			// reader must be able to tell "I could not check" from "I checked, and here is what my answer does not cover".
+			// The platform ANSWERED and still has something it could not establish. Never worded as "could not check", which is a
+			// failure. On Android it is that an install may wait for a tap, said in two lines: the whole of it is doctor --why's
+			// (ONE_LINE_ABOUT_INSTALLS). Who is shown it is the command's to decide (runDevices).
 			if o.HasCaveat() {
-				problems = append(problems, m.Problem(ui.Problem{Level: ui.LevelLook, What: platform + ": this answer does not cover: " + text(o.Reason()),
-					Why: "The phones above are listed; this is what the listing could not tell.", Do: "check by hand: " + text(o.Remedy())}, width, false)...)
+				what, do := text(o.Reason()), text(o.Remedy())
+				if o.Platform() == inventory.Android {
+					what, do = android.InstallMayAsk, android.InstallMayAskDo
+				}
+				problems = append(problems, m.Marked(ui.MarkLook, platform+": "+what, m.Look, width)...)
+				problems = append(problems, m.DoLine(strings.Repeat(" ", m.GutterWidth()), do, width)...)
 			}
 		}
 	}

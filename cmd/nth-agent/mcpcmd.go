@@ -159,6 +159,18 @@ func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// aiToolMayInstall says whether the last AI tool that used a phone here could install apps (--allow-app-changes), by this agent's own record of
+// that session. AN AI TOOL'S SETTINGS FILE IS NOT READ FOR IT: it may hold the tokens of other servers. An AI tool that has not used a phone
+// yet is not known of, and its person hears of a waiting install from the install itself (internal/drive/install.go).
+func aiToolMayInstall() bool {
+	folder := stateFolder()
+	if folder == "" {
+		return false
+	}
+	last, err := sessionlog.Last(sessionlog.Folder(folder))
+	return err == nil && last.Session.AppChanges
+}
+
 // mcpLog shows the last session an AI tool had with a phone here.
 func mcpLog(inv *invocation, stdout, stderr io.Writer) int {
 	noColor := inv.Bools["--no-color"]

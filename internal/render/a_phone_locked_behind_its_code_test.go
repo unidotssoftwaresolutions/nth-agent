@@ -31,7 +31,7 @@ func TestDevicesListsALockedPhoneAsAttachedAndNotOffered(t *testing.T) {
 			t.Fatalf("`devices` must say %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "does not cover") {
+	if strings.Contains(text, android.InstallMayAsk) {
 		t.Fatalf("a phone taken out is not a blind spot:\n%s", text)
 	}
 

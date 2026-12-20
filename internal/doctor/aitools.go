@@ -1,6 +1,7 @@
 package doctor
 
 import (
+	"context"
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
@@ -76,6 +77,24 @@ func notYet(w android.Where, outcomes []inventory.Outcome) *AITools {
 	return nil
 }
 
+// saidForRuns says whether somebody, or the farm, showed that this computer is for NthCase's runs: its phones were chosen or named, it
+// connected before, or an Appium was named.
+func (env Env) saidForRuns() bool {
+	return env.Connected || env.AppiumURL != "" || env.Platforms.Decided() && env.Platforms.By != platforms.System
+}
+
+// ForRuns is ForAITools' rule for a command that makes no report (`devices`): somebody said so, or an Appium is installed or answers here.
+// It asks no more than it needs to.
+func ForRuns(ctx context.Context, env Env) bool {
+	if env.saidForRuns() {
+		return true
+	}
+	if _, installed := appiumOnPath(env); installed {
+		return true
+	}
+	return appiumEndpoint(ctx, env).State == Satisfied
+}
+
 // ForAITools adds that line to the report, and settles what the rest is about.
 //
 // A COMPUTER WITH adb, A PHONE AND NO APPIUM IS WHOLE FOR AN AI TOOL, and doctor used to open with "Android: not ready — 4 steps
@@ -89,10 +108,7 @@ func notYet(w android.Where, outcomes []inventory.Outcome) *AITools {
 // before, an Appium is here or was named. Nothing is left out either way, and the exit code is the same.
 func (r *Report) ForAITools(env Env, outcomes []inventory.Outcome) {
 	r.AITools = AIToolsHere(outcomes)
-	if r.AITools == nil || env.Connected || env.AppiumURL != "" {
-		return
-	}
-	if env.Platforms.Decided() && env.Platforms.By != platforms.System {
+	if r.AITools == nil || env.saidForRuns() {
 		return
 	}
 	noAppium := false

@@ -134,6 +134,9 @@ type Report struct {
 	// RunsUnasked says that nothing shows that this computer is meant for NthCase's test runs (aitools.go), so the AI tools' line leads,
 	// whether one can use a phone here already or not. What a run would need is still listed, and is said to be a run's.
 	RunsUnasked bool `json:"runsUnasked,omitempty"`
+	// installs is what could not be told about installing an app on the Android phones here, and what to do about it: doctor --why's to say
+	// in full. It stops nothing and is no check; devices --json has the same words.
+	installs struct{ says, do string }
 }
 
 // Blocking is every check that stops a run happening on this machine.

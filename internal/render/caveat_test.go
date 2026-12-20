@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/render"
 )
@@ -32,13 +33,13 @@ func TestACaveatPrintsAsANoteAndNotAsAFailure(t *testing.T) {
 	if !strings.Contains(text, "1 usable") {
 		t.Fatalf("the answer itself must still print:\n%s", text)
 	}
-	if !strings.Contains(text, "this answer does not cover") || !strings.Contains(text, "somebody at the device") {
-		t.Fatalf("the blind spot must be shown to the reader:\n%s", text)
+	// AMENDED (ONE_LINE_ABOUT_INSTALLS): on Android the note is two lines, one fact and one step. The probe's own words, which WERE printed
+	// here after "this answer does not cover", are in --json and in doctor --why.
+	if !strings.Contains(text, "\n! Android: "+android.InstallMayAsk+"\n  → "+android.InstallMayAskDo+"\n") {
+		t.Fatalf("the note must be two lines, with its step:\n%s", text)
 	}
-	// AMENDED (AN_AGENT_THAT_SPEAKS_PLAINLY): the remedy is the → line of the note, said as "check by hand: …" where it
-	// was "what to check by hand: …".
-	if !strings.Contains(text, "→ check by hand: approve one installation by hand") {
-		t.Fatalf("a caveat without its remedy is half a sentence:\n%s", text)
+	if strings.Contains(text, "cannot establish") {
+		t.Fatalf("the long version is doctor --why's:\n%s", text)
 	}
 }
 
@@ -70,7 +71,7 @@ func TestNoCaveatPrintsNothingExtra(t *testing.T) {
 	_ = render.Human(&human, []inventory.Outcome{plain}, nil)
 	_ = render.JSON(&machine, []inventory.Outcome{plain}, nil)
 
-	if strings.Contains(human.String(), "does not cover") {
+	if strings.Contains(human.String(), android.InstallMayAsk) {
 		t.Fatalf("silence must stay silent:\n%s", human.String())
 	}
 	if strings.Contains(machine.String(), `"reason"`) {

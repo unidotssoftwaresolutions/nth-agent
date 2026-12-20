@@ -78,6 +78,11 @@ func Diagnose(ctx context.Context, env Env, outcomes []inventory.Outcome) Report
 	report.Steps = stepsFor(env, report.Checks, outcomes)
 	report.Platforms = platformLines(env, report, outcomes)
 	report.Next = next(env, report)
+	for _, o := range outcomes {
+		if o.Platform() == inventory.Android && o.HasCaveat() {
+			report.installs.says, report.installs.do = o.Reason(), o.Remedy()
+		}
+	}
 	return report
 }
 

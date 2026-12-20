@@ -150,6 +150,20 @@ func Serve(ctx context.Context, turn func(func(*Phone)), args []string, input st
 	if err := pause(ctx, d.before); err != nil {
 		return nil, err
 	}
+	if len(args) > 2 && args[2] == "install" {
+		asks := false
+		turn(func(p *Phone) {
+			if asks = p.Asks; asks {
+				p.Asked++
+			}
+		})
+		for asks {
+			if err := pause(ctx, 100*time.Millisecond); err != nil {
+				return nil, err
+			}
+			turn(func(p *Phone) { asks = p.Asks })
+		}
+	}
 	for began, answered := time.Now(), false; !answered; {
 		turn(func(p *Phone) {
 			if answered = p.Frame >= d.frame || time.Since(began) > waitsMost; answered {

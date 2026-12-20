@@ -1,0 +1,16 @@
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this reads
+  a value on every attached device, but a phone can also ask in a way of its
+  own, which the agent cannot read. A run that installs an app may wait for a
+  tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+

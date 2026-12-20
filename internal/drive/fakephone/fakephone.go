@@ -88,6 +88,8 @@ type Phone struct {
 	Silent     bool              // it is attached, and answers nothing
 	NoPicture  bool              // screencap gives nothing
 	Refuses    bool              // it lets no computer touch it, as some makers' phones do until a second switch is on
+	Asks       bool              // an install waits until a person taps to allow it, which a test does by taking this away
+	Asked      int               // how many times it asked
 	Displays   int               // beside the first
 	Frame      int               // pictures taken
 	Ran        []string          // every command line it was given

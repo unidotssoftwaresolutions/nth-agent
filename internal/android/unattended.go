@@ -28,10 +28,9 @@ import (
 //  2. package_verifier_user_consent reads null in `secure` and 1 in `global` — THE SAME KEY, a different
 //     namespace. A read of one namespace can manufacture a false "unknown", which is why unattendedInstall
 //     asks all three and treats "null"/"" as unreadable everywhere rather than as a value.
-//  3. Even a definite 0 would not settle it. Vendors add their own confirmation that no adb read exposes —
-//     Samsung's Auto Blocker, Xiaomi's "Install via USB" — so the blind spot survives the best case this
-//     probe can reach. Establishing it for certain would mean attempting an install, which this probe does
-//     not do: it installs nothing to find out.
+//  3. Even a definite 0 would not settle it. A phone can ask in a way of its own that no adb read exposes, so
+//     the blind spot survives the best case this probe can reach. Establishing it for certain would mean
+//     attempting an install, which this probe does not do: it installs nothing to find out.
 const (
 	// verifierKey is the ONE documented switch: whether installs arriving over adb are verified (and can
 	// therefore be gated by a prompt). Asked in every namespace — see (2) above.
@@ -56,7 +55,7 @@ type InstallConfirmation struct {
 }
 
 // Established reports whether this read settles anything on its own. It never does today, and saying so in
-// one place keeps the caveat honest: even a definite "0" leaves the vendor gates of (3) unread.
+// one place keeps the caveat honest: even a definite "0" leaves what (3) says unread.
 func (c InstallConfirmation) Established() bool { return false }
 
 // unattendedInstall reads what it can for one device. A failed read is EMPTY, never a guessed value.
@@ -81,6 +80,13 @@ func (p Probe) unattendedInstall(ctx context.Context, serial string) InstallConf
 	return c
 }
 
+// InstallMayAsk and InstallMayAskDo are that blind spot in two lines, for `devices`: one fact, one step. They name no maker's setting and
+// no key, because the step is the same on every phone. InstallCaveat is the long version, which doctor --why says.
+const (
+	InstallMayAsk   = "installing an app may wait for a tap on the phone's screen"
+	InstallMayAskDo = "install one by hand; if the phone asks, allow USB installs in its settings"
+)
+
 // InstallCaveat is the stated blind spot for a platform that has devices somebody may have to stand next
 // to. It is EMPTY when there is nothing to caveat — no offerable device means no install to be confirmed,
 // and a caveat about nothing is noise on every screen that renders it.
@@ -99,18 +105,17 @@ func InstallCaveat(reads []InstallConfirmation) (reason, remedy string) {
 		}
 	}
 
-	detail := fmt.Sprintf("%s is unset or unreadable on %d of %d attached device(s), so the platform's own "+
-		"default applies and this agent cannot read it", verifierKey, unread, len(reads))
+	detail := fmt.Sprintf("Android's own setting for this is unset or unreadable on %d of %d attached device(s), so the phone's "+
+		"default applies, which the agent cannot read", unread, len(reads))
 	if unread == 0 {
-		detail = fmt.Sprintf("%s reads a value on every attached device, but vendors add their own "+
-			"confirmation that no adb read exposes", verifierKey)
+		detail = "Android's own setting for this reads a value on every attached device, but a phone can also ask in a " +
+			"way of its own, which the agent cannot read"
 	}
 
-	return "this agent cannot establish whether an app can be installed on these devices without somebody at " +
-			"them: " + detail + ". A run that installs an app may wait for a tap that never comes.",
-		"Approve one installation on the device by hand to see whether it asks — and if it does, allow " +
-			"installs over USB once (stock Android: Developer options → \"Verify apps over USB\"; Samsung: " +
-			"Auto Blocker; Xiaomi: \"Install via USB\") so unattended runs stop waiting."
+	return "the agent cannot tell whether an app can be installed on the phones here without somebody at them: " + detail +
+			". A run that installs an app may wait for a tap that never comes.",
+		"Install one app by hand to see whether the phone asks. If it does, allow installs over USB in the phone's settings, " +
+			"so that runs stop waiting."
 }
 
 // InstallConfirmations remembers what each attached device answered — A STANDING DEVICE FACT, READ ONCE.

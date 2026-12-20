@@ -4,6 +4,14 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.8.1
+
+- **`devices` says in two lines that an app install may wait for a tap on the phone.** It took eleven. `doctor --why` has the rest.
+- **Only people who install apps see it:** on a computer for NthCase test runs, or when the last AI tool that used a
+  phone here could install apps (`--allow-app-changes`).
+- **Your AI tool tells you when the phone may be asking.** When an install has not finished after 45 seconds, it says to look at the
+  phone's screen and tap to allow it. Then ask again: the same install goes on, and nothing is installed twice.
+
 ## 0.8.0
 
 - **Your AI tool can save what it just did as a test in NthCase.** Ask it: *"Save this as a test."* The first time, the new tool

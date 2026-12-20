@@ -359,7 +359,7 @@ func TestOneLockedPhoneDoesNotTakeTheOtherOrTheInstallCaveatWithIt(t *testing.T)
 	if got := offeredIDs(o); len(got) != 1 || got[0] != "R5OPEN0001" {
 		t.Fatalf("only the open phone is offered, got %v", got)
 	}
-	if !strings.Contains(o.Reason(), "on 2 of 2 attached device(s)") || !strings.Contains(o.Remedy(), "Developer options") {
+	if !strings.Contains(o.Reason(), "on 2 of 2 attached device(s)") || !strings.Contains(o.Remedy(), "allow installs over USB") {
 		t.Fatalf("the install caveat stays, counting the locked phone, which is still attached: %q / %q", o.Reason(), o.Remedy())
 	}
 	if notes := o.Notes(); len(notes) != 1 || notes[0].Device.ID != "R5SHUT0001" || notes[0].What != android.LockedReason("R5SHUT0001") {

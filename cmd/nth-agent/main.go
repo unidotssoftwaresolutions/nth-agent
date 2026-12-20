@@ -15,6 +15,8 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -138,6 +140,9 @@ func runDevices(inv *invocation, stdout, stderr io.Writer) int {
 	if inv.Bools["--json"] {
 		err = render.JSON(stdout, outcomes, liveView)
 	} else {
+		// --json keeps the note about installs for every reader, as it was.
+		outcomes = withInstallNoteForItsReaders(context.Background(), doctor.Env{Platforms: decision, Connected: connectedBefore(),
+			AppiumURL: os.Getenv("NTH_AGENT_APPIUM"), System: runtime.GOOS, LookPath: exec.LookPath, AppiumStatus: appiumProbe(probeTimeout, nil)}, outcomes)
 		// DRESSED HERE, the only place that knows both the real stdout and what the person typed (internal/ui).
 		err = render.StyledFor(stdout, ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]}), decision, outcomes, liveView)
 	}
@@ -146,6 +151,30 @@ func runDevices(inv *invocation, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return render.ExitCode(outcomes)
+}
+
+// withInstallNoteForItsReaders is outcomes with the note that an install may wait for a tap only where apps are installed through the agent:
+// on a computer for NthCase's runs, by doctor's own rule, or one whose last AI tool session could install (ONE_LINE_ABOUT_INSTALLS). Nothing is asked
+// about the computer when there is no note.
+func withInstallNoteForItsReaders(ctx context.Context, env doctor.Env, outcomes []inventory.Outcome) []inventory.Outcome {
+	if !slices.ContainsFunc(outcomes, inventory.Outcome.HasCaveat) || doctor.ForRuns(ctx, env) || aiToolMayInstall() {
+		return outcomes
+	}
+	without := make([]inventory.Outcome, len(outcomes))
+	for i, o := range outcomes {
+		without[i] = o.WithoutCaveat()
+	}
+	return without
+}
+
+// connectedBefore says whether this computer has offered phones to the farm before.
+func connectedBefore() bool {
+	configDir, err := state.ConfigDir()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(state.NodeIDFile(configDir)) // connect makes it, and nothing else does
+	return err == nil
 }
 
 // liveViewJudge decides one phone's live view on this machine: the mirror port the chooser reserves for it, and what
@@ -228,10 +257,7 @@ func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		})
 	env.Platforms, env.Workspace = decision, keptWord()
 	env.AppiumFromEnvironment = inv.first("--appium") == "" && env.AppiumURL != ""
-	if configDir, err := state.ConfigDir(); err == nil {
-		_, err := os.Stat(state.NodeIDFile(configDir)) // connect makes it, and nothing else does
-		env.Connected = err == nil
-	}
+	env.Connected = connectedBefore()
 	report := doctor.Diagnose(ctx, env, outcomes)
 	// NETWORK CAPTURE ON THIS MACHINE, read from its state folder alone — the certificate, never the key.
 	if configDir, err := state.ConfigDir(); err == nil {

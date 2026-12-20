@@ -122,6 +122,11 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 		writeReference(say, m, pad, c, opts, width)
 	}
 
+	if r.installs.says != "" {
+		say("")
+		say(m.Marked(ui.MarkLook, "Installing an app: "+r.installs.says, m.Look, width)...)
+		say(m.DoLine(pad, r.installs.do, width)...)
+	}
 	if r.AITools != nil && !r.RunsUnasked {
 		say("")
 		writeAITools(say, m, r.AITools, false, width)
