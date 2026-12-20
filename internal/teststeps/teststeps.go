@@ -9,6 +9,7 @@
 package teststeps
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -445,16 +446,24 @@ func intoOf(instruction, value string) string {
 }
 
 // wordsOf is an action's sentence. THE AI TOOL'S OWN WORDS ARE NO PART OF A TEST: the log takes them where nothing names what was touched, and
-// there the sentence is made again from what the phone said of it.
+// says so (SaidTaken); there the sentence is made again from what the phone said of it. WHERE THE WORDS CAME FROM IS READ, NEVER GUESSED: an AI
+// tool may say the agent's own sentence word for word, and that sentence stays.
 func wordsOf(e sessionlog.Entry) string {
 	s := e.Step
-	if s.Said == "" || s.Instruction != s.Said {
-		if s.Kind == "scroll" {
-			return plain(s.Instruction)
-		}
-		return s.Instruction
+	switch {
+	case s.SaidTaken:
+		return remade(e)
+	case s.Kind == "scroll":
+		return plain(s.Instruction)
 	}
-	if s.Kind == "scroll" {
+	return s.Instruction
+}
+
+// remade is an action's sentence, made again from what the log says of it: A WHOLE SENTENCE FOR EVERY KIND, that begins with what is done.
+func remade(e sessionlog.Entry) string {
+	s := e.Step
+	switch s.Kind {
+	case "scroll":
 		switch s.Direction {
 		case "left":
 			return "Scroll right in the list"
@@ -462,13 +471,24 @@ func wordsOf(e sessionlog.Entry) string {
 			return "Scroll left in the list"
 		}
 		return "Scroll " + turned(s.Direction) + " the list"
+	case "back":
+		return "Go back"
+	case "enter":
+		return pressEnter
+	case "open_app":
+		return "Open " + orThe(s.Value, "app")
+	case "stop_app":
+		return "Stop " + orThe(s.Value, "app")
+	case "tap", "longpress", "type":
+	default:
+		return "Press " + s.Kind // home and recents, as the agent says them
 	}
 	n := &screen.Node{}
 	if e.Element != nil {
 		n.Class, n.ResourceID, n.Password = e.Element.Class, e.Element.ResourceID, e.Element.Password
 	}
 	does := map[string]string{"tap": "Tap ", "longpress": "Long-press ", "type": "Type " + TypedWords(s.Value) + " into "}[s.Kind]
-	if s.Secret {
+	if s.Kind == "type" && s.Secret {
 		does = "Type a secret into "
 	}
 	name, noun := nameIn(s.Selector), n.Noun()
@@ -481,16 +501,29 @@ func wordsOf(e sessionlog.Entry) string {
 		return does + "the " + WithNoun(n.IDWords(), noun)
 	case noun != "":
 		return does + "the " + noun
+	case e.Point != nil:
+		return fmt.Sprintf("%sthe screen at %d,%d", does, e.Point.X, e.Point.Y) // as the agent says what it cannot name
 	}
-	return does + "the element"
+	return does + "the screen"
 }
 
-// nameIn is the name in an address that is one, as a person reads it.
+// orThe is a name, or "the" and what kind of thing it would name.
+func orThe(name, noun string) string {
+	if name == "" {
+		return "the " + noun
+	}
+	return name
+}
+
+// nameIn is the name in an address that is one, as a person reads it: Android's by description or text, Apple's by name, label or placeholder.
 func nameIn(selector string) string {
 	for _, by := range []string{"accessibility-id=", "text="} {
 		if name, ok := strings.CutPrefix(selector, by); ok {
 			return TypedWords(name)
 		}
+	}
+	if name := screen.NameInChain(selector); name != "" {
+		return TypedWords(name)
 	}
 	return ""
 }

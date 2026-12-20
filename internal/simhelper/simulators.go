@@ -20,8 +20,10 @@ import (
 var (
 	// ErrNoIOS is an Xcode that nobody got an iOS version for.
 	ErrNoIOS = errors.New("Xcode has no iOS simulator yet. In Xcode, open Settings > Components and get an iOS version. Then ask again.")
-	// ErrNoneOpen is a Mac that could open one. The agent does not: which one to use is the person's choice.
-	ErrNoneOpen = errors.New("No iOS Simulator is open. Run this in a terminal: `open -a Simulator`. When its Home Screen shows, ask again.")
+	// ErrNoneOpen is a Mac that could open one. The agent does not: which one to use is the person's choice. XCODE 27.2 HAS NO SIMULATOR
+	// APP: its simulators open in Device Hub, which it keeps inside itself. An older Xcode has the Simulator app. The step opens whichever this
+	// Mac has, and says nothing of the one it has not.
+	ErrNoneOpen = errors.New("No iOS Simulator is open. Run this in a terminal: `open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. When its Home Screen shows, ask again.")
 	// ErrXcodeWaits is an Xcode whose simctl does not answer: most often it was never opened, or its licence is not accepted.
 	ErrXcodeWaits = errors.New("Xcode could not list its simulators. Open Xcode once, accept anything it asks, then ask again.")
 )

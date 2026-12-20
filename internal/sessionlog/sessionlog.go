@@ -92,8 +92,12 @@ type Step struct {
 	Addressable bool   `json:"addressable"` // false: nothing under the action has an address, and only its place is known
 	Instruction string `json:"instruction"`
 	// Said is the AI tool's own words for what the step does, when it gave them.
-	Said  string `json:"said,omitempty"`
-	Value string `json:"value,omitempty"`
+	Said string `json:"said,omitempty"`
+	// SaidTaken: nothing named what was touched, so Instruction is the AI tool's own words, taken as they came. A test makes its sentence
+	// again from what was touched (internal/teststeps). A line without it, as 0.8.1 and before wrote every line, reads as the agent's own
+	// words: a test is only ever made of the session in the running agent's memory, never of a file.
+	SaidTaken bool   `json:"saidTaken,omitempty"`
+	Value     string `json:"value,omitempty"`
 	// Secret: a value was typed and is not kept.
 	Secret bool `json:"secret,omitempty"`
 	// Direction is the way the finger moved, as the Recorder has it. Instruction says which way the person looked, which is the other way.

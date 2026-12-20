@@ -86,6 +86,47 @@ func chainLiteral(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "``").Replace(s)
 }
 
+// NameInChain is the name, the label or the placeholder that a class chain this agent writes finds its element by, as the element says it: the
+// way back from chainLiteral. "" for any other address, and for a class chain by kind and place alone.
+func NameInChain(selector string) string {
+	chain, ok := strings.CutPrefix(selector, "classchain=**/")
+	if !ok {
+		return ""
+	}
+	_, cond, ok := strings.Cut(chain, "[`")
+	if !ok {
+		return ""
+	}
+	var literal string
+	for _, by := range []string{"name", "label", "placeholderValue"} {
+		if literal, ok = strings.CutPrefix(cond, by+` == "`); ok {
+			break
+		}
+	}
+	if !ok {
+		return ""
+	}
+	var b strings.Builder
+	for i := 0; i < len(literal); i++ {
+		switch c := literal[i]; {
+		case c == '\\' && i+1 < len(literal):
+			i++
+			b.WriteByte(literal[i])
+		case c == '`' && i+1 < len(literal) && literal[i+1] == '`':
+			i++
+			b.WriteByte(c)
+		case c == '"':
+			if strings.HasPrefix(literal[i+1:], "`]") {
+				return b.String()
+			}
+			return ""
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return ""
+}
+
 // appleHandle says whether n has an address of its own on a screen of Apple's: a name, a label, or, of a field, a placeholder.
 func (t *Tree) appleHandle(n *Node) bool {
 	a := t.apple[n.raw]

@@ -85,7 +85,7 @@ func (d *Driver) Platform() string { return "iOS" }
 
 func (d *Driver) Words() drive.Words {
 	return drive.Words{AppID: "bundle id", Program: "Xcode", NoDevice: simhelper.ErrNoneOpen.Error(),
-		NotFound: "Ask the person to open it in the Simulator app, then ask again.", Late: late, Held: held, Saved: onlyHere,
+		NotFound: "Ask the person to open it in Device Hub, or in the Simulator app on an older Xcode, then ask again.", Late: late, Held: held, Saved: onlyHere,
 		Kind: drive.Kind{Noun: "simulator", Emulated: "simulator", Here: "open", List: "devices with platform ios",
 			Unheard: "Ask the person to " + restart, Back: "open it again", Restart: restart}}
 }

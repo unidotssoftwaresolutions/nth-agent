@@ -115,7 +115,7 @@ func TestAnAIToolSetUpForOneSimulator(t *testing.T) {
 
 	gone := "22222222-2222-3333-4444-555555555555"
 	ai = beside(t, none, true, gone)
-	ai.call("devices", nil, false, gone+": was not found, and this AI tool was set up for that simulator alone. Ask the person to open it in the Simulator app, then ask again.")
+	ai.call("devices", nil, false, gone+": was not found, and this AI tool was set up for that simulator alone. Ask the person to open it in Device Hub, or in the Simulator app on an older Xcode, then ask again.")
 }
 
 // The one argument more is there only where there is something to choose. Nothing else of the list is another.

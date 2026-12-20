@@ -586,17 +586,25 @@ func TestAStepsWords(t *testing.T) {
 		{"Tap", "", "", "Tap the screen at 5,7", nil},
 		{"Type a secret into", "field", "", "Type a secret into the focused field", nil},
 	} {
-		if got := d.named(&deed{meant: c.on, said: c.said, x: 5, y: 7}, c.does, c.noun); got != c.want {
-			t.Errorf("%q, want %q", got, c.want)
+		got, taken := d.named(&deed{meant: c.on, said: c.said, x: 5, y: 7}, c.does, c.noun)
+		if got != c.want || taken != (got == c.said) {
+			t.Errorf("%q taken=%v, want %q", got, taken, c.want)
 		}
+	}
+	// AN AI TOOL THAT SAYS THE AGENT'S OWN SENTENCE has not had its words taken: the log says which it is, not the words.
+	if got, taken := d.named(&deed{meant: &screen.Node{Desc: "Search", Class: button}, said: "Tap the Search button"}, "Tap", ""); got != "Tap the Search button" || taken {
+		t.Errorf("%q taken=%v", got, taken)
 	}
 	for way, want := range map[toward]string{"down": "Scroll down the Settings list", "up": "Scroll up the Settings list", "right": "Scroll right in the Settings list"} {
-		if got := d.scrolled(way, &screen.Node{Desc: "Settings"}, "look for it"); got != want {
-			t.Errorf("%q, want %q", got, want)
+		if got, taken := d.scrolled(way, &screen.Node{Desc: "Settings"}, "look for it"); got != want || taken {
+			t.Errorf("%q taken=%v, want %q", got, taken, want)
 		}
 	}
-	if got := d.scrolled("down", &screen.Node{}, "look for it"); got != "look for it" {
-		t.Error(got)
+	if got, taken := d.scrolled("down", &screen.Node{}, "look for it"); got != "look for it" || !taken {
+		t.Error(got, taken)
+	}
+	if got, taken := d.scrolled("down", &screen.Node{}, ""); got != "Scroll down the list" || taken {
+		t.Error(got, taken)
 	}
 	// The finger goes the other way, every way.
 	for way, finger := range map[toward]sessionlog.Finger{"down": "up", "up": "down", "left": "right", "right": "left"} {

@@ -45,7 +45,7 @@ func TestWhyThereIsNoSimulatorToUse(t *testing.T) {
 		want                    error
 		says                    string
 	}{
-		{"none is open", none, has, nil, ErrNoneOpen, "No iOS Simulator is open. Run this in a terminal: `open -a Simulator`. When its Home Screen shows, ask again."},
+		{"none is open", none, has, nil, ErrNoneOpen, "No iOS Simulator is open. Run this in a terminal: `open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. When its Home Screen shows, ask again."},
 		{"no iOS version", `{"devices":{}}`, `{"runtimes":[]}`, nil, ErrNoIOS, "Xcode has no iOS simulator yet. In Xcode, open Settings > Components and get an iOS version. Then ask again."},
 		{"a version that cannot be used", none, strings.Replace(has, "true", "false", 1), nil, ErrNoIOS, ErrNoIOS.Error()},
 		{"only another system's", `{"devices":{}}`, strings.Replace(has, "iOS", "tvOS", 1), nil, ErrNoIOS, ErrNoIOS.Error()},

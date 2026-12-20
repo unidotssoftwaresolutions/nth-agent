@@ -37,7 +37,7 @@ func TestDevicesListsTheSimulatorsThatAreOpenAndSaysWhyThereIsNone(t *testing.T)
 	asked := map[string]any{"platform": "ios"}
 	adas := ios.Device{UDID: "00008110-0000C0FFEE0000B2", Model: "iPhone of Ada", Connection: "USB"}
 	const adasLine = "iPhone of Ada: an AI tool cannot use a real iPhone yet. It can use the iOS Simulator on this Mac."
-	const noneOpen = "No iOS Simulator is open. Run this in a terminal: `open -a Simulator`. When its Home Screen shows, ask again."
+	const noneOpen = "No iOS Simulator is open. Run this in a terminal: `open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. When its Home Screen shows, ask again."
 	for _, c := range []struct {
 		name    string
 		open    []simhelper.Simulator

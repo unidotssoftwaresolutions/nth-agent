@@ -66,7 +66,7 @@ func (d *Desk) stepOf(a *deed, kind string) {
 			a.meant = at.Node
 		}
 	}
-	a.step.Instruction = d.named(a, map[string]string{"tap": "Tap", "longpress": "Long-press"}[kind], "")
+	a.step.Instruction, a.step.SaidTaken = d.named(a, map[string]string{"tap": "Tap", "longpress": "Long-press"}[kind], "")
 }
 
 // address is at as the log keeps it. ONE THAT HOLDS A SECRET IS NONE: without the secret it finds nothing.
@@ -84,12 +84,13 @@ func (d *Desk) typedOf(a *deed, text string, secret bool) {
 		a.step.Value = d.mask(text)
 		what = teststeps.TypedWords(a.step.Value)
 	}
-	a.step.Instruction = d.named(a, "Type "+what+" into", "field")
+	a.step.Instruction, a.step.SaidTaken = d.named(a, "Type "+what+" into", "field")
 }
 
 // named is a step's sentence: what is done, and what it is done to as a person would name it. That is its own name or the words on
-// it; else the AI tool's own sentence; else what its id says; else what kind of thing it is; else its place.
-func (d *Desk) named(a *deed, does, noun string) string {
+// it; else the AI tool's own sentence; else what its id says; else what kind of thing it is; else its place. TAKEN SAYS IT IS THE AI TOOL'S
+// SENTENCE, so that the log says so and nothing later has to guess it from the words.
+func (d *Desk) named(a *deed, does, noun string) (words string, taken bool) {
 	n := a.meant
 	if n == nil {
 		n = &screen.Node{}
@@ -100,23 +101,23 @@ func (d *Desk) named(a *deed, does, noun string) string {
 	called, id := d.mask(n.Called()), d.mask(n.IDWords())
 	switch {
 	case called != "" && noun != "":
-		return does + " the " + teststeps.WithNoun(called, noun)
+		return does + " the " + teststeps.WithNoun(called, noun), false
 	case called != "":
-		return does + " " + called
+		return does + " " + called, false
 	case a.said != "":
-		return d.mask(clipped(a.said, 200))
+		return d.mask(clipped(a.said, 200)), true
 	case id != "":
-		return does + " the " + teststeps.WithNoun(id, noun)
+		return does + " the " + teststeps.WithNoun(id, noun), false
 	case noun == "field" && a.meant == nil:
-		return does + " the focused field"
+		return does + " the focused field", false
 	case noun != "":
-		return does + " the " + noun
+		return does + " the " + noun, false
 	}
-	return fmt.Sprintf("%s the screen at %d,%d", does, a.x, a.y)
+	return fmt.Sprintf("%s the screen at %d,%d", does, a.x, a.y), false
 }
 
-// scrolled is a scroll's sentence: the way the person looked, never the way the finger went.
-func (d *Desk) scrolled(t toward, n *screen.Node, said string) string {
+// scrolled is a scroll's sentence: the way the person looked, never the way the finger went. Taken, as named's.
+func (d *Desk) scrolled(t toward, n *screen.Node, said string) (words string, taken bool) {
 	does := "Scroll " + string(t)
 	if t.sideways() {
 		does += " in"
@@ -127,11 +128,11 @@ func (d *Desk) scrolled(t toward, n *screen.Node, said string) string {
 	}
 	switch {
 	case name != "":
-		return does + " the " + teststeps.WithNoun(clipped(name, 60), "list")
+		return does + " the " + teststeps.WithNoun(clipped(name, 60), "list"), false
 	case said != "":
-		return d.mask(clipped(said, 200))
+		return d.mask(clipped(said, 200)), true
 	}
-	return does + " the list"
+	return does + " the list", false
 }
 
 // keepRecord writes the call down, in the log and for test_steps. It is written after the answer is made and before it is sent.

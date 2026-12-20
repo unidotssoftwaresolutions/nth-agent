@@ -684,7 +684,7 @@ func (d *Desk) scroll(ctx context.Context, g given) mcp.Answer {
 			a.step.ScrollContainer, a.step.Unique, a.step.Addressable = d.address(at)
 			a.node = at.Node
 		}
-		a.step.Instruction = d.scrolled(way, a.node, a.said)
+		a.step.Instruction, a.step.SaidTaken = d.scrolled(way, a.node, a.said)
 		return "Scrolled " + string(way) + where, do, nil
 	})
 }

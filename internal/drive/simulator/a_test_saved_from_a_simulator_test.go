@@ -3,6 +3,7 @@ package simulator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,7 +52,10 @@ func (t *talk) idOf(list, what string, nth int) string {
 }
 
 // recorded plays the session, and gives the AI tool and where it saves.
-func recorded(t *testing.T) (*talk, *aMac, *savedHere) {
+func recorded(t *testing.T) (*talk, *aMac, *savedHere) { return recordedSaying(t, nil) }
+
+// recordedSaying plays the session with the AI tool's words for each call that touches, counted from 0: "" says none.
+func recordedSaying(t *testing.T, says func(call int) string) (*talk, *aMac, *savedHere) {
 	mac := newMac(t)
 	signIn := designPage(t, "3")
 	typedIn := designPage(t, "4", `name="signin_email" label=""`, `name="signin_email" label="" focused="true"`) // a tap gave it the focus
@@ -66,8 +70,13 @@ func recorded(t *testing.T) (*talk, *aMac, *savedHere) {
 	ai.desk.Account = saves
 	mac.opens = designPage(t, "1")
 
+	calls := 0
 	step := func(tool string, args map[string]any, next string) {
 		t.Helper()
+		if says != nil && says(calls) != "" {
+			args["step"] = says(calls)
+		}
+		calls++
 		mac.mu.Lock()
 		mac.next = next
 		mac.mu.Unlock()
@@ -248,4 +257,53 @@ The build on this simulator stays on this Mac, and NthCase runs the test with on
 			t.Errorf("sent %+v", sent)
 		}
 	})
+}
+
+// AN AI TOOL THAT SAYS THE AGENT'S OWN SENTENCES, word for word, has the same test as one that says nothing, or other words: the Gift card code
+// field and back above all, which the live pass lost. Where the agent took the AI tool's words, its log says so.
+func TestTheWordsAreTheSameWhateverTheAIToolSays(t *testing.T) {
+	const want = `A test of com.example.shop-demo, 9 steps:
+  3  Tap the Tell me when it ships button
+  7  Type ayşe@example.com into the Email field
+  9  Tap the Gift card code field
+ 11  Type a secret into the Password field
+ 12  Press Enter
+ 14  Scroll down the list
+ 16  Scroll down the list
+ 18  Tap the Add button
+ 19  Go back
+Left out: 5, a tap on a question of iOS's own, which a test is not asked; 20, Home.
+Step 11 typed a secret, which is never saved: the test needs a saved login there.
+It checks nothing yet. Give save_test a text the screen should show.`
+	var own []string
+	timed(t, "", func(t *testing.T) {
+		ai, _, _ := recorded(t)
+		for _, e := range ai.log {
+			if e.Step != nil {
+				own = append(own, e.Step.Instruction)
+			}
+		}
+	})
+	if len(own) != 12 || own[4] != "Tap the Gift card code field" || own[10] != "Go back" {
+		t.Fatalf("the agent's own sentences: %q", own)
+	}
+	for name, says := range map[string]func(int) string{
+		"the agent's own":   func(call int) string { return own[call] },
+		"other words":       func(int) string { return "do what comes next" },
+		"the agent's, then": func(call int) string { return own[call] + " then" },
+	} {
+		timed(t, "", func(t *testing.T) {
+			ai, _, _ := recordedSaying(t, says)
+			ai.is("test_steps", nil, want)
+			var taken []int
+			for i, e := range ai.log {
+				if e.Step != nil && e.Step.SaidTaken {
+					taken = append(taken, i+1)
+				}
+			}
+			if fmt.Sprint(taken) != "[14 16]" { // the scrolls: the list has no name but its identifier
+				t.Errorf("%s: the log says the AI tool's words were taken for %v", name, taken)
+			}
+		})
+	}
 }

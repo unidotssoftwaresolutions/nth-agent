@@ -55,6 +55,10 @@ func TestTheDoctorSaysWhetherAnAIToolCanUseAnIOSSimulator(t *testing.T) {
 			if a := r.AIToolsOnIOS; a == nil || a.Ready != c.ready || a.Says != c.says {
 				t.Fatalf("%s: %+v", c.name, a)
 			}
+			// NO APP THIS MAC MAY NOT HAVE: Xcode 27.2 has no Simulator app, and an older Xcode no Device Hub.
+			if says := r.AIToolsOnIOS.Says; strings.Contains(says, "Simulator app") || strings.Contains(says, "Device Hub") || strings.Contains(says, "open -a") {
+				t.Errorf("%s names an app: %q", c.name, says)
+			}
 			for _, why := range []bool{false, true} {
 				var out bytes.Buffer
 				if err := doctor.Human(&out, r, doctor.Options{Why: why}); err != nil {

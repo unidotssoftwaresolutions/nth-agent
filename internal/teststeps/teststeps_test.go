@@ -121,8 +121,10 @@ func fails(e *entry)                        { e.OK, e.Step, e.ScreenChanged = fa
 func onWeb(e *entry)                        { e.InWebPage = true }
 func onPhone(id string) func(*entry)        { return func(e *entry) { e.Device = &sessionlog.Device{ID: id} } }
 func counted(e *entry)                      { e.Step.Unique = false }
+
+// said is an action whose sentence is the AI tool's words, taken because nothing named what was touched, as the log then says.
 func said(words string) func(*entry) {
-	return func(e *entry) { e.Step.Said, e.Step.Instruction = words, words }
+	return func(e *entry) { e.Step.Said, e.Step.Instruction, e.Step.SaidTaken = words, words, true }
 }
 
 func opens(app string, with ...func(*entry)) entry {
