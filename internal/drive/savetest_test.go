@@ -95,7 +95,7 @@ func anAIToolSavesATest(t *testing.T) {
 	v.says(t, args, false, "Nothing is saved yet. Open this link, check that it shows KTRW-4820, and connect NthCase. Then ask again: https://nthcase.com/link?code=KTRW-4820#app=com.example.shop")
 	v.says(t, args, false, "Still waiting for you to finish in the browser. The code is KTRW-4820. Then ask again.")
 	v.s.Connect()
-	v.says(t, args, true, "Step 5 typed a secret. Which saved login is it? Shop has: Login (username, password).")
+	v.says(t, args, true, "Connected to Acme. Step 5 typed a secret. Which saved login is it? Shop has: Login (username, password).")
 	args["secrets"] = []any{map[string]any{"step": 5.0, "login": "Login.password"}}
 	args["checks"] = []any{map[string]any{"shows": "Item 1"}, map[string]any{"after": 3.0, "check": "the address is accepted"}}
 	saved := `Connected to Acme. Saved "Sign in and open Item 1": 4 steps, 2 checks. Open it to run it: ` + standin.Page
@@ -234,7 +234,7 @@ func whatCannotBeSavedIsNotSent(t *testing.T) {
 	v := saves(t)
 	v.signsIn(t)
 	v.connected(t)
-	v.says(t, map[string]any{"name": "x"}, true, "Step 5 typed a secret. Which saved login is it? Shop has: Login (username, password).")
+	v.says(t, map[string]any{"name": "x"}, true, "Connected to Acme. Step 5 typed a secret. Which saved login is it? Shop has: Login (username, password).")
 	sent := len(v.s.Requests(""))
 
 	check := func(fields map[string]any) map[string]any {

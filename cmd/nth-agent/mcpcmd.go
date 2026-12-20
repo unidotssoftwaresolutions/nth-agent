@@ -218,7 +218,7 @@ func unlinkedText(done account.Unlinked) string {
 	}
 	workspace := done.Workspace
 	if workspace == "" {
-		workspace = "NthCase" // no test was saved, so the workspace was never named
+		workspace = "NthCase" // its name is not known
 	}
 	text := "This computer is no longer linked to " + workspace + ".\n"
 	if !done.Told {

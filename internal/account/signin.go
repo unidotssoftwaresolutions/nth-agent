@@ -15,6 +15,9 @@ import (
 //
 // The first save_test asks for a code and answers with the link. The person opens it, compares the code and presses Connect. The next save_test
 // asks whether they have, for waitsFor at most. Between the two nothing is asked.
+//
+// NO CODE IS DROPPED BY THE CLOCK HERE, however long ago it was given: one the person approved in time can be collected for a while after it ran
+// out, so NthCase is asked with it, and what it answers decides.
 
 // signIn is a link the person has been given. The device code is what the tokens are given for: it is never shown and never written down.
 type signIn struct {
@@ -34,7 +37,7 @@ var (
 // begin asks for a code, and says the words with it and the link in them. The link carries the app behind a #, which a browser keeps to itself
 // until the person presses Connect.
 func (a *Account) begin(ctx context.Context, app string, say func(code, page string) string) error {
-	a.asking = nil
+	a.asking, a.news = nil, ""
 	got, t, err := a.form(ctx, "/oauth/device_authorization", url.Values{"scope": {"tests.save"}})
 	switch {
 	case err != nil:
@@ -64,6 +67,14 @@ func afterItEnded(code, page string) string {
 	return "This computer is no longer linked to NthCase. Open this link and check the code " + code + ", then ask again: " + page
 }
 
+// connectedTo is what the first answer after connecting begins with.
+func connectedTo(workspace string) string {
+	if workspace == "" {
+		return "Connected."
+	}
+	return "Connected to " + workspace + "."
+}
+
 // finish asks whether the person has pressed Connect, one question at a time, as far apart as NthCase wants them. It is the link once they have.
 func (a *Account) finish(ctx context.Context, app string) (link, error) {
 	s := a.asking
@@ -84,10 +95,13 @@ func (a *Account) finish(ctx context.Context, app string) (link, error) {
 			return link{}, unreachable // it was never asked, so the code is as good as before
 		case err == nil && got.status == http.StatusOK && t.Access != "" && t.Refresh != "":
 			a.asking = nil
-			l, tried := newLink(t), false
+			l, tried := a.newLink(t), false
 			err := a.locked(context.WithoutCancel(ctx), func() error { tried = true; return a.keep(ctx, l) })
 			if !tried { // the file could not be had at all, so nobody here would hold the connection
 				_ = a.revoke(ctx, l)
+			}
+			if err == nil {
+				a.news = connectedTo(l.Workspace)
 			}
 			return l, err
 		case err == nil && t.Error == "authorization_pending":

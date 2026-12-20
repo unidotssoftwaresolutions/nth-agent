@@ -43,7 +43,9 @@ type Account struct {
 	Through http.RoundTripper
 
 	asking *signIn            // a link the person was given and has not finished. In memory only
+	news   string             // that the computer was connected, and to what, until an answer has said so
 	saves  map[string]*saving // what was sent by this agent, by what it was
+	apps   map[string][]app   // the apps NthCase last asked to choose between, by what it was asked (offeredFor)
 	held   []string           // every token and device code this agent has held, so no sentence shows one
 }
 
@@ -129,6 +131,7 @@ type tokens struct {
 	UserCode        string `json:"user_code"`
 	VerificationURI string `json:"verification_uri_complete"`
 	Interval        int    `json:"interval"`
+	Workspace       string `json:"workspace_name"` // beside the tokens a device code brings, never beside a refresh's. "" when NthCase did not say
 }
 
 // form asks the sign-in server. IT IS NOT STOPPED HALFWAY when the AI tool takes its call back: an answer that brings new tokens comes once, and

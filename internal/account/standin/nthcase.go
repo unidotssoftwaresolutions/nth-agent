@@ -1,5 +1,6 @@
 // Package standin is a stand-in NthCase for tests: its sign-in for an agent, and the door that saves a test. It keeps the rules the real one
-// has: a device code and a refresh token work once, a second use ends the connection, and a question that comes too soon is told so. No program
+// has: a device code and a refresh token work once, a second use ends the connection, a question that comes too soon is told so, and a code the
+// person approved can be collected for an hour after it ran out. No program
 // a person runs holds it. It is reached through account.Account's Through, in memory, or over a connection as the http.Handler it is.
 package standin
 
@@ -43,6 +44,7 @@ type Server struct {
 	Workspace string
 	Apps      []App
 	Logins    []string // such as Login; each has a username and a password
+	Older     bool     // a server that names no workspace beside its tokens, and no ids when it asks which app
 
 	mu       sync.Mutex
 	requests []Request
@@ -66,6 +68,9 @@ type code struct {
 	grant         *grant
 	denied, spent bool
 }
+
+// collected is how long after it ran out a code that was approved still brings its tokens.
+const collected = time.Hour
 
 type grant struct {
 	access, refresh string
@@ -292,8 +297,10 @@ func (s *Server) poll(device string) (int, fields) {
 		return no("invalid_grant", "The device code was already used; the connection it made is revoked.")
 	case c.denied:
 		return no("access_denied", "The person cancelled.")
-	case !c.ends.After(now):
+	case c.grant == nil && !c.ends.After(now), !c.ends.Add(collected).After(now):
 		return no("expired_token", "The code ran out. Ask for a new one.")
+	case c.grant != nil && c.grant.ended:
+		return no("access_denied", "The connection was ended.")
 	case c.grant == nil && tooSoon:
 		c.every += 5 * time.Second
 		return no("slow_down", "Too soon. Wait five seconds longer between two requests.")
@@ -301,7 +308,11 @@ func (s *Server) poll(device string) (int, fields) {
 		return no("authorization_pending", "The person has not answered yet.")
 	}
 	c.spent = true
-	return 200, s.issue(c.grant)
+	answer := s.issue(c.grant)
+	if !s.Older {
+		answer["workspace_name"] = s.Workspace
+	}
+	return 200, answer
 }
 
 func (s *Server) refresh(token string) (int, fields) {
@@ -430,9 +441,9 @@ func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
 	found := slices.DeleteFunc(slices.Clone(s.Apps), func(a App) bool {
 		return (b.AppID != "" && a.ID != b.AppID) || (b.PackageID != "" && (a.PackageID != b.PackageID || a.Platform != b.Platform))
 	})
-	names := []string{}
+	names, choices := []string{}, []fields{}
 	for _, a := range found {
-		names = append(names, a.Name)
+		names, choices = append(names, a.Name), append(choices, fields{"id": a.ID, "name": a.Name})
 	}
 	switch {
 	case len(found) == 0 && b.AppID != "":
@@ -440,7 +451,11 @@ func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
 	case len(found) == 0:
 		return refuse(404, "app_not_found", "%s is not in %s yet. Add it here, then ask again: https://nthcase.com/add-app?workspace=33333333-3333-4333-8333-333333333333#app=%s", b.PackageID, s.Workspace, b.PackageID)
 	case len(found) > 1:
-		return refuse(409, "app_ambiguous", "%s has %d apps for %s: %s. Which one?", s.Workspace, len(found), b.PackageID, strings.Join(names, " and "))
+		status, answer := refuse(409, "app_ambiguous", "%s has %d apps for %s: %s. Which one?", s.Workspace, len(found), b.PackageID, strings.Join(names, " and "))
+		if !s.Older {
+			answer["data"] = fields{"apps": choices}
+		}
+		return status, answer
 	}
 	has := []string{}
 	for _, login := range s.Logins {

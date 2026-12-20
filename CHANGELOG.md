@@ -10,7 +10,11 @@ example: run it through `npx` with that name in front, the way the README shows.
   `save_test` gives you a link and a short code: open the link, check the code and press Connect. You need an NthCase account.
 - **You decide what is sent, and when.** Only `save_test` sends anything: the test's name, the app's package name, the steps with the text
   that was typed, and your checks. No picture, and no password typed as a secret. If you never use it, `mcp` asks NthCase nothing.
-- **`mcp unlink` ends the link,** and so does Settings > Connected apps on nthcase.com.
+- **It says where it is connected.** The first answer after you press Connect names the workspace, also when the test still needs
+  something from you.
+- **You can press Connect and come back to your AI tool later.** The agent does not drop the code by the clock: it asks NthCase, and
+  gives you a new link only when NthCase says the old one ran out.
+- **`mcp unlink` ends the link** and names the workspace it was to. Settings > Connected apps on nthcase.com ends it too.
 - **Your AI tool can show those steps first.** Ask it: *"Show the steps you did as a test."* It reads them from the
   record of its own session with the new tool `test_steps`, which sends nothing.
 - **It says what is left out, and why:** what failed, what changed nothing, and what a test cannot do, such as pressing Home or

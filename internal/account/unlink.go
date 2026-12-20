@@ -12,7 +12,7 @@ import (
 // Unlinked is what became of the link.
 type Unlinked struct {
 	Was       bool   // there was one
-	Workspace string // its name, "" when no test was saved through it
+	Workspace string // its name, "" when it is not known
 	Told      bool   // NthCase knows it has ended
 }
 

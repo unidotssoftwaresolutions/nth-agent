@@ -75,7 +75,7 @@ func (a agent) refuses(test teststeps.Save, want string) {
 	}
 }
 
-// link links the computer, with no test saved yet.
+// link links the computer, with no test saved yet, and the person has heard that it is connected.
 func (a agent) link() {
 	a.t.Helper()
 	a.save(aTest("first"), "")
@@ -84,6 +84,7 @@ func (a agent) link() {
 	if err != nil || l.Access == "" {
 		a.t.Fatalf("not linked: %v", err)
 	}
+	a.news = ""
 }
 
 func (a agent) file() (l link) {
@@ -363,13 +364,20 @@ func TestWhichOfSeveralApps(t *testing.T) {
 		t.Errorf("sent %s", last)
 	}
 
+	if n := len(s.Requests("/api/agent/apps")); n != 0 {
+		t.Errorf("the apps were asked for %d times, and NthCase had said them", n)
+	}
+	if posts, gets := operations(t, s); len(posts) != 2 || posts[0] != posts[1] || len(gets) != 2 || gets[0] != posts[0] || gets[1] != posts[0] {
+		t.Errorf("sent as %v, asked as %v: the answer to which app is another save", posts, gets)
+	}
+
 	s.Be(func() { s.Apps[1].Name = "Shop" })
+	a.refuses(aTest("y"), "Acme has 2 apps for com.example.shop: Shop and Shop. Which one?")
 	if got, failed := a.save(aTest("y"), "Shop"); !failed || got != "2 apps there have that name. Ask the person which one, and give app as its id: 11111111-1111-4111-8111-111111111111 or "+beta+"." {
 		t.Errorf("two of one name: %s", got)
 	}
-	s.Say("/api/agent/apps", standin.Answer{Status: 502, Body: gateway})
-	if got, failed := a.save(aTest("y"), "Shop"); !failed || got != badNow {
-		t.Errorf("the list could not be read: %s", got)
+	if n := len(s.Requests("/api/agent/apps")); n != 0 {
+		t.Errorf("the apps were asked for %d times, and NthCase had said them", n)
 	}
 }
 
@@ -651,7 +659,7 @@ func TestUnlink(t *testing.T) {
 	b := newAgent(t, standin.New())
 	b.link()
 	b.s.Down(true)
-	if done, err := b.Unlink(t.Context()); err != nil || done != (Unlinked{true, "", false}) {
+	if done, err := b.Unlink(t.Context()); err != nil || done != (Unlinked{true, "Acme", false}) {
 		t.Errorf("without a network: %+v %v", done, err)
 	}
 	b.hasNoFile()

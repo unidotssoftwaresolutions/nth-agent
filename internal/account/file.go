@@ -22,8 +22,8 @@ const FileName = "account.json"
 // link is what the file holds.
 type link struct {
 	Version   int    `json:"version"`
-	ID        string `json:"id"` // this link's own, made here: another link, perhaps to another workspace, has another
-	Workspace string `json:"workspace,omitempty"`
+	ID        string `json:"id"`                  // this link's own, made here: another link, perhaps to another workspace, has another
+	Workspace string `json:"workspace,omitempty"` // its name, "" when it is not known
 	Access    string `json:"accessToken"`
 	Refresh   string `json:"refreshToken"`
 }
@@ -166,7 +166,8 @@ func (a *Account) renewed(ctx context.Context, old string) (l link, err error) {
 	return l, err
 }
 
-// called notes the workspace's name, which NthCase says with each saved test, so that unlinking can name it.
+// called notes the workspace's name, which NthCase says with each saved test too: it may have another one by now, and a link made before NthCase
+// said it with the tokens has none.
 func (a *Account) called(ctx context.Context, id, workspace string) {
 	if workspace = a.plain(workspace); workspace == "" {
 		return
@@ -181,7 +182,9 @@ func (a *Account) called(ctx context.Context, id, workspace string) {
 	})
 }
 
-func newLink(t tokens) link { return link{ID: rand.Text(), Access: t.Access, Refresh: t.Refresh} }
+func (a *Account) newLink(t tokens) link {
+	return link{ID: rand.Text(), Workspace: a.plain(t.Workspace), Access: t.Access, Refresh: t.Refresh}
+}
 
 var unreachable = sayf("NthCase could not be reached, so nothing was saved. Check the internet connection, then ask again.")
 
