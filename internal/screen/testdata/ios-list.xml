@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Shop Demo" label="Shop Demo" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="" bundleId="com.example.shop-demo">
+<XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeNavigationBar type="XCUIElementTypeNavigationBar" name="Shop" enabled="true" x="0" y="62" width="402" height="106" index="0" traits="">
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="BackButton" label="Sign in" enabled="true" x="16" y="62" width="44" height="44" index="0" traits="Button"/>
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Shop" name="Shop" label="Shop" enabled="true" x="15" y="119" width="84" height="42" index="1" traits="Header, StaticText"/>
+</XCUIElementTypeNavigationBar>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Nothing added" name="cart_line" label="Nothing added" enabled="true" x="144" y="168" width="114" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeCollectionView type="XCUIElementTypeCollectionView" name="shop_list" enabled="true" x="0" y="199" width="402" height="675" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="-16" y="-1151" width="434" height="4936" index="0" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="199" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="199" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="199" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="199" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="199" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="199" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 1" name="Tray 1" label="Tray 1" enabled="true" x="32" y="221" width="45" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="214" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="263" width="370" height="65" index="2" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="263" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="263" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="263" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="263" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="263" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 2" name="Tray 2" label="Tray 2" enabled="true" x="32" y="285" width="47" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="278" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="262" width="338" height="2" index="3" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="327" width="370" height="65" index="4" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="327" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="327" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="327" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="327" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="327" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 3" name="Tray 3" label="Tray 3" enabled="true" x="32" y="349" width="48" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="342" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="326" width="338" height="2" index="5" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="392" width="370" height="65" index="6" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="392" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="392" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="392" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="392" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="392" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 4" name="Tray 4" label="Tray 4" enabled="true" x="32" y="414" width="48" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="407" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="391" width="338" height="1" index="7" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="456" width="370" height="65" index="8" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="456" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="456" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="456" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="456" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="456" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 5" name="Tray 5" label="Tray 5" enabled="true" x="32" y="478" width="47" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="471" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="455" width="338" height="2" index="9" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="520" width="370" height="66" index="10" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="520" width="370" height="66" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="520" width="370" height="66" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="520" width="370" height="66" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="520" width="370" height="66" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="520" width="370" height="66" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 6" name="Tray 6" label="Tray 6" enabled="true" x="32" y="542" width="48" height="22" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="535" width="55" height="36" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="519" width="338" height="2" index="11" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="585" width="370" height="65" index="12" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="585" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="585" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="585" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="585" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="585" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 7" name="Tray 7" label="Tray 7" enabled="true" x="32" y="607" width="47" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="600" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="584" width="338" height="1" index="13" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="649" width="370" height="65" index="14" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="649" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="649" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="649" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="649" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="649" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 8" name="Tray 8" label="Tray 8" enabled="true" x="32" y="671" width="48" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="664" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="648" width="338" height="2" index="15" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="713" width="370" height="65" index="16" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="713" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="713" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="713" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="713" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="713" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 9" name="Tray 9" label="Tray 9" enabled="true" x="32" y="735" width="48" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="728" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="712" width="338" height="2" index="17" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="778" width="370" height="65" index="18" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="778" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="778" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="778" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="778" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="778" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 10" name="Tray 10" label="Tray 10" enabled="true" x="32" y="800" width="55" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="793" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="777" width="338" height="1" index="19" traits=""/>
+<XCUIElementTypeCell type="XCUIElementTypeCell" enabled="true" x="16" y="842" width="370" height="65" index="20" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="842" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="842" width="370" height="65" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="842" width="370" height="65" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="842" width="370" height="65" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="16" y="842" width="370" height="65" index="0" traits="">
+<XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="Tray 11" name="Tray 11" label="Tray 11" enabled="true" x="32" y="864" width="52" height="21" index="0" traits="StaticText"/>
+<XCUIElementTypeButton type="XCUIElementTypeButton" name="Add" label="Add" enabled="true" x="315" y="857" width="55" height="35" index="1" traits="Button"/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeCell>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="32" y="841" width="338" height="2" index="21" traits=""/>
+<XCUIElementTypeOther type="XCUIElementTypeOther" value="%0" name="Vertical scroll bar, 4 pages" label="Vertical scroll bar, 4 pages" enabled="true" x="369" y="227" width="30" height="585" index="22" traits="Adjustable">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="396" y="230" width="3" height="173" index="0" traits=""/>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" value="%0" name="Vertical scroll bar, 4 pages" label="Vertical scroll bar, 4 pages" enabled="true" x="369" y="227" width="30" height="585" index="23" traits="Adjustable">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="396" y="230" width="3" height="173" index="0" traits=""/>
+</XCUIElementTypeOther>
+</XCUIElementTypeCollectionView>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="2" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits=""/>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeOther>
+</XCUIElementTypeWindow>
+<XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" x="0" y="0" width="402" height="874" index="1" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits="">
+<XCUIElementTypeOther type="XCUIElementTypeOther" enabled="true" x="0" y="0" width="402" height="874" index="0" traits=""/>
+</XCUIElementTypeOther>
+</XCUIElementTypeWindow>
+</XCUIElementTypeApplication>

@@ -1,0 +1,11 @@
+com.apple.springboard
+a1 list 0,0,471,1024
+"Shop Demo" 0,0,471,1024
+a2 list 0,0,471,1024
+"“Shop Demo” Would Like to Send You Notifications" 48,403,423,654
+a3 list 48,403,423,560
+"“Shop Demo” Would Like to Send You Notifications" 83,429,388,479
+"Notifications may include alerts, sounds, and icon badges. These can be configured in Settings." 83,486,388,555
+a4 list 48,560,423,654
+a5 button "Don’t Allow" 67,579,231,635
+a6 button "Allow" 240,579,404,635

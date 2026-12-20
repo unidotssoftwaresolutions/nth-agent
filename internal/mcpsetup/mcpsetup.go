@@ -37,9 +37,22 @@ const OldName = "nthcase"
 // have this server under its old name (OldEntries), and first is what to do before any of it, "" when there is nothing: adb's install
 // step, on a computer that has none.
 func Text(system string, served, old []string, first string, m ui.Mode) string {
+	return text(system, served, old, first, false, m)
+}
+
+// TextWithSimulators is Text on a Mac with Xcode, where an AI tool can use an iOS simulator too.
+func TextWithSimulators(served, old []string, first string, m ui.Mode) string {
+	return text("darwin", served, old, first, true, m)
+}
+
+func text(system string, served, old []string, first string, simulators bool, m ui.Mode) string {
 	var b strings.Builder
 	say := func(s string) { b.WriteString(s + "\n") }
-	say(m.Bold("Let your AI tool use the Android phone on this computer"))
+	if simulators {
+		say(m.Bold("Let your AI tool use the phone or simulator on this computer"))
+	} else {
+		say(m.Bold("Let your AI tool use the Android phone on this computer"))
+	}
 	if first != "" {
 		say("\n" + strings.Join(ui.Fold(first, "", "", m.Report()), "\n") + "\n")
 	}
@@ -58,6 +71,9 @@ func Text(system string, served, old []string, first string, m ui.Mode) string {
 	say("\n" + `If the file already has "mcpServers", add only the "` + Name + `" part inside it.`)
 	if len(old) > 0 {
 		say(`You added this before, under its old name. Take the "` + OldName + `" part out of ` + strings.Join(old, " and ") + ".")
+	}
+	if simulators {
+		say("On an iOS simulator, the first use puts a small helper app on it. Closing your AI tool removes it.")
 	}
 	say(`Then ask your AI tool: "What is on my phone's screen?"`)
 	say("\nWhile it uses the phone, your AI tool sees everything on the phone's screen: names, messages\n" +

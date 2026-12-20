@@ -68,7 +68,7 @@ func (p *Paper) Platform() string { return Name }
 
 func (p *Paper) Words() drive.Words {
 	return drive.Words{AppID: "page name", InstallFile: ".pages", Program: "the drawer", NoDevice: "No telephone was drawn. Draw one, then ask again.",
-		NotFound: "Draw it again, then ask again."}
+		NotFound: "Draw it again, then ask again.", Kind: drive.Phones}
 }
 
 func (p *Paper) Devices(context.Context) (inventory.Outcome, error) {
@@ -89,7 +89,11 @@ func (p *Paper) StillHere(_ context.Context, id string) (bool, error) {
 	return id == ID && !p.gone && p.state == "", nil
 }
 
-func (p *Paper) NextStep(state string) string { return "It is " + state + ". Dry it, then ask again." }
+func (p *Paper) Unusable(u inventory.Unusable) (string, bool) {
+	return u.ID + ": cannot be used yet. It is " + u.State + ". Dry it, then ask again.", true
+}
+
+func (p *Paper) Owns(id string) bool { return strings.HasPrefix(id, "PAPER-") }
 
 func (p *Paper) Logged(o inventory.Offerable) sessionlog.Device {
 	return sessionlog.Device{ID: o.ID, Name: o.Name()}
@@ -212,4 +216,5 @@ func (h hand) Crashed(context.Context, string, time.Time) string { return "" }
 func (h hand) Install(context.Context, string) error             { return nil }
 func (h hand) Uninstall(context.Context, string) error           { return nil }
 func (h hand) ClearData(context.Context, string) error           { return nil }
+func (h hand) Notice() *drive.Notice                             { return nil }
 func (h hand) Close()                                            {}

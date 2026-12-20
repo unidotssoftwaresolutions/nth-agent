@@ -131,6 +131,8 @@ type Report struct {
 	// AITools is whether an AI tool can drive a phone here through `nth-agent mcp` (aitools.go). Like Capture, it is no requirement of a
 	// run, so it is no check and stops nothing. nil = not read.
 	AITools *AITools `json:"aiTools,omitempty"`
+	// AIToolsOnIOS is the same of the iOS simulators of a Mac (simulators.go). nil = not read, or nothing to say on this computer.
+	AIToolsOnIOS *AITools `json:"aiToolsOnIOS,omitempty"`
 	// RunsUnasked says that nothing shows that this computer is meant for NthCase's test runs (aitools.go), so the AI tools' line leads,
 	// whether one can use a phone here already or not. What a run would need is still listed, and is said to be a run's.
 	RunsUnasked bool `json:"runsUnasked,omitempty"`

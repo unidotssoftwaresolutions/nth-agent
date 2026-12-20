@@ -48,8 +48,9 @@ type Device struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Android  string `json:"android,omitempty"`
-	Emulator bool   `json:"emulator,omitempty"`
-	Platform string `json:"-"` // as its driver names it, for this session's own tests; the file says it by the field above
+	IOS      string `json:"ios,omitempty"`
+	Emulator bool   `json:"emulator,omitempty"` // an emulator or a simulator
+	Platform string `json:"-"`                  // as its driver names it, for this session's own tests; the file says it by the field above
 }
 
 // Size is the phone's screen, in its own pixels, as it was turned.

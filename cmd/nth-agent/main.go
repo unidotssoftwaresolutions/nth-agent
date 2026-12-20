@@ -265,6 +265,7 @@ func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		report.Capture = &status
 	}
 	report.ForAITools(env, outcomes)
+	report.ForSimulators(ctx, runtime.GOOS, decision, simulatorHelper())
 
 	if inv.Bools["--json"] {
 		// UNAFFECTED BY THE DRESSING, deliberately: --json is the machine's answer and it already carries every

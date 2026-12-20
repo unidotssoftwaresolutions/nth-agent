@@ -135,7 +135,8 @@ func TestEveryReadOfTheTokenIsClassified(t *testing.T) {
 		// EXTENDED (what a lease can ask): JSON's own word. encoding/json's Decoder.Token reads the next piece of a JSON text.
 		"what_a_lease_can_ask.go": "internal/allowed: walks a farm request's body piece by piece with encoding/json's Decoder.Token, only to find a member named twice; it never sees the workspace token and has no exit",
 		// EXTENDED (NTH_AGENT_MCP_M1): XML's own word. encoding/xml's Decoder.Token reads the next piece of an XML text.
-		"tree.go": "internal/screen: walks the XML a phone gives for its screen piece by piece with encoding/xml's Decoder.Token; `nth-agent mcp` has no workspace token at all, and this file has no exit",
+		"tree.go":  "internal/screen: walks the XML a phone gives for its screen piece by piece with encoding/xml's Decoder.Token; `nth-agent mcp` has no workspace token at all, and this file has no exit",
+		"apple.go": "internal/screen: the same as tree.go, for the XML the helper app gives for a simulator's screen",
 		// EXTENDED (NTH_AGENT_MCP_M2_R5): save_test's link to a person's NthCase workspace. It is another token, and the agent's workspace token is
 		// not in reach of these files.
 		"account.go": "internal/account: SETS the Authorization header with the link's own token, its one exit; the address is a constant https address (cmd/nth-agent's TestNothingMovesWhereATokenGoes) and a redirect is never followed (TestOverRealConnections); its errors hold nothing that was sent",

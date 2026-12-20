@@ -1,0 +1,15 @@
+com.apple.springboard
+a1 icon "Fitness" 33,103,114,210
+a2 icon "Watch" 141,103,221,210
+a3 icon "Contacts" 247,103,333,210
+a4 icon "Files" 359,103,438,210
+a5 icon "Preview" 33,220,114,328
+a6 icon "Utilities folder" 141,220,221,328
+a7 icon "Shop Demo" 239,220,341,328
+a8 icon "WebDriverAgentRunner-Runner" 336,220,460,332
+"Search" 190,824,281,860
+"Search" 203,835,217,848
+"Search" 220,833,268,851
+"Dock" 0,882,471,1004
+a9 icon "Safari" 144,903,224,984
+a10 icon "Messages" 247,903,327,984

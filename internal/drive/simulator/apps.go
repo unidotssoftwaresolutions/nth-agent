@@ -1,0 +1,262 @@
+package simulator
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"howett.net/plist"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
+)
+
+// ── THE APPS, AND WHAT ONE OF THEM WROTE ─────────────────────────────────────────────────────────────────────────────
+//
+// All of it is simctl's, so none of it needs the helper.
+
+func (h *hand) simctl(ctx context.Context, what string, args ...string) (string, error) {
+	return drive.Timed(ctx, what, func() (string, error) {
+		ctx, stop := context.WithTimeout(ctx, drive.AnswerWithin)
+		defer stop()
+		said, err := h.on.Mac.Simctl(ctx, args...)
+		if err != nil {
+			return "", soon(ctx, err)
+		}
+		return string(said), nil
+	})
+}
+
+// Apps is every app but the helper, which is this agent's own.
+func (h *hand) Apps(ctx context.Context) ([]drive.App, error) {
+	h.first(ctx)
+	said, err := h.simctl(ctx, "apps", "listapps", h.sim.UDID)
+	if err != nil {
+		return nil, err
+	}
+	var listed map[string]struct {
+		Type string `plist:"ApplicationType"`
+		Name string `plist:"CFBundleDisplayName"`
+		Also string `plist:"CFBundleName"`
+	}
+	if _, err := plist.Unmarshal([]byte(said), &listed); err != nil {
+		return nil, errors.New("Xcode gave a list of apps that is none")
+	}
+	var apps []drive.App
+	for id, app := range listed {
+		if id == simhelper.BundleID {
+			continue
+		}
+		name := app.Name
+		if name == "" {
+			name = app.Also
+		}
+		apps = append(apps, drive.App{ID: id, Name: name, Icon: id != springboard, Installed: app.Type == "User"})
+	}
+	slices.SortFunc(apps, func(a, b drive.App) int { return strings.Compare(a.ID, b.ID) })
+	return apps, nil
+}
+
+func (h *hand) HasIcon(ctx context.Context, app string) (bool, error) {
+	apps, err := h.Apps(ctx)
+	return slices.ContainsFunc(apps, func(a drive.App) bool { return a.ID == app && a.Icon }), err
+}
+
+func (h *hand) AppsChanged() {}
+
+// processes is the process of each app that runs. iOS names it in its list of services: "4242	0	UIKitApplication:com.example.shop[1a2b][…]".
+func (h *hand) processes(ctx context.Context) (map[string]int, error) {
+	said, err := h.simctl(ctx, "processes", "spawn", h.sim.UDID, "launchctl", "list")
+	if err != nil {
+		return nil, err
+	}
+	running := map[string]int{}
+	for line := range strings.Lines(said) {
+		f := strings.Split(strings.TrimSpace(line), "\t")
+		if len(f) != 3 {
+			continue
+		}
+		app, ok := strings.CutPrefix(f[2], "UIKitApplication:")
+		pid, err := strconv.Atoi(f[0]) // "-" is an app that does not run
+		if app, _, _ = strings.Cut(app, "["); ok && err == nil {
+			running[app] = pid
+		}
+	}
+	return running, nil
+}
+
+// logFor is how far back a log is read. All of it would be the Mac's to keep for days.
+const logFor = "1h"
+
+// Log is what the app's own process wrote.
+//
+// THE PROCESS IS WHAT KEEPS A PASSWORD OUT: Apple's typing service writes what is typed to the simulator's log, and it is another process. What
+// Apple's own libraries write in the app's process is left out too, since it is nearly all of the log and nobody's who makes the app.
+func (h *hand) Log(ctx context.Context, app string, onlyErrors bool, most int) (lines []string, running bool, err error) {
+	h.first(ctx)
+	processes, err := h.processes(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	pid, running := processes[app]
+	if !running {
+		return h.lastCrash(app), false, nil
+	}
+	which := fmt.Sprintf("processIdentifier == %d AND eventType == logEvent AND NOT subsystem BEGINSWITH 'com.apple.'", pid)
+	if onlyErrors {
+		which += " AND messageType IN {16, 17}" // error and fault; iOS has no warning
+	}
+	said, err := h.simctl(ctx, "log", "spawn", h.sim.UDID, "log", "show", "--style", "ndjson", "--last", logFor, "--predicate", which)
+	if err != nil {
+		return nil, true, err
+	}
+	lines = logLines(said, pid)
+	return lines[max(0, len(lines)-most):], true, nil
+}
+
+// logLines is the log's lines as they are told: the time, what is wrong when something is, and the words. Each is held to the process again.
+func logLines(said string, pid int) []string {
+	var lines []string
+	for line := range strings.Lines(said) {
+		var e struct {
+			Timestamp, MessageType, EventMessage, Category string
+			ProcessID                                      int
+		}
+		if json.Unmarshal([]byte(line), &e) != nil || e.ProcessID != pid || strings.TrimSpace(e.EventMessage) == "" {
+			continue // the last line of the answer counts the others
+		}
+		_, at, _ := strings.Cut(e.Timestamp, " ")
+		words := at[:min(len(at), 8)]
+		if e.MessageType == "Error" || e.MessageType == "Fault" {
+			words += " " + strings.ToLower(e.MessageType)
+		}
+		if e.Category != "" {
+			words += " [" + e.Category + "]"
+		}
+		lines = append(lines, words+" "+strings.Join(strings.Fields(e.EventMessage), " "))
+	}
+	return lines
+}
+
+// ── A CRASH ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const (
+	crashMost   = 16 << 20 // a report is some 30 KB
+	crashFrames = 12
+)
+
+// crash is what is read of one of macOS's reports: a line about it, and then the report itself.
+type crash struct {
+	ProcPath  string
+	Exception struct{ Type, Signal, Subtype string }
+	// Termination is who ended the app and why, when that was not the app itself.
+	Termination struct {
+		Indicator string
+		Reasons   []string
+	}
+	ASI            map[string][]string // the app's own last words: what a failed check said
+	FaultingThread int
+	Threads        []struct {
+		Frames []struct {
+			Symbol     string
+			SourceFile string
+			SourceLine int
+			ImageIndex int
+		}
+	}
+	UsedImages []struct{ Name string }
+}
+
+// lastCrash is the last crash of app on this simulator, nil when macOS kept none.
+func (h *hand) lastCrash(app string) []string {
+	entries, _ := os.ReadDir(h.on.Crashes)
+	type kept struct {
+		path string
+		at   time.Time
+	}
+	var reports []kept
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && filepath.Ext(e.Name()) == ".ips" && info.Size() < crashMost {
+			reports = append(reports, kept{filepath.Join(h.on.Crashes, e.Name()), info.ModTime()})
+		}
+	}
+	slices.SortFunc(reports, func(a, b kept) int { return b.at.Compare(a.at) })
+	for _, r := range reports {
+		if lines := h.crashIn(r.path, app); lines != nil {
+			return lines
+		}
+	}
+	return nil
+}
+
+func (h *hand) crashIn(path, app string) []string {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	in := bufio.NewReader(file)
+	first, err := in.ReadBytes('\n') // whose it is, so that no other app's report is read further
+	var about struct{ BundleID, Timestamp string }
+	if err != nil || json.Unmarshal(first, &about) != nil || about.BundleID != app {
+		return nil
+	}
+	var rest bytes.Buffer
+	var c crash
+	if _, err := rest.ReadFrom(in); err != nil || json.Unmarshal(rest.Bytes(), &c) != nil || !strings.Contains(c.ProcPath, "/"+h.sim.UDID+"/") {
+		return nil // the same app on another simulator, or on the Mac
+	}
+	return c.lines(about.Timestamp)
+}
+
+func (c crash) lines(at string) []string {
+	lines := []string{strings.TrimSpace(at[:min(len(at), 19)] + " crashed: " + strings.Join(strings.Fields(c.Exception.Type+" "+c.Exception.Signal), ", "))}
+	if c.Exception.Subtype != "" {
+		lines = append(lines, c.Exception.Subtype)
+	}
+	if c.Termination.Indicator != "" && c.Exception.Signal == "" {
+		lines = append(lines, c.Termination.Indicator)
+	}
+	lines = append(lines, c.Termination.Reasons...)
+	for _, name := range slices.Sorted(func(yield func(string) bool) {
+		for name := range c.ASI {
+			if !yield(name) {
+				return
+			}
+		}
+	}) {
+		for _, said := range c.ASI[name] {
+			lines = append(lines, strings.Join(strings.Fields(said), " "))
+		}
+	}
+	if c.FaultingThread < 0 || c.FaultingThread >= len(c.Threads) {
+		return lines
+	}
+	for _, f := range c.Threads[c.FaultingThread].Frames[:min(len(c.Threads[c.FaultingThread].Frames), crashFrames)] {
+		image, where := "", ""
+		if f.ImageIndex >= 0 && f.ImageIndex < len(c.UsedImages) {
+			image = c.UsedImages[f.ImageIndex].Name
+		}
+		if f.SourceFile != "" {
+			where = fmt.Sprintf(" (%s:%d)", f.SourceFile, f.SourceLine)
+		}
+		lines = append(lines, strings.TrimSpace("at "+strings.TrimSpace(image+" "+f.Symbol)+where))
+	}
+	return lines
+}
+
+// Crashed is asked after an app was touched, which nothing here does yet.
+func (h *hand) Crashed(context.Context, string, time.Time) string { return "" }
+
+func (h *hand) Install(context.Context, string) error   { return drive.Sayf(lookOnly) }
+func (h *hand) Uninstall(context.Context, string) error { return drive.Sayf(lookOnly) }
+func (h *hand) ClearData(context.Context, string) error { return drive.Sayf(lookOnly) }

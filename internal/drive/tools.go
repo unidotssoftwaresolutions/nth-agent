@@ -30,6 +30,9 @@ type arg struct {
 	of                []arg // of an array: what each thing in it has
 }
 
+// argPlatform is an argument only where there is more than one platform to choose from (Desk.Tools).
+const argPlatform = "platform"
+
 // The arguments several tools share.
 var (
 	argDevice = arg{name: "device", kind: "string", words: "Phone id from devices. Needed only when there are several."}
@@ -55,7 +58,9 @@ type tool struct {
 func tools() []tool {
 	return []tool{
 		{name: "devices", title: "List phones", looks: true, do: (*Desk).devices,
-			words: "The phones and emulators you can use, and any attached one you cannot, with what to do about it."},
+			words: "The phones and emulators you can use, and any attached one you cannot, with what to do about it.",
+			args: []arg{{name: argPlatform, kind: "string", oneOf: []string{"android", "ios"},
+				words: "ios: the iOS simulators of this Mac; use it when the person means an iPhone, an iPad or a simulator. Left out: Android."}}},
 		{name: "elements", title: "Read the screen", looks: true, do: (*Desk).elements,
 			words: "What is on the screen, a line each: id, role, \"name\", state, box. Act on a line by its id; a line without one is only words.",
 			args:  []arg{{name: "find", kind: "string", words: "Only the lines that hold this."}, argDevice}},
@@ -115,12 +120,16 @@ func (d *Desk) Tools() []mcp.Tool {
 		if (d.ReadOnly && (!t.looks || t.ofTouches)) || (t.changesApps && !d.AppChanges) {
 			continue
 		}
+		if len(d.Also) == 0 {
+			t.args = slices.DeleteFunc(t.args, func(a arg) bool { return a.name == argPlatform })
+		}
 		list = append(list, mcp.Tool{Name: t.name, Title: t.title, Description: t.words, Input: t.schema(), Looks: t.looks, Destroys: t.destroys, Reaches: t.reaches,
 			Call: func(ctx context.Context, args map[string]any) mcp.Answer {
 				g, err := t.read(args)
 				if err != nil {
 					return failed(err)
 				}
+				g.touches = !t.looks
 				d.mu.Lock()
 				defer d.mu.Unlock()
 				return t.do(d, ctx, g)
@@ -161,8 +170,9 @@ func schemaOf(args []arg) json.RawMessage {
 
 // given is the arguments of one call, each of its kind.
 type given struct {
-	tool string
-	raw  map[string]any
+	tool    string
+	touches bool
+	raw     map[string]any
 }
 
 func (g given) text(name string) string { s, _ := g.raw[name].(string); return s }
@@ -259,16 +269,18 @@ func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context
 	ctx = timing(ctx, a.watch)
 	var seen *Look
 	var unseen error
-	see := func(p *phone) { seen, unseen = p.dev.See(ctx, need) }
-	if need == NeedsNothing {
-		see = nil
+	see := func(p *phone) {
+		switch only := p.on.Words().LookOnly; {
+		case g.touches && only != "":
+			unseen = sayf("%s", only)
+		case need != NeedsNothing:
+			seen, unseen = p.dev.See(ctx, need)
+		}
 	}
 	var first *phone
 	p, err := d.pick(ctx, g.text("device"), g.text("id"), func(p *phone) {
-		if see != nil {
-			first = p
-			see(p)
-		}
+		first = p
+		see(p)
 	})
 	if err != nil {
 		return d.refused(err)
@@ -276,7 +288,7 @@ func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context
 	a.p = p
 	p.idle.Stop()
 	defer d.keep(p)
-	if see != nil && first != p { // claimed just now
+	if first != p { // claimed just now
 		see(p)
 	}
 	ans, err := mcp.Answer{}, unseen
@@ -290,8 +302,32 @@ func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context
 	}
 	if err != nil {
 		ans = d.refused(d.inWords(ctx, p, err))
+	} else if n := p.dev.Notice(); n != nil {
+		ans = d.noticed(ans, *n)
 	}
 	return d.keepRecord(a, ans)
+}
+
+// noticed is an answer that also tells what the driver did to the phone, after its first line, which says what the answer is about.
+func (d *Desk) noticed(ans mcp.Answer, n Notice) mcp.Answer {
+	app := d.mask(clipped(strings.Join(strings.Fields(n.App), " "), 60))
+	next := map[[2]bool]string{
+		{false, false}: "Open the app you want with open_app.",
+		{false, true}:  app + " is still running: open it with open_app.",
+		{true, false}:  "Ask the person to open the app they mean.",
+		{true, true}:   app + " is still running: ask the person to open it.",
+	}[[2]bool{d.ReadOnly, app != ""}]
+	for i, c := range ans.Content {
+		if c.Type == "text" {
+			first, rest, more := strings.Cut(c.Text, "\n")
+			ans.Content[i].Text = first + "\n" + n.What + " " + next
+			if more {
+				ans.Content[i].Text += "\n" + rest
+			}
+			break
+		}
+	}
+	return ans
 }
 
 // refused is a failure in words, without any secret it may quote: an argument that was refused is quoted back.
@@ -320,22 +356,31 @@ func (d *Desk) act(ctx context.Context, g given, need Need, touch func(ctx conte
 
 // ── LOOKING ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-func (d *Desk) devices(ctx context.Context, _ given) mcp.Answer {
-	phones, o, err := d.offered(ctx)
+func (d *Desk) devices(ctx context.Context, g given) mcp.Answer {
+	d.meant = nil
+	on := d.platform()
+	for _, one := range append([]Driver{d.Driver}, d.Also...) {
+		if strings.EqualFold(one.Platform(), g.text(argPlatform)) {
+			on = one
+		}
+	}
+	d.meant = on
+	phones, o, err := d.offered(ctx, on)
 	if err != nil {
 		return failed(err)
 	}
 	var lines []string
 	for _, p := range phones {
-		lines = append(lines, d.describe(ctx, p))
+		lines = append(lines, d.describe(ctx, on, p))
 	}
-	return answer(strings.Join(append(lines, d.notUsable(o)...), "\n"))
+	return answer(strings.Join(append(lines, d.notUsable(on, o)...), "\n"))
 }
 
 // notUsable is a line for each phone here that cannot be used, with the one thing to do about it; and, when there is no phone at all,
 // what to do about that. The AI tool repeats it to the person, so it names nothing only this program knows.
-func (d *Desk) notUsable(o inventory.Outcome) []string {
+func (d *Desk) notUsable(on Driver, o inventory.Outcome) []string {
 	var lines []string
+	words, waiting := on.Words(), false // waiting: there is a line about one that can be used after its step
 	for _, n := range o.Notes() {
 		if n.Withheld() && d.allowed(n.Device.ID) {
 			lines = append(lines, fmt.Sprintf("%s: cannot be used, %s is %s. Ask the person to unlock it.", n.Device.ID, n.Device.Name(), n.State))
@@ -343,7 +388,8 @@ func (d *Desk) notUsable(o inventory.Outcome) []string {
 	}
 	for _, u := range o.Unusable() {
 		if d.allowed(u.ID) {
-			lines = append(lines, fmt.Sprintf("%s: cannot be used yet. %s", u.ID, d.Driver.NextStep(u.State)))
+			line, waits := on.Unusable(u)
+			lines, waiting = append(lines, line), waiting || waits
 		}
 	}
 	for _, l := range o.LeftOut() {
@@ -351,40 +397,50 @@ func (d *Desk) notUsable(o inventory.Outcome) []string {
 			lines = append(lines, fmt.Sprintf("%s: not offered, it is %s. The person can plug it in by cable, or start this server with %s.", l.ID, l.How, inventory.OfferUncabledFlag))
 		}
 	}
+	elsewhere := len(d.Only) > 0 // this AI tool was set up for phones of another platform alone
 	for _, only := range d.Only {
+		if d.ownerOf(only) != on {
+			continue
+		}
+		elsewhere = false
 		seen := slices.ContainsFunc(o.Offerable(), func(p inventory.Offerable) bool { return p.ID == only }) ||
 			slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, only+":") })
 		if !seen {
-			lines = append(lines, only+": was not found, and this AI tool was set up for that phone alone. "+d.Driver.Words().NotFound)
+			lines = append(lines, only+": was not found, and this AI tool was set up for that "+words.Noun+" alone. "+words.NotFound)
+			waiting = true
 		}
 	}
-	if len(lines) == 0 && len(o.Offerable()) == 0 {
-		lines = append(lines, d.Driver.Words().NoDevice)
+	switch {
+	case elsewhere:
+		lines = append(lines, fmt.Sprintf("This AI tool was set up for %s alone, so it uses no %s. To change that, ask the person to set it up again without --device.",
+			strings.Join(d.Only, ", "), words.Noun))
+	case len(o.Offerable()) == 0 && !waiting && (len(lines) == 0 || len(o.Unusable()) > 0):
+		lines = append(lines, words.NoDevice)
 	}
 	return lines
 }
 
 // describe is one phone in a line: id, name, system version, screen, and whether it is ready to be touched.
-func (d *Desk) describe(ctx context.Context, p inventory.Offerable) string {
+func (d *Desk) describe(ctx context.Context, on Driver, p inventory.Offerable) string {
 	ctx, stop := context.WithTimeout(ctx, AnswerWithin)
 	defer stop()
-	l, err := d.Driver.Open(p).Glimpse(ctx)
+	l, err := on.Open(p).Glimpse(ctx)
 	if l == nil {
 		l = &Look{}
 	}
-	words := p.ID + ": " + p.Name()
+	kind, words := on.Words().Kind, p.ID+": "+p.Name()
 	if p.Emulator {
-		words += " (emulator)"
+		words += " (" + kind.Emulated + ")"
 	}
 	if p.OsVersion != "" {
-		words += ", " + d.Driver.Platform() + " " + p.OsVersion
+		words += ", " + on.Platform() + " " + p.OsVersion
 	}
 	if l.Scale.Width > 0 {
 		words += fmt.Sprintf(", %dx%d", l.Scale.Width, l.Scale.Height)
 	}
 	switch {
 	case errors.Is(err, context.DeadlineExceeded): // what it did not say is not "ready"
-		return words + ", attached, but too slow to answer"
+		return words + ", " + kind.Here + ", but too slow to answer"
 	case l.Locked:
 		return words + ", locked behind its code"
 	case l.Off:
@@ -488,7 +544,7 @@ func (d *Desk) longPress(ctx context.Context, g given) mcp.Answer {
 func (d *Desk) typeInto(ctx context.Context, g given) mcp.Answer {
 	text := g.text("text")
 	return d.act(ctx, g, NeedsElements, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
-		switch r := d.Driver.Untypable(text); {
+		switch r := p.on.Untypable(text); {
 		case text == "":
 			return "", Act{}, sayf("There is nothing to type: text is empty.")
 		case len(text) > typeMost:
@@ -688,32 +744,36 @@ func (d *Desk) apps(ctx context.Context, g given) mcp.Answer {
 		for _, app := range apps {
 			switch {
 			case !app.Icon:
-			case find != "" && !strings.Contains(strings.ToLower(app.ID), find):
+			case find != "" && !strings.Contains(strings.ToLower(app.ID), find) && !strings.Contains(strings.ToLower(app.Name), find):
 			case find == "" && !app.Installed:
 				own++
 			default:
-				names = append(names, app.ID)
+				line := app.ID
+				if name := strings.Join(strings.Fields(app.Name), " "); name != "" {
+					line += " (" + d.mask(clipped(name, 60)) + ")"
+				}
+				names = append(names, line)
 			}
 		}
 		sort.Strings(names)
 		words := fmt.Sprintf("On %s:\n%s", p.Name(), strings.Join(names, "\n"))
 		switch {
 		case len(names) == 0 && find != "":
-			return answer(fmt.Sprintf("No app on %s has %q in its %s.", p.Name(), d.mask(clipped(g.text("find"), 60)), d.Driver.Words().AppID)), nil
+			return answer(fmt.Sprintf("No app on %s has %q in its %s.", p.Name(), d.mask(clipped(g.text("find"), 60)), p.on.Words().AppID)), nil
 		case len(names) == 0:
 			words = fmt.Sprintf("The person has installed no app on %s.", p.Name())
 		}
 		if own > 0 {
-			words += fmt.Sprintf("\n%d more came with the phone; find one by a part of its name, such as settings.", own)
+			words += fmt.Sprintf("\n%d more came with the %s; find one by a part of its name, such as settings.", own, p.on.Words().Noun)
 		}
 		return answer(words), nil
 	})
 }
 
 // known is the app a call names, held to the shape its id has on this platform.
-func (d *Desk) known(app string) error {
-	if !d.Driver.IsApp(app) {
-		return sayf("%q is not a %s, which looks like com.example.shop. Call apps to see them.", clipped(app, 60), d.Driver.Words().AppID)
+func (p *phone) known(app string) error {
+	if !p.on.IsApp(app) {
+		return sayf("%q is not a %s, which looks like com.example.shop. Call apps to see them.", clipped(app, 60), p.on.Words().AppID)
 	}
 	return nil
 }
@@ -721,7 +781,7 @@ func (d *Desk) known(app string) error {
 func (d *Desk) openApp(ctx context.Context, g given) mcp.Answer {
 	app := g.text("app")
 	return d.act(ctx, g, NeedsFacts, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
-		if err := d.known(app); err != nil {
+		if err := p.known(app); err != nil {
 			return "", Act{}, err
 		}
 		icon, err := p.dev.HasIcon(ctx, app)
@@ -740,7 +800,7 @@ func (d *Desk) openApp(ctx context.Context, g given) mcp.Answer {
 func (d *Desk) stopApp(ctx context.Context, g given) mcp.Answer {
 	app := g.text("app")
 	return d.act(ctx, g, NeedsFacts, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
-		if err := d.known(app); err != nil {
+		if err := p.known(app); err != nil {
 			return "", Act{}, err
 		}
 		icon, err := p.dev.HasIcon(ctx, app)
@@ -770,7 +830,7 @@ func (d *Desk) logs(ctx context.Context, g given) mcp.Answer {
 		most = min(max(int(*n), 1), logLinesMost)
 	}
 	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		if err := d.known(app); err != nil {
+		if err := p.known(app); err != nil {
 			return mcp.Answer{}, err
 		}
 		lines, running, err := p.dev.Log(ctx, app, g.yes("errors"), logLinesMost)
@@ -812,7 +872,7 @@ func (d *Desk) clearData(ctx context.Context, g given) mcp.Answer {
 func (d *Desk) change(ctx context.Context, g given, do func(Device, context.Context, string) error, did string) mcp.Answer {
 	app := g.text("app")
 	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		if err := d.known(app); err != nil {
+		if err := p.known(app); err != nil {
 			return mcp.Answer{}, err
 		}
 		apps, err := p.dev.Apps(ctx)

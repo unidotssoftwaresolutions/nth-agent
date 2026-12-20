@@ -77,7 +77,7 @@ func TestDevicesAndDoctorOpenNoAIToolsSettings(t *testing.T) {
 			cmd.Env = env
 			out, err := cmd.CombinedOutput()
 			var exit *exec.ExitError // doctor exits 1 where a run lacks something
-			if err != nil && !errors.As(err, &exit) || !strings.Contains(string(out), "Android") {
+			if err != nil && !errors.As(err, &exit) || !strings.Contains(string(out), "Android") && !strings.Contains(string(out), "phone or simulator") {
 				t.Errorf("%v: %v\n%s", args, err, out)
 			}
 		})

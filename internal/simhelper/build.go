@@ -103,7 +103,9 @@ func (h *Helper) build(ctx context.Context) (app string, x xcode, err error) {
 	if whole(home) { // somebody else built it while this one waited
 		return app, x, nil
 	}
-	return app, x, h.buildInto(ctx, x, home)
+	err = h.buildInto(ctx, x, home)
+	h.keepFailure(err)
+	return app, x, err
 }
 
 // alone waits for the lock every agent of this account builds under.

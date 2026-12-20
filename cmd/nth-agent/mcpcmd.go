@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"syscall"
@@ -18,19 +19,22 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/simulator"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcpsetup"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
 // ── `nth-agent mcp` · `mcp setup` · `mcp log` · `mcp unlink` ───────────────────────────────────────────────────────────
 //
-// The person's own AI tool drives the Android phone on their desk. The AI tool starts `mcp` and talks to it on its standard input and
-// output; there is no port and no farm in it, and nothing leaves this computer but what the AI tool itself is answered. THE ONE EXCEPTION is
-// save_test, which a person asks for: it links this computer to their NthCase workspace and sends the steps of a test there (internal/account).
+// The person's own AI tool drives the Android phone on their desk, or looks at an iOS simulator that is open on their Mac. The AI tool starts
+// `mcp` and talks to it on its standard input and output; there is no port and no farm in it, and nothing leaves this computer but what the AI
+// tool itself is answered. THE ONE EXCEPTION is save_test, which a person asks for: it links this computer to their NthCase workspace and sends the steps of a test there (internal/account).
 
 // The flags of mcp, spelled once.
 const (
@@ -85,6 +89,9 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	uncabled := inv.Bools[inventory.OfferUncabledFlag]
 	probe := android.Probe{Run: android.AdbRunner, Enabled: true, Confirmations: android.NewInstallConfirmations(), OfferUncabled: uncabled}
+	helper := simulatorHelper()
+	simulators := &simulator.Driver{Mac: simulator.Here(helper), IPhones: ios.UsbmuxdLister, Crashes: crashReports()}
+	defer simulators.Close()
 	desk := &drive.Desk{
 		Driver: &drive.Android{
 			Ask: android.Ask,
@@ -97,6 +104,7 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 			Now:          time.Now,
 			ReadAhead:    true,
 		},
+		Also:       []drive.Driver{simulators}, // when the AI tool asks for them
 		Hold:       state.HoldPhone,
 		Only:       inv.Values[flagDevice],
 		ReadOnly:   inv.Bools[flagReadOnly],
@@ -109,7 +117,7 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var who sync.Mutex
 	caller := mcp.Caller{}
-	server := &mcp.Server{Name: mcpsetup.Name, Title: "NthCase device agent", Version: version, Instructions: drive.Instructions, Tools: desk.Tools(),
+	server := &mcp.Server{Name: mcpsetup.Name, Title: "NthCase device agent", Version: version, Instructions: instructions(helper.HasXcode(ctx)), Tools: desk.Tools(),
 		Heard: func(c mcp.Caller) { who.Lock(); caller = c; who.Unlock() }}
 	if folder := stateFolder(); folder != "" {
 		log := &sessionlog.Log{Folder: sessionlog.Folder(folder), Now: time.Now, Session: func() sessionlog.Session {
@@ -127,6 +135,34 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return exitOK
+}
+
+// simulatorHelper is what this agent knows of this computer's iOS simulators. Only a Mac has any, and everywhere else it answers so.
+func simulatorHelper() *simhelper.Helper {
+	configDir, _ := state.ConfigDir() // "" is a folder nothing can be kept in, which a build then says
+	return simhelper.New(configDir, version)
+}
+
+// instructions is what an AI tool is told once. Simulators are named only where there can be any: on a Mac with Xcode.
+func instructions(xcode bool) string {
+	if xcode {
+		return simulator.Instructions
+	}
+	return drive.Instructions
+}
+
+// setupText is the answer of `mcp setup`, by the same rule.
+func setupText(xcode bool, system string, served, old []string, first string, m ui.Mode) string {
+	if xcode {
+		return mcpsetup.TextWithSimulators(served, old, first, m)
+	}
+	return mcpsetup.Text(system, served, old, first, m)
+}
+
+// crashReports is where macOS keeps the reports of this account's apps that crashed, those on a simulator too.
+func crashReports() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Library", "Logs", "DiagnosticReports")
 }
 
 // mcpSetup prints what to give each AI tool, with the limits typed here carried into it.
@@ -155,7 +191,8 @@ func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 		first = android.NoAdb + " " + android.InstallAdb(computer).Sentence()
 	}
 	m := ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]})
-	if _, err := io.WriteString(stdout, mcpsetup.Text(runtime.GOOS, command.Served(executable, hasNpx, args...), old, first, m)); err != nil {
+	served := command.Served(executable, hasNpx, args...)
+	if _, err := io.WriteString(stdout, setupText(simulatorHelper().HasXcode(context.Background()), runtime.GOOS, served, old, first, m)); err != nil {
 		refuse(stderr, inv.Bools["--no-color"], reportNotWritten(err))
 		return 1
 	}

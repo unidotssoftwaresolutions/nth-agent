@@ -13,8 +13,8 @@ import (
 
 // ── THE SEAM BETWEEN THE TOOLS AND A PLATFORM ────────────────────────────────────────────────────────────────────────
 //
-// A Driver is one platform: how its devices are found, read and touched, and what this platform calls things. A Desk has one, and knows the
-// platform through it alone. Android over adb is the one there is (android.go and the files that begin with android_).
+// A Driver is one platform: how its devices are found, read and touched, and what this platform calls things. A Desk knows a platform through it
+// alone. There are two: Android over adb (android.go and the files that begin with android_), and the iOS simulators of a Mac (simulator/).
 //
 // WHAT IS NOT A DRIVER'S, so that no platform can do it differently: which device a call means and the claim on it, its release after five
 // minutes, the time one answer has, the rule that an id is never touched from memory, read-only, secrets, the session log and its step
@@ -31,8 +31,11 @@ type Driver interface {
 	Devices(ctx context.Context) (inventory.Outcome, error)
 	// StillHere is the one quick question before each action: whether a device found by Devices may still be used.
 	StillHere(ctx context.Context, id string) (bool, error)
-	// NextStep is the one thing to do about a device that is in a state in which it cannot be used (inventory.Unusable).
-	NextStep(state string) string
+	// Unusable is the whole line about a device that cannot be used as it is, with the one thing to do about it. waits says whether it can
+	// be used once that is done.
+	Unusable(u inventory.Unusable) (line string, waits bool)
+	// Owns says whether id has the shape this platform's ids have and no other's.
+	Owns(id string) bool
 	// Logged is a device as the session log keeps it.
 	Logged(o inventory.Offerable) sessionlog.Device
 	// Open gives the hands and eyes for one device. It asks the device nothing.
@@ -54,7 +57,25 @@ type Words struct {
 	Program     string // the program its devices are reached through: "adb"
 	NoDevice    string // what to do when no device is found at all
 	NotFound    string // what to do when the one device this AI tool was set up for is not
+	// LookOnly is what a tool that touches answers, on a platform that can only be looked at; "" on one that can be touched.
+	LookOnly string
+	Kind
 }
+
+// Kind is what a platform's devices are, in the sentences every platform shares.
+type Kind struct {
+	Noun     string // "phone"
+	Emulated string // what one that is no real device is called: "emulator"
+	Here     string // what it is while it can be used: "attached"
+	List     string // how the AI tool asks for them again: "devices"
+	Unheard  string // what to do when neither the device nor Program answers
+	Back     string // what the person does when it is gone
+	Restart  string // what the person does when it answers no more
+}
+
+// Phones is the Kind of a platform whose devices are phones on this computer's cable.
+var Phones = Kind{Noun: "phone", Emulated: "emulator", Here: "attached", List: "devices", Unheard: "Check its cable", Back: "check the cable",
+	Restart: "restart the phone"}
 
 // Device is one device in use. Its calls come one at a time, Install excepted.
 //
@@ -93,8 +114,18 @@ type Device interface {
 	Uninstall(ctx context.Context, app string) error
 	ClearData(ctx context.Context, app string) error
 
+	// Notice is something the driver itself did to the device that the AI tool does not know of, until an answer told it; nil when there is
+	// nothing to tell.
+	Notice() *Notice
+
 	// Close ends what is under way. The device is another's after it.
 	Close()
+}
+
+// Notice is what a driver did to a device, told once.
+type Notice struct {
+	What string // in a sentence
+	App  string // the one app that may be what the person meant, and still runs; "" when there is none, or several
 }
 
 // Need is how much of the screen a look must hold.
@@ -173,6 +204,7 @@ type Act struct {
 // App is an app on a device.
 type App struct {
 	ID        string
-	Icon      bool // it can be opened
-	Installed bool // the person installed it; else it came with the device
+	Icon      bool   // it can be opened
+	Installed bool   // the person installed it; else it came with the device
+	Name      string // as a person knows it, when the platform says so
 }

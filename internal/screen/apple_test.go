@@ -1,0 +1,109 @@
+package screen
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The screens of an iPhone 17 simulator as WebDriverAgent gave them: a sign-in page with the keyboard open and a password typed, a list, the
+// Home Screen, and a question of iOS's own.
+func apples(t *testing.T, name string) *Tree {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "ios-"+name+".xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := ParseApple(string(b), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tree
+}
+
+func TestAnIPhonesScreenIsToldAsAnAndroidPhonesIs(t *testing.T) {
+	for _, name := range []string{"sign-in", "list", "home", "question"} {
+		tree := apples(t, name)
+		got := tree.Package() + "\n" + tree.Describe(ScaleOf(1206, 2622), "a", nil).Text("", nil) + "\n"
+		path := filepath.Join("testdata", "ios-"+name+".txt")
+		if *update {
+			if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != string(want) {
+			t.Errorf("%s:\n%s\nwant\n%s", name, got, want)
+		}
+		if strings.Count(got, "•") > 4 {
+			t.Errorf("%s shows how long a password is", name)
+		}
+	}
+}
+
+func appleScreen(t *testing.T, inside string) *Tree {
+	t.Helper()
+	tree, err := ParseApple(`<?xml version="1.0"?><XCUIElementTypeApplication type="XCUIElementTypeApplication" x="0" y="0" width="400" height="800" bundleId="com.example.shop-demo">`+
+		inside+`</XCUIElementTypeApplication>`, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tree
+}
+
+func kind(name, more, inside string) string {
+	return `<XCUIElementType` + name + ` type="XCUIElementType` + name + `" enabled="true" ` + more + `>` + inside + `</XCUIElementType` + name + `>`
+}
+
+func TestApplesControlsAreToldByWhatTheyAre(t *testing.T) {
+	const at = ` x="10" y="10" width="100" height="40" `
+	for _, c := range []struct{ name, in, want string }{
+		{"a switch that is on", kind("Switch", `label="Wi-Fi" value="1"`+at, ""), `a1 switch "Wi-Fi" on 13,13,141,64`},
+		{"and one that is off", kind("Switch", `label="Wi-Fi" value="0"`+at, ""), `a1 switch "Wi-Fi" off 13,13,141,64`},
+		{"a slider", kind("Slider", `label="Volume" value="50%"`+at, ""), `a1 slider "Volume" 13,13,141,64`},
+		{"a tab that is chosen", kind("Button", `label="Cart" traits="Button, Selected"`+at, ""), `a1 button "Cart" selected 13,13,141,64`},
+		{"one that is off", strings.Replace(kind("Button", `label="Pay" traits="Button, NotEnabled"`+at, ""), `enabled="true"`, `enabled="false"`, 1), `a1 button "Pay" disabled 13,13,141,64`},
+		{"a picture that is a button", kind("Image", `label="Heart" traits="Image, Button"`+at, ""), `a1 item "Heart" 13,13,141,64`},
+		{"a link", kind("Link", `label="Terms"`+at, ""), `a1 link "Terms" 13,13,141,64`},
+		{"one with an identifier alone", kind("Button", `name="close_button"`+at, ""), `a1 button "#close_button" 13,13,141,64`},
+		{"a field with something in it", kind("TextField", `label="" value="ada" placeholderValue="Email"`+at, ""), `a1 field "Email" = "ada" 13,13,141,64`},
+		{"an empty one", kind("SearchField", `label="Search" value="Search" placeholderValue="Search"`+at, ""), `a1 field "Search" empty 13,13,141,64`},
+		{"a password", kind("SecureTextField", `label="Password" value="•••••"`+at, ""), `a1 password field "Password" = "••••" 13,13,141,64`},
+		{"an empty password", kind("SecureTextField", `label="" value="Password" placeholderValue="Password"`+at, ""), `a1 password field "Password" empty 13,13,141,64`},
+		{"a row", kind("Cell", at, kind("StaticText", `label="Tray 1" value="Tray 1"`+at, "")), `a1 item "Tray 1" 13,13,141,64`},
+		{"a row that only holds a field", kind("Cell", at, kind("TextField", `label="Name" value="" placeholderValue=""`+at, "")), `a1 field "Name" empty 13,13,141,64`},
+		{"a button named twice", kind("Other", at, kind("Button", `label="Dictate"`+at, "")+kind("Button", `label="Dictate"`+at, "")), `a1 button "Dictate" 13,13,141,64`},
+		{"the status bar", kind("StatusBar", at, kind("StaticText", `label="9:41"`+at, "")) + kind("StaticText", `label="Hello"`+at, ""), `"Hello" 13,13,141,64`},
+		{"a list's scroll bar", kind("Table", at, kind("Other", `label="Barre de défilement" traits="Adjustable" x="80" y="10" width="30" height="40"`, "")), `a1 list 13,13,141,64`},
+		{"what the keyboard covers", kind("Button", `label="Under it" x="10" y="700" width="100" height="40"`, "") + kind("Button", `label="Over it"`+at, "") +
+			kind("Keyboard", `x="0" y="500" width="400" height="250"`, kind("Key", `label="q" x="0" y="500" width="30" height="40"`, "")), `a1 button "Over it" 13,13,141,64`},
+		{"an icon of another page", kind("Icon", `label="Maps" x="0" y="0" width="0" height="0"`, "") + kind("Icon", `label="Files"`+at, ""), `a1 icon "Files" 13,13,141,64`},
+	} {
+		if got := appleScreen(t, c.in).Describe(ScaleOf(800, 1600), "a", nil).Text("", nil); got != c.want {
+			t.Errorf("%s:\n%s\nwant\n%s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestWhatIsNoScreenOfAnIPhone(t *testing.T) {
+	for _, text := range []string{"", "<hierarchy/>", `<XCUIElementTypeApplication bundleId="a">`, `<XCUIElementTypeKeyboard/>`,
+		strings.Repeat("<XCUIElementTypeOther>", maxDepth+2)} {
+		if tree, err := ParseApple(text, 3); err == nil {
+			t.Errorf("%.40q was read as %d elements", text, len(tree.Nodes))
+		}
+	}
+}
+
+// No rule for Apple's elements reaches an Android one, whose class may hold the same word.
+func TestAnAndroidClassIsNotApples(t *testing.T) {
+	for _, class := range []string{"android.widget.TextView", "com.example.Table", "TextField", "com.example.XCUIElementTypeTable"} {
+		n := &Node{Class: class}
+		if n.Editable() || n.Scrolls() || n.Control() || n.Changes() || n.role() != "item" {
+			t.Errorf("%s is taken for one of Apple's", class)
+		}
+	}
+}

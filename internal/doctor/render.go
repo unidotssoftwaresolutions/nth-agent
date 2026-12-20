@@ -69,6 +69,7 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 	// SINGULAR AND PLURAL, WRITTEN OUT: "1 thing stops", "2 things stop" — never "thing(s)".
 	if r.RunsUnasked {
 		writeAITools(say, m, r.AITools, true, width)
+		writeSimulators(say, m, r.AIToolsOnIOS, width)
 		say("")
 	}
 	switch {
@@ -130,6 +131,7 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 	if r.AITools != nil && !r.RunsUnasked {
 		say("")
 		writeAITools(say, m, r.AITools, false, width)
+		writeSimulators(say, m, r.AIToolsOnIOS, width)
 	}
 	writeCapture(say, r.Capture, width)
 	if r.Workspace.Decision().Decided() {
@@ -352,10 +354,13 @@ func fitForTerminal(r Report) Report {
 		checks[i] = c
 	}
 	r.Checks = checks
-	if r.AITools != nil {
-		tools := *r.AITools
+	for _, line := range []**AITools{&r.AITools, &r.AIToolsOnIOS} {
+		if *line == nil {
+			continue
+		}
+		tools := **line
 		tools.Says, tools.Then = farm.OneLineForTerminal(tools.Says), farm.ForTerminal(tools.Then)
-		r.AITools = &tools
+		*line = &tools
 	}
 	if r.Capture != nil {
 		status := *r.Capture

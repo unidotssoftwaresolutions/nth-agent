@@ -58,7 +58,8 @@ func (a *Android) Platform() string { return "Android" }
 
 func (a *Android) Words() Words {
 	return Words{AppID: "package name", InstallFile: ".apk", Program: "adb", NoDevice: android.NoPhone,
-		NotFound: "Plug it in with a USB cable and turn on USB debugging on it, then ask again."}
+		NotFound: "Plug it in with a USB cable and turn on USB debugging on it, then ask again.",
+		Kind:     Phones}
 }
 
 func (a *Android) Devices(ctx context.Context) (inventory.Outcome, error) {
@@ -77,11 +78,19 @@ func (a *Android) StillHere(ctx context.Context, id string) (bool, error) {
 	return a.StillOffered(ctx, id)
 }
 
-func (a *Android) NextStep(state string) string { return android.StateStep(state) }
+func (a *Android) Unusable(u inventory.Unusable) (string, bool) {
+	return u.ID + ": cannot be used yet. " + android.StateStep(u.State), true
+}
+
+// Owns is asked of a platform that stands beside another one, and Android stands first.
+func (a *Android) Owns(string) bool { return false }
 
 func (a *Android) Logged(o inventory.Offerable) sessionlog.Device {
 	return sessionlog.Device{ID: o.ID, Name: o.Name(), Android: o.OsVersion, Emulator: o.Emulator}
 }
+
+// Notice: nothing is done to a phone that the AI tool is not told of as it is done.
+func (p *droid) Notice() *Notice { return nil }
 
 func (a *Android) Open(o inventory.Offerable) Device { return a.open(o) }
 

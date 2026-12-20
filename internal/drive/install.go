@@ -45,8 +45,9 @@ func (in *installing) of(path string, file fs.FileInfo) bool {
 }
 
 func (d *Desk) install(ctx context.Context, g given) mcp.Answer {
-	path, kind := g.text("path"), d.Driver.Words().InstallFile
+	path := g.text("path")
 	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+		kind := p.on.Words().InstallFile
 		if !filepath.IsAbs(path) {
 			return mcp.Answer{}, sayf("Give the whole path of the %s file, from the root of the disk.", kind)
 		}

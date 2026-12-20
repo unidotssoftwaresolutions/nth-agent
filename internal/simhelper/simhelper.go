@@ -8,7 +8,7 @@
 // WHAT IT PROMISES:
 //   - it answers on 127.0.0.1 alone, and only a request that carries the key made for that one start;
 //   - a launch is never believed: it has started when it has answered, and its process is watched until then and after;
-//   - a start that dies, or answers nothing in 20 seconds, is ended and tried once more, and then it says so (StoppedTwice);
+//   - a start that dies, or answers nothing in 90 seconds, is ended and tried once more, and then it says so (StoppedTwice);
 //   - it is stopped from outside, by simctl, never through its own stop address;
 //   - it is taken off the simulator when the agent lets the simulator go (LetGo).
 //
@@ -42,9 +42,11 @@ const BundleID = "com.nthcase.agent.helper.xctrunner"
 const keyHeader = "X-Nth-Agent-Key"
 
 const (
-	// startPatience is how long one start has, from the launch to the first answer. A first start on a new simulator
-	// took 9 to 11 seconds, a later one 3.
-	startPatience = 20 * time.Second
+	// startPatience is how long one start has, from the launch to the first answer. MEASURED: 3 to 7 seconds on a simulator that
+	// is at rest; 32 to 35 on one that is still opening, which keeps the whole Mac busy; 49 to 54 on a new one that opens for the
+	// first time. WAS: 20 seconds. Waiting costs nothing: a helper that dies is noticed at once, and only one that hangs is waited
+	// for to the end.
+	startPatience = 90 * time.Second
 	// tidyPatience is how long ending or removing the helper may take, also when the caller has given up.
 	tidyPatience = 15 * time.Second
 	// watchEvery is how often a running helper's process is looked at.
@@ -77,6 +79,7 @@ func (e *StoppedTwice) Error() string {
 type Simulator struct {
 	UDID string
 	Name string // as a person knows it: "iPhone 17"
+	IOS  string // its version, "26.2"; "" when nobody asked
 }
 
 var udidShape = regexp.MustCompile(`^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$`)
@@ -107,6 +110,9 @@ func (h *Helper) Start(ctx context.Context, sim Simulator) (*Running, error) {
 		return nil, err
 	}
 	if _, err := h.simctl(ctx, xcode, nil, "install", sim.UDID, app); err != nil {
+		tidy, done := tidying(ctx) // it may be there all the same: the caller gave up as it was put there
+		defer done()
+		_ = h.remove(tidy, xcode, sim)
 		return nil, fmt.Errorf("the helper app could not be put on %s: %w", sim.Name, err)
 	}
 	for range 2 {

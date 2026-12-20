@@ -1,0 +1,27 @@
+com.example.shop-demo
+a1 button "Sign in" 19,73,70,124
+"Shop" 18,139,116,189
+"Nothing added" 169,197,302,221
+a2 list "#shop_list" 0,233,471,1024
+a3 item "Tray 1" 19,233,452,309
+a4 button "Add" 369,251,434,292
+a5 item "Tray 2" 19,308,452,384
+a6 button "Add" 369,326,434,367
+a7 item "Tray 3" 19,383,452,459
+a8 button "Add" 369,401,434,442
+a9 item "Tray 4" 19,459,452,535
+a10 button "Add" 369,477,434,518
+a11 item "Tray 5" 19,534,452,610
+a12 button "Add" 369,552,434,593
+a13 item "Tray 6" 19,609,452,687
+a14 button "Add" 369,627,434,669
+a15 item "Tray 7" 19,685,452,762
+a16 button "Add" 369,703,434,744
+a17 item "Tray 8" 19,760,452,837
+a18 button "Add" 369,778,434,819
+a19 item "Tray 9" 19,835,452,912
+a20 button "Add" 369,853,434,894
+a21 item "Tray 10" 19,912,452,988
+a22 button "Add" 369,929,434,970
+a23 item "Tray 11" 19,987,452,1024
+a24 button "Add" 369,1004,434,1024

@@ -129,6 +129,7 @@ func short(w io.Writer, r Report, opts Options) error {
 	}
 	if r.RunsUnasked { // what works here comes first, or the one step to it
 		writeAITools(say, m, r.AITools, true, width)
+		writeSimulators(say, m, r.AIToolsOnIOS, width)
 	}
 	notYet := r.RunsUnasked && !r.AITools.Ready // nothing about runs is between that step and its reader
 	if notYet {
@@ -154,6 +155,7 @@ func short(w io.Writer, r Report, opts Options) error {
 
 	if !r.RunsUnasked {
 		writeAITools(say, m, r.AITools, false, width)
+		writeSimulators(say, m, r.AIToolsOnIOS, width)
 	}
 
 	if len(r.Platforms) > 0 && (!r.RunsUnasked || notYet) {

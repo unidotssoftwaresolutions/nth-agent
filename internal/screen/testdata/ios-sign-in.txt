@@ -1,0 +1,11 @@
+com.example.shop-demo
+"Sign in" 18,139,144,189
+a1 list 0,0,471,1024
+a2 field "Email" empty 37,214,434,240
+a3 password field "Password" = "••••" 37,277,434,301
+a4 field "Gift card code" empty 37,336,434,362
+a5 button "Sign in" 19,380,452,441
+a6 button "Tell me when it ships" 19,441,452,501
+a7 list 0,632,471,683
+"Typing Predictions" 0,632,471,683
+a8 button "Passwords" 35,632,436,683

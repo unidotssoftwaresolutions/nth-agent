@@ -1,4 +1,4 @@
-// Package screen reads an Android screen as its accessibility tree describes it, for `nth-agent mcp`: what is on it, in the
+// Package screen reads a phone's screen as its accessibility tree describes it (tree.go: Android; apple.go: iOS), for `nth-agent mcp`: what is on it, in the
 // few words an AI tool needs (list.go); whether an element named a moment ago is still there (same.go); and the address
 // NthCase's Recorder would give it (address.go). It talks to no phone.
 package screen
@@ -198,18 +198,19 @@ func (t *Tree) Package() string {
 // Editable says whether a person can type into n. Its text is then what was typed, never its name.
 func (n *Node) Editable() bool {
 	class := strings.ToLower(strings.TrimSpace(n.Class))
-	return strings.HasSuffix(class, "edittext") || strings.Contains(class, "autocomplete") || n.Password
+	return strings.HasSuffix(class, "edittext") || strings.Contains(class, "autocomplete") || n.Password ||
+		n.isApple("TextField", "SecureTextField", "SearchField", "TextView")
 }
 
 // Changes says whether n's text is its value and not its name: what was typed into a field, where a slider stands, whether a switch
 // is on, what a dropdown has chosen. It is another text once a person has used n, so it is never n's address.
 func (n *Node) Changes() bool {
-	return n.Editable() || n.Slider() || n.classHas("Switch", "ToggleButton", "Spinner")
+	return n.Editable() || n.Slider() || n.classHas("Switch", "ToggleButton", "Spinner") || n.isApple("Toggle", "PickerWheel")
 }
 
 // Scrolls says whether n is a list or a page that moves: marked so, or of a class that moves whatever it holds.
 func (n *Node) Scrolls() bool {
-	return n.Scrollable || n.classHas("ScrollView", "RecyclerView", "ListView", "GridView", "ViewPager")
+	return n.Scrollable || n.classHas("ScrollView", "RecyclerView", "ListView", "GridView", "ViewPager") || n.isApple("Table", "CollectionView")
 }
 
 func (n *Node) classHas(words ...string) bool {
@@ -252,9 +253,10 @@ func (t *Tree) TouchesWebPage(n *Node, x, y int) bool {
 // Slider is a control whose text is its value, which changes as it moves.
 func (n *Node) Slider() bool { return n.classHas("SeekBar", "Slider", "RatingBar") }
 
-// Control is an Android widget whose class alone says what it is, whether or not it is marked clickable.
+// Control is a widget whose class alone says what it is, whether or not it is marked clickable.
 func (n *Node) Control() bool {
-	return n.classHas("SeekBar", "Switch", "CheckBox", "RadioButton", "RatingBar", "ToggleButton", "Spinner", "EditText")
+	return n.classHas("SeekBar", "Switch", "CheckBox", "RadioButton", "RatingBar", "ToggleButton", "Spinner", "EditText") ||
+		n.isApple("Toggle", "PickerWheel", "TextField", "SecureTextField", "SearchField", "TextView")
 }
 
 // Fields is every field a person types into.

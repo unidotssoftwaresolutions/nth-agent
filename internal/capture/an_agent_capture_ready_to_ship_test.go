@@ -334,10 +334,11 @@ func TestTheChecksLastPageIsAnsweredByItsOwnProxyAndNeverSent(t *testing.T) {
 // started it with --allow-app-changes (clear_data). That is the person's own act on their own phone, through `nth-agent mcp`, and it
 // is in one file. Everything that runs by itself (connect, capture, the check) is held as before: the file is named here, and only
 // mcpcmd.go may import its package. The stand-in platform of that package's tests imports it too; it touches no phone, and is in no program
-// (TestOnlyTestsHoldAStandInPlatform).
+// (TestOnlyTestsHoldAStandInPlatform). The driver of the iOS simulators does too, being a driver, and is held the same: only mcpcmd.go may
+// import it.
 func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 	asked := map[string]bool{"internal/drive/android_touch.go": false, "internal/drive/fakephone/fakephone.go": false} // the second is a test's stand-in phone
-	reaches := regexp.MustCompile(`"github\.com/unidotssoftwaresolutions/nth-agent/internal/drive"`)
+	reaches := regexp.MustCompile(`"github\.com/unidotssoftwaresolutions/nth-agent/internal/drive(/simulator)?"`)
 	forbidden := regexp.MustCompile(`(?i)force-stop|forcestop|"pm"\s*,\s*"clear"|\bpm\s+clear\b|"am"\s*,\s*"kill|\bam\s+kill\b|"kill(-all)?"|killall|clear-data`)
 	// INSTRUMENT GUARD: the pattern sees each spelling it claims to forbid.
 	for _, planted := range []string{`"shell", "am", "force-stop", "com.android.chrome"`, `"shell", "pm", "clear", "com.android.chrome"`,
@@ -367,7 +368,7 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 		scanned++
 		rel, _ := filepath.Rel(filepath.Join("..", ".."), path)
 		rel = filepath.ToSlash(rel)
-		if reaches.Match(source) && rel != "cmd/nth-agent/mcpcmd.go" && rel != "internal/drive/standin/paper.go" {
+		if reaches.Match(source) && rel != "cmd/nth-agent/mcpcmd.go" && rel != "internal/drive/standin/paper.go" && !strings.HasPrefix(rel, "internal/drive/simulator/") {
 			t.Errorf("%s reaches the code that can stop or clear an app — only `mcp`, which a person's own AI tool starts, may", rel)
 		}
 		if _, ok := asked[rel]; ok {

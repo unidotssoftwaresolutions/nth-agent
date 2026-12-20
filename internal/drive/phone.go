@@ -1,12 +1,12 @@
 // Package drive is what `nth-agent mcp` does to a phone for the AI tool of the person it belongs to: the tools (tools.go), what is done
 // with a phone before and after each action (act.go, look.go), and the record of it (record.go).
 //
-// HOW A PHONE IS REACHED is its platform's driver's to say (driver.go). There is one, Android over adb: android.go, and the files that begin
-// with android_. Every other file here is the same for every platform, and names none.
+// HOW A PHONE IS REACHED is its platform's driver's to say (driver.go). Android over adb is android.go, and the files that begin with android_;
+// the iOS simulators of a Mac are the package simulator. Every other file here is the same for every platform, and names none.
 //
-// WHICH PHONES. Those `connect` would offer: on this computer's cable, or an emulator this account runs on it. Asked again
-// before every action. A phone is claimed on the whole machine while it is driven (state.HoldPhone), so a test `connect` runs
-// and an AI tool never drive one phone together.
+// WHICH PHONES. Those `connect` would offer: on this computer's cable, or an emulator this account runs on it; and, when the AI tool asks for
+// them, the iOS simulators that are open. Asked again before every action. A phone is claimed on the whole machine while it is driven
+// (state.HoldPhone), so a test `connect` runs and an AI tool never drive one phone together.
 package drive
 
 import (
@@ -31,6 +31,7 @@ import (
 // Desk is this computer's phones, as one AI tool may use them.
 type Desk struct {
 	Driver     Driver                                          // how these phones are found, read and touched
+	Also       []Driver                                        // the platforms an AI tool gets only when it asks for them
 	Hold       func(serial string) (release func(), err error) // state.HoldPhone
 	Only       []string                                        // --device; none = every one offered
 	ReadOnly   bool                                            // --read-only
@@ -42,6 +43,7 @@ type Desk struct {
 	Account    Account       // where save_test sends a test
 
 	mu       sync.Mutex
+	meant    Driver // the platform a call that names no phone is about: the one last listed (platform)
 	phones   map[string]*phone
 	listed   int      // lists made so far: each one's ids begin with a letter of its own
 	secrets  []string // values typed as secret, kept in memory only, so none is ever sent back
@@ -60,6 +62,7 @@ type phone struct {
 	only    bool // it was chosen without being named, as the only one there was
 	idle    *time.Timer
 	list    *screen.List // the latest list of its elements, whose ids are good
+	on      Driver       // its platform
 	dev     Device       // its hands and eyes
 }
 
@@ -72,9 +75,34 @@ func sayf(format string, a ...any) error { return trouble{fmt.Sprintf(format, a.
 
 var serialShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:\-]{0,127}$`)
 
-// offered is the phones the AI tool may use now, and the ones it may not with the reason, from a whole probe.
-func (d *Desk) offered(ctx context.Context) ([]inventory.Offerable, inventory.Outcome, error) {
-	o, err := d.Driver.Devices(ctx)
+// platform is the one a call means that names none: the one whose devices the AI tool listed last. Before it listed any it is the Desk's
+// own, unless this AI tool was set up for phones of another one alone.
+func (d *Desk) platform() Driver {
+	if d.meant != nil {
+		return d.meant
+	}
+	if len(d.Only) > 0 {
+		first := d.ownerOf(d.Only[0])
+		if !slices.ContainsFunc(d.Only, func(id string) bool { return d.ownerOf(id) != first }) {
+			return first
+		}
+	}
+	return d.Driver
+}
+
+// ownerOf is the platform a phone with that id would be of.
+func (d *Desk) ownerOf(id string) Driver {
+	for _, other := range d.Also {
+		if other.Owns(id) {
+			return other
+		}
+	}
+	return d.Driver
+}
+
+// offered is the phones of a platform that the AI tool may use now, and the ones it may not with the reason, from a whole probe.
+func (d *Desk) offered(ctx context.Context, on Driver) ([]inventory.Offerable, inventory.Outcome, error) {
+	o, err := on.Devices(ctx)
 	if err != nil {
 		return nil, o, err
 	}
@@ -106,15 +134,14 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 			}
 		}
 	}
-	if serial == "" && len(d.phones) == 1 {
-		for _, p := range d.phones { // the only phone there was when this AI tool began is still the one it means
-			if p.only {
-				serial = p.ID
-			}
-		}
+	on := d.platform()
+	if serial != "" {
+		on = d.ownerOf(serial)
+	} else if used := d.used(on); len(used) == 1 && used[0].only { // the only phone there was when this AI tool began is still the one it means
+		serial = used[0].ID
 	}
 	if serial != "" && (!serialShape.MatchString(serial) || !d.allowed(serial)) {
-		return nil, notOffered(serial)
+		return nil, notOffered(on, serial)
 	}
 	if p := d.phones[serial]; p != nil {
 		p.idle.Stop()
@@ -125,7 +152,7 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 			defer close(asked)
 			_, err = timed(ctx, "offered", func() (string, error) {
 				var err error
-				still, err = d.Driver.StillHere(ctx, serial)
+				still, err = on.StillHere(ctx, serial)
 				return "", err
 			})
 		}()
@@ -142,13 +169,13 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 		}
 		d.letGo(p)
 	}
-	phones, o, err := d.offered(ctx)
+	phones, o, err := d.offered(ctx, on)
 	if err != nil {
 		return nil, err
 	}
 	for _, p := range phones {
 		if p.ID == serial || (serial == "" && len(phones) == 1) {
-			return d.claim(p, serial == "")
+			return d.claim(on, p, serial == "")
 		}
 	}
 	for _, n := range o.Notes() {
@@ -158,26 +185,39 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 	}
 	switch {
 	case serial != "":
-		return nil, notOffered(serial)
+		return nil, notOffered(on, serial)
 	case len(phones) == 0:
-		return nil, trouble{strings.Join(d.notUsable(o), "\n")}
+		return nil, trouble{strings.Join(d.notUsable(on, o), "\n")}
 	}
 	ids := make([]string, len(phones))
 	for i, p := range phones {
 		ids[i] = p.ID + " (" + p.Name() + ")"
 	}
-	return nil, sayf("More than one phone is attached. Say which with device: %s.", strings.Join(ids, ", "))
+	words := on.Words()
+	return nil, sayf("More than one %s is %s. Say which with device: %s.", words.Noun, words.Here, strings.Join(ids, ", "))
 }
 
-func notOffered(serial string) error {
-	return sayf("%q is not a phone offered here, so nothing was done. Call devices to see the ones that are.", clipped(serial, 60))
+// used is the phones of a platform that are in use here.
+func (d *Desk) used(on Driver) []*phone {
+	var used []*phone
+	for _, p := range d.phones {
+		if p.on == on {
+			used = append(used, p)
+		}
+	}
+	return used
+}
+
+func notOffered(on Driver, serial string) error {
+	words := on.Words()
+	return sayf("%q is not a %s offered here, so nothing was done. Call %s to see the ones that are.", clipped(serial, 60), words.Noun, words.List)
 }
 
 func locked(name string) error {
 	return sayf("%s is locked behind its code. Ask the person to unlock it on the phone, then try again.", name)
 }
 
-func (d *Desk) claim(o inventory.Offerable, only bool) (*phone, error) {
+func (d *Desk) claim(on Driver, o inventory.Offerable, only bool) (*phone, error) {
 	if p := d.phones[o.ID]; p != nil {
 		p.Offerable, p.only = o, p.only && only
 		d.keep(p)
@@ -188,9 +228,9 @@ func (d *Desk) claim(o inventory.Offerable, only bool) (*phone, error) {
 		return nil, sayf("%s cannot be used: %s", o.Name(), fullStop(err.Error()))
 	}
 	if err != nil {
-		return nil, sayf("%s is in use: %s, or another AI tool, holds it. Use another phone, or ask the person to stop that one.", o.Name(), command.Line("connect"))
+		return nil, sayf("%s is in use: %s, or another AI tool, holds it. Use another %s, or ask the person to stop that one.", o.Name(), command.Line("connect"), on.Words().Noun)
 	}
-	p := &phone{Offerable: o, release: release, only: only, dev: d.Driver.Open(o)}
+	p := &phone{Offerable: o, release: release, only: only, on: on, dev: on.Open(o)}
 	if d.phones == nil {
 		d.phones = map[string]*phone{}
 	}
@@ -257,19 +297,21 @@ func (d *Desk) late(ctx context.Context, p *phone) error {
 	if err := d.there(ctx, p); err != nil {
 		return err
 	}
-	return sayf("%s is still attached, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. "+
-		"If this goes on, ask the person to restart the phone.", p.Name())
+	words := p.on.Words()
+	return sayf("%s is still %s, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. "+
+		"If this goes on, ask the person to %s.", p.Name(), words.Here, words.Restart)
 }
 
 // there asks the computer, which answers at once, whether p is still attached, and says what to do when it is not.
 func (d *Desk) there(ctx context.Context, p *phone) error {
 	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), stillThereWithin)
 	defer stop()
-	switch still, err := d.Driver.StillHere(ctx, p.ID); {
+	words := p.on.Words()
+	switch still, err := p.on.StillHere(ctx, p.ID); {
 	case err != nil:
-		return sayf("%s did not answer in time, and neither did %s. Check its cable, then call devices.", p.Name(), d.Driver.Words().Program)
+		return sayf("%s did not answer in time, and neither did %s. %s, then call %s.", p.Name(), words.Program, words.Unheard, words.List)
 	case !still:
-		return gone(p.Name())
+		return p.gone()
 	}
 	return nil
 }
@@ -277,8 +319,9 @@ func (d *Desk) there(ctx context.Context, p *phone) error {
 // stillThereWithin bounds that question, which the computer answers at once.
 const stillThereWithin = 5 * time.Second
 
-func gone(name string) error {
-	return sayf("%s is no longer attached. Ask the person to check the cable, then call devices.", name)
+func (p *phone) gone() error {
+	words := p.on.Words()
+	return sayf("%s is no longer %s. Ask the person to %s, then call %s.", p.Name(), words.Here, words.Back, words.List)
 }
 
 // inWords is something p did not do, in the words the AI tool is given. What the platform knows of it goes before what the device said.
@@ -293,8 +336,8 @@ func (d *Desk) inWords(ctx context.Context, p *phone, err error) error {
 	if !refused && errors.Is(err, context.DeadlineExceeded) {
 		return d.late(ctx, p)
 	}
-	if known := d.Driver.Explain(name, err); errors.Is(known, ErrGone) {
-		return gone(name)
+	if known := p.on.Explain(name, err); errors.Is(known, ErrGone) {
+		return p.gone()
 	} else if known != nil {
 		return known
 	}

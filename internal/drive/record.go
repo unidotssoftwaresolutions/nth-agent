@@ -139,8 +139,8 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	if a == nil || a.p == nil {
 		return ans
 	}
-	device := d.Driver.Logged(a.p.Offerable)
-	device.Platform = d.Driver.Platform()
+	device := a.p.on.Logged(a.p.Offerable)
+	device.Platform = a.p.on.Platform()
 	e := sessionlog.Entry{At: a.began.UTC(), TookMs: d.Now().Sub(a.began).Milliseconds(), Tool: a.tool, Arguments: d.keptArgs(a.args), OK: !ans.Failed,
 		Device: &device, Told: a.told}
 	if ans.Failed || e.Told == "" {

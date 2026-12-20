@@ -53,6 +53,11 @@ func timed(ctx context.Context, what string, ask func() (string, error)) (string
 	return out, err
 }
 
+// Timed is timed, for a driver in a package of its own.
+func Timed(ctx context.Context, what string, ask func() (string, error)) (string, error) {
+	return timed(ctx, what, ask)
+}
+
 // entriesMost bounds what one call keeps.
 const entriesMost = 24
 

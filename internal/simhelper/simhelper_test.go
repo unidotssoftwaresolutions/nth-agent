@@ -250,10 +250,10 @@ func TestTwoDeathsStopAndSaySo(t *testing.T) {
 	mac.did("build", "install", "launch", "terminate", "launch", "terminate", "uninstall")
 }
 
-// The limit is 20 seconds, and it is held here with a shorter one: a helper that lives and never answers is ended, twice.
+// The limit is 90 seconds, and it is held here with a shorter one: a helper that lives and never answers is ended, twice.
 func TestAHelperThatNeverAnswersIsEndedAtTheLimit(t *testing.T) {
-	if on := thisComputer(); on.patience != 20*time.Second {
-		t.Fatalf("a start has %s, and must have 20 seconds", on.patience)
+	if on := thisComputer(); on.patience != 90*time.Second {
+		t.Fatalf("a start has %s, and must have 90 seconds", on.patience)
 	}
 	h, mac := helperOn(t, "silent")
 	h.on.patience = 700 * time.Millisecond
@@ -428,7 +428,7 @@ func TestABuildThatFailsLeavesNothingAndIsTriedAgain(t *testing.T) {
 	if err.Error() != "Your Xcode could not build the helper app. Open Xcode once, accept anything it asks, then ask again." {
 		t.Errorf("it says %q", err)
 	}
-	if entries, _ := os.ReadDir(h.folder); len(entries) != 1 || entries[0].Name() != "lock" {
+	if entries, _ := os.ReadDir(h.folder); len(entries) != 2 || entries[0].Name() != "lock" || entries[1].Name() != failure {
 		t.Errorf("a failed build left %v", entries)
 	}
 	mac.buildErr = ""

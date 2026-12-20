@@ -201,7 +201,7 @@ func (n *Node) role() string {
 		return "field"
 	case n.classHas("CheckBox"):
 		return "checkbox"
-	case n.classHas("Switch", "ToggleButton"):
+	case n.classHas("Switch", "ToggleButton") || n.isApple("Toggle"):
 		return "switch"
 	case n.classHas("RadioButton"):
 		return "radio"
@@ -209,6 +209,12 @@ func (n *Node) role() string {
 		return "slider"
 	case n.classHas("Spinner"):
 		return "dropdown"
+	case n.isApple("PickerWheel"):
+		return "picker"
+	case n.isApple("Link"):
+		return "link"
+	case n.isApple("Icon"):
+		return "icon"
 	case n.Scrolls():
 		if n.classHas("Horizontal") {
 			return "sideways list"
@@ -225,7 +231,7 @@ func (n *Node) state() string {
 	var s []string
 	if n.Checked {
 		s = append(s, "on")
-	} else if n.classHas("CheckBox", "Switch", "ToggleButton") {
+	} else if n.classHas("CheckBox", "Switch", "ToggleButton") || n.isApple("Toggle") {
 		s = append(s, "off")
 	}
 	if n.Chosen {
@@ -261,11 +267,14 @@ func (i Item) Line(mask func(string) string) string {
 	return b.String()
 }
 
-// Contents is what a field holds, in the words of the list. A password's is never said.
+// Contents is what a field holds, in the words of the list. A password's is never said. An iPhone gives it as dots, one for each character, and
+// is told as four whatever it holds: how long it is stays untold too.
 func (n *Node) Contents(mask func(string) string) string {
 	switch {
 	case n.Text == "":
 		return "empty"
+	case n.isApple("SecureTextField"):
+		return `= "••••"`
 	case n.Password:
 		return "filled"
 	}

@@ -11,11 +11,12 @@ import (
 	"testing"
 )
 
-// The files of this package are of two kinds: android.go and android_*.go are the driver for Android, and every other is for all platforms.
+// The files of this package are of two kinds: android.go and android_*.go are the driver for Android, and every other is for all platforms. The
+// driver for iOS simulators is a package of its own (simulator/), which imports this one, so nothing here can use it.
 
 // SHARED CODE KNOWS NO PLATFORM. It neither names one nor one of its programs, and uses nothing that is declared in a driver's files: what it
-// needs of a phone it asks through Driver and Device. The list of tools and Instructions are excepted. They are one text for every platform,
-// which an AI tool reads before there is a phone, and their words are Android's as long as Android is the one there is.
+// needs of a phone it asks through Driver and Device. The list of tools and Instructions are excepted. They are read by an AI tool
+// before there is a phone, so they say which platforms there are.
 func TestSharedCodeNamesNoPlatform(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -58,7 +59,8 @@ func TestSharedCodeNamesNoPlatform(t *testing.T) {
 	if len(shared) < 8 || !drivers["Android"] || !drivers["droid"] || !drivers["photographed"] {
 		t.Fatalf("this test no longer finds the two kinds of files: %d shared, %d names of a driver's", len(shared), len(drivers))
 	}
-	platform := regexp.MustCompile(`(?i)android|(^|[^a-z])adb([^a-z]|$)|uiautomator|dumpsys|logcat|screencap|keyevent|\.apk|package name|usb debugging`)
+	platform := regexp.MustCompile(`(?i)android|(^|[^a-z])adb([^a-z]|$)|uiautomator|dumpsys|logcat|screencap|keyevent|\.apk|package name|usb debugging|` +
+		`(^|[^a-z])ios([^a-z]|$)|iphone|ipad|simulator|simctl|xcode|springboard|webdriveragent|xcui|bundle id`)
 	excepted := 0
 	for path, file := range shared {
 		ast.Inspect(file, func(n ast.Node) bool {

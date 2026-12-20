@@ -21,27 +21,40 @@ type system struct {
 	patience time.Duration
 	xcode    func(context.Context) (xcode, error)
 	run      func(ctx context.Context, env []string, program string, args ...string) ([]byte, error)
-	alive    func(pid int) bool
+	// read is run for an answer that is read: without the remarks a tool makes beside it.
+	read  func(ctx context.Context, env []string, program string, args ...string) ([]byte, error)
+	alive func(pid int) bool
 }
 
 func thisComputer() system {
 	return system{goos: runtime.GOOS, arch: processor(), source: source(), patience: startPatience,
-		xcode: xcodeHere, run: run, alive: alive}
+		xcode: xcodeHere, run: run, read: read, alive: alive}
 }
 
-// run runs one of Apple's tools with env alone, and answers what it printed. A tool that fails is named by its last words.
+// run runs one of Apple's tools with env alone, and answers all it printed. A tool that fails is named by its last words.
 func run(ctx context.Context, env []string, program string, args ...string) ([]byte, error) {
+	var said bytes.Buffer
+	err := runInto(ctx, &said, &said, env, program, args...)
+	return said.Bytes(), err
+}
+
+func read(ctx context.Context, env []string, program string, args ...string) ([]byte, error) {
+	var said, remarks bytes.Buffer
+	err := runInto(ctx, &said, &remarks, env, program, args...)
+	return said.Bytes(), err
+}
+
+func runInto(ctx context.Context, said, remarks *bytes.Buffer, env []string, program string, args ...string) error {
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Env = env
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) } // xcodebuild ends its own children when asked
 	cmd.WaitDelay = 3 * time.Second                                       // then it is killed
-	var said bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &said, &said
+	cmd.Stdout, cmd.Stderr = said, remarks
 	err := cmd.Run()
-	if words := strings.TrimSpace(said.String()); err != nil && words != "" {
+	if words := strings.TrimSpace(remarks.String()); err != nil && words != "" {
 		err = errors.New(words[strings.LastIndexByte(words, '\n')+1:])
 	}
-	return said.Bytes(), err
+	return err
 }
 
 func xcodeHere(ctx context.Context) (xcode, error) {
