@@ -142,6 +142,13 @@
 
 @end
 
+#else
+
+/** nth-agent: "true" on the element the keyboard types into; nothing is written on any other. */
+@interface FBKeyboardFocusAttribute : FBElementAttribute
+
+@end
+
 #endif
 
 const static char *_UTF8Encoding = "UTF-8";
@@ -688,6 +695,8 @@ static NSString *const FBAbstractMethodInvocationException = @"AbstractMethodInv
            FBAccessibleAttribute.class,
 #if TARGET_OS_TV
            FBFocusedAttribute.class,
+#else
+           FBKeyboardFocusAttribute.class,
 #endif
            FBXAttribute.class,
            FBYAttribute.class,
@@ -822,6 +831,22 @@ static NSString *const FBAbstractMethodInvocationException = @"AbstractMethodInv
 + (NSString *)valueForElement:(id<FBElement>)element
 {
   return FBBoolToString(element.wdFocused);
+}
+
+@end
+
+#else
+
+@implementation FBKeyboardFocusAttribute
+
++ (NSString *)name
+{
+  return @"focused";
+}
+
++ (NSString *)valueForElement:(id<FBElement>)element
+{
+  return [(NSObject *)element isKindOfClass:FBXCElementSnapshotWrapper.class] && ((FBXCElementSnapshotWrapper *)element).hasKeyboardFocus ? @"true" : nil;
 }
 
 @end

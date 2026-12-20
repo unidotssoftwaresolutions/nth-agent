@@ -336,16 +336,51 @@ func TestTheChecksLastPageIsAnsweredByItsOwnProxyAndNeverSent(t *testing.T) {
 // mcpcmd.go may import its package. The stand-in platform of that package's tests imports it too; it touches no phone, and is in no program
 // (TestOnlyTestsHoldAStandInPlatform). The driver of the iOS simulators does too, being a driver, and is held the same: only mcpcmd.go may
 // import it.
+//
+// AMENDED (NTH_AGENT_MCP_M3 round 4): on a simulator, the same three are in internal/drive/simulator/touch.go, held the same way, and
+// iOS's spellings are held too. The one other place that may spell them is internal/simhelper, and only on a line that names the
+// helper's own bundle id: it ends and removes the agent's own helper app, never an app of the person's.
 func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
-	asked := map[string]bool{"internal/drive/android_touch.go": false, "internal/drive/fakephone/fakephone.go": false} // the second is a test's stand-in phone
+	asked := map[string]bool{"internal/drive/android_touch.go": false, "internal/drive/fakephone/fakephone.go": false, // the second is a test's stand-in phone
+		"internal/drive/simulator/touch.go": false}
 	reaches := regexp.MustCompile(`"github\.com/unidotssoftwaresolutions/nth-agent/internal/drive(/simulator)?"`)
 	forbidden := regexp.MustCompile(`(?i)force-stop|forcestop|"pm"\s*,\s*"clear"|\bpm\s+clear\b|"am"\s*,\s*"kill|\bam\s+kill\b|"kill(-all)?"|killall|clear-data`)
+	// iOS's: simctl's, as a call or a command line, and the helper's own way to end an app.
+	forbiddenIOS := regexp.MustCompile(`(?i)simctl\([^)\n]*"(terminate|uninstall|erase|privacy)"|"simctl"\s*,\s*"(terminate|uninstall|erase|privacy)"|` +
+		`\bsimctl\s+(terminate|uninstall|erase|privacy)\b|--terminate-running-process|/wda/apps/(terminate|remove)`)
 	// INSTRUMENT GUARD: the pattern sees each spelling it claims to forbid.
 	for _, planted := range []string{`"shell", "am", "force-stop", "com.android.chrome"`, `"shell", "pm", "clear", "com.android.chrome"`,
 		`adb shell pm clear com.sec.android.app.sbrowser`, `"am", "kill", "com.android.chrome"`, `am kill-all`} {
 		if !forbidden.MatchString(planted) {
 			t.Fatalf("the seal does not see %q", planted)
 		}
+	}
+	for _, planted := range []string{`h.simctl(ctx, "stop", "terminate", udid, app)`, `h.Mac.Simctl(ctx, "uninstall", udid, app)`,
+		`exec.Command("xcrun", "simctl", "privacy", udid, "reset", "all", app)`, `xcrun simctl erase all`, `Simctl(ctx, "erase", udid)`,
+		`"launch", "--terminate-running-process", udid, app`, `run.Ask(ctx, "POST", "/wda/apps/terminate", app)`} {
+		if !forbiddenIOS.MatchString(planted) {
+			t.Fatalf("the seal does not see %q", planted)
+		}
+	}
+	for _, words := range []string{`{name: "uninstall", title: "Uninstall an app"`, `"uninstall": {"an uninstall", "uninstalls"}`, `s.delay(ctx, "terminate")`} {
+		if forbiddenIOS.MatchString(words) {
+			t.Fatalf("the seal takes %q for a stop", words)
+		}
+	}
+	ownHelperOnly := func(rel string, source []byte) (where string) { // the first line of the helper's package that ends or removes another app
+		if !strings.HasPrefix(rel, "internal/simhelper/") {
+			return ""
+		}
+		for line := range strings.Lines(string(source)) {
+			if forbiddenIOS.MatchString(line) && !strings.Contains(line, "BundleID") {
+				return strings.TrimSpace(line)
+			}
+		}
+		return ""
+	}
+	if ownHelperOnly("internal/simhelper/x.go", []byte("h.Simctl(ctx, \"terminate\", sim.UDID, BundleID)\n")) != "" ||
+		ownHelperOnly("internal/simhelper/x.go", []byte("h.Simctl(ctx, \"terminate\", sim.UDID, app)\n")) == "" {
+		t.Fatal("the helper's exception is not as it is said")
 	}
 	scanned := 0
 	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, entry os.DirEntry, err error) error {
@@ -372,11 +407,18 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 			t.Errorf("%s reaches the code that can stop or clear an app — only `mcp`, which a person's own AI tool starts, may", rel)
 		}
 		if _, ok := asked[rel]; ok {
-			asked[rel] = forbidden.Match(source)
+			asked[rel] = forbidden.Match(source) || forbiddenIOS.Match(source)
 			return nil
 		}
 		if loc := forbidden.FindIndex(source); loc != nil {
 			t.Errorf("%s says %q — this agent never stops, clears or kills an app on the customer's phone", path, source[loc[0]:loc[1]])
+		}
+		if strings.HasPrefix(rel, "internal/simhelper/") {
+			if line := ownHelperOnly(rel, source); line != "" {
+				t.Errorf("%s says %q — the helper's package ends and removes its own helper app, and nothing else", path, line)
+			}
+		} else if loc := forbiddenIOS.FindIndex(source); loc != nil {
+			t.Errorf("%s says %q — this agent never stops, clears or removes an app on a simulator", path, source[loc[0]:loc[1]])
 		}
 		return nil
 	})

@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -55,6 +56,18 @@ type aMac struct {
 	typing     string // what a picture shows besides the screen: it changes with every one when set
 	did        []string
 	helper     *anApp
+	locked     bool   // the simulator's screen is locked
+	next       string // the page an act leads to, if it changes the screen
+	opens      string // the page an app shows when it is opened
+	typed      string // what the helper typed, as a field would hold it
+	slow       bool   // a finger never comes back
+}
+
+// turn is an act's: the screen turns to the page set for it.
+func (m *aMac) turn() {
+	if m.next != "" {
+		m.page, m.next = m.next, ""
+	}
 }
 
 func (m *aMac) done(what string) { m.did = append(m.did, what) }
@@ -149,6 +162,25 @@ func (m *aMac) Simctl(_ context.Context, args ...string) ([]byte, error) {
 	case args[0] == "spawn" && args[2] == "log":
 		m.done(args[len(args)-1])
 		return []byte(m.log), nil
+	case args[0] == "launch":
+		m.done("launch " + args[2])
+		if !slices.Contains(m.running, args[2]) {
+			m.running = append(m.running, args[2])
+		}
+		if m.opens != "" {
+			m.page = m.opens
+		}
+		return []byte(args[2] + ": 4300\n"), nil
+	case args[0] == "terminate":
+		m.done("terminate " + args[2])
+		m.running = slices.DeleteFunc(m.running, func(app string) bool { return app == args[2] })
+		return nil, nil
+	case args[0] == "install":
+		m.done("install " + filepath.Base(args[2]))
+		return nil, nil
+	case args[0] == "uninstall":
+		m.done("uninstall " + args[2])
+		return nil, nil
 	}
 	m.t.Errorf("simctl was told %v", args)
 	return nil, errors.New("no such thing")
@@ -173,11 +205,33 @@ func (a *anApp) LetGo(context.Context) error {
 	return nil
 }
 
-func (a *anApp) Ask(_ context.Context, method, path string, _ io.Reader) (*http.Response, error) {
+func (a *anApp) Ask(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
 	select {
 	case <-a.died:
 		return nil, errors.New("connection refused")
 	default:
+	}
+	var asked struct {
+		Value   []string `json:"value"`
+		Actions []struct {
+			Actions []struct {
+				Type     string
+				Duration int
+				X, Y     float64
+			}
+		}
+	}
+	if body != nil {
+		if err := json.NewDecoder(body).Decode(&asked); err != nil {
+			a.on.t.Errorf("the helper was sent %v", err)
+		}
+	}
+	a.on.mu.Lock()
+	slow := a.on.slow
+	a.on.mu.Unlock()
+	if slow && path == "/session/S/actions" {
+		<-ctx.Done()
+		return nil, ctx.Err()
 	}
 	a.on.mu.Lock()
 	defer a.on.mu.Unlock()
@@ -186,7 +240,33 @@ func (a *anApp) Ask(_ context.Context, method, path string, _ io.Reader) (*http.
 		return &http.Response{StatusCode: code, Body: io.NopCloser(bytes.NewReader(b))}, err
 	}
 	switch {
-	case method == http.MethodPost:
+	case path == lockedPath:
+		return says(200, map[string]any{"value": a.on.locked})
+	case method == http.MethodPost && path == "/session/S/actions":
+		a.on.done(finger(asked.Actions[0].Actions))
+		a.on.turn()
+		return says(200, map[string]any{"value": nil})
+	case method == http.MethodPost && path == "/session/S/wda/keys":
+		for _, r := range strings.Join(asked.Value, "") {
+			switch r {
+			case '\b', '\x7f':
+				if typed := []rune(a.on.typed); len(typed) > 0 && r == '\b' {
+					a.on.typed = string(typed[:len(typed)-1])
+				}
+			case '\n':
+				a.on.done("enter")
+			default:
+				a.on.typed += string(r)
+			}
+		}
+		a.on.done("keys")
+		a.on.turn()
+		return says(200, map[string]any{"value": nil})
+	case method == http.MethodPost && path == "/wda/homescreen":
+		a.on.done("home")
+		a.on.page = homeScreen
+		return says(200, map[string]any{"value": nil})
+	case method == http.MethodPost && (path == "/session" || path == "/session/S/appium/settings"):
 		return says(200, map[string]any{"value": nil, "sessionId": "S"})
 	case path == picture:
 		img := image.NewRGBA(image.Rect(0, 0, 1206, 2622))
@@ -206,6 +286,31 @@ func (a *anApp) Ask(_ context.Context, method, path string, _ io.Reader) (*http.
 	}
 	a.on.t.Errorf("the helper was asked %s %s", method, path)
 	return nil, errors.New("no such thing")
+}
+
+// finger is a touch as a person would say it, in points.
+func finger(path []struct {
+	Type     string
+	Duration int
+	X, Y     float64
+}) string {
+	var at []string
+	held := 0
+	for _, step := range path {
+		switch step.Type {
+		case "pointerMove":
+			at = append(at, fmt.Sprintf("%g,%g", step.X, step.Y))
+		case "pause":
+			held = step.Duration
+		}
+	}
+	switch {
+	case len(at) == 2:
+		return "swipe " + at[0] + " to " + at[1]
+	case held >= 1000:
+		return "long press " + at[0]
+	}
+	return "tap " + at[0]
 }
 
 // page is a screen of app's as the helper tells it.

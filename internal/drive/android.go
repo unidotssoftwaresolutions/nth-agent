@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"io/fs"
 	"regexp"
 	"runtime"
 	"slices"
@@ -57,7 +58,7 @@ var (
 func (a *Android) Platform() string { return "Android" }
 
 func (a *Android) Words() Words {
-	return Words{AppID: "package name", InstallFile: ".apk", Program: "adb", NoDevice: android.NoPhone,
+	return Words{AppID: "package name", Program: "adb", NoDevice: android.NoPhone,
 		NotFound: "Plug it in with a USB cable and turn on USB debugging on it, then ask again.",
 		Kind:     Phones}
 }
@@ -97,6 +98,9 @@ func (a *Android) Open(o inventory.Offerable) Device { return a.open(o) }
 func (a *Android) open(o inventory.Offerable) *droid { return &droid{on: a, serial: o.ID} }
 
 func (a *Android) IsApp(app string) bool { return appShape.MatchString(app) }
+
+// Installable: an app is installed from an .apk file.
+func (a *Android) Installable(path string) (fs.FileInfo, error) { return InstallableFile(path, ".apk") }
 
 func (a *Android) Untypable(text string) rune { return unTypable(text) }
 

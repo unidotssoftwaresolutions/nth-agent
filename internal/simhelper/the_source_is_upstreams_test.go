@@ -172,7 +172,7 @@ func TestTheSourceIsCleanAndUpstreams(t *testing.T) {
 		t.Fatalf("WebDriverAgent/ is not upstream's clean source:\n  %s", strings.Join(problems, "\n  "))
 	}
 	for name, file := range upstream(t) {
-		if file.state != "same" && !slices.Contains([]string{"WebDriverAgentLib/Routing/FBWebServer.m",
+		if file.state != "same" && !slices.Contains([]string{"WebDriverAgentLib/Routing/FBWebServer.m", "WebDriverAgentLib/Utilities/FBXPath.m",
 			"WebDriverAgent.xcodeproj/project.pbxproj", "WebDriverAgent.xcodeproj/xcshareddata/xcschemes/WebDriverAgentRunner.xcscheme"}, name) {
 			t.Errorf("%s is marked as changed: say what changed in CHANGES.md and in changes.patch, and name it here", name)
 		}
@@ -251,8 +251,8 @@ func TestThePatchIsAllThatChanged(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(named) != 2 {
-		t.Fatalf("the patch names %v; it is for the web server and the scheme", named)
+	if len(named) != 3 {
+		t.Fatalf("the patch names %v; it is for the web server, the scheme and the field that has the focus", named)
 	}
 	apply := exec.Command("git", "-c", "core.autocrlf=false", "apply", "--reverse", patch)
 	apply.Dir = work
@@ -286,6 +286,19 @@ func TestTheServerIsClosedInTheSource(t *testing.T) {
 	for _, never := range []string{`[self initScreenshotsBroadcaster]`, `Access-Control-Allow`} {
 		if strings.Contains(server, never) {
 			t.Errorf("FBWebServer.m says %s", never)
+		}
+	}
+}
+
+// The field the keyboard types into is told, on iOS, and nothing is told of any other element.
+func TestTheFocusedFieldIsToldInTheSource(t *testing.T) {
+	data, err := os.ReadFile("WebDriverAgent/WebDriverAgentLib/Utilities/FBXPath.m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, must := range []string{`@interface FBKeyboardFocusAttribute`, `FBKeyboardFocusAttribute.class,`, `return @"focused";`, `.hasKeyboardFocus ? @"true" : nil;`} {
+		if !strings.Contains(string(data), must) {
+			t.Errorf("FBXPath.m does not say %s", must)
 		}
 	}
 }

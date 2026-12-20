@@ -93,6 +93,7 @@ type hand struct {
 	mu       sync.Mutex
 	starting *job // the start under way, or one that ended and nobody was told of
 	run      Helper
+	session  string // the helper's session, which a touch is sent through
 	notice   *drive.Notice
 }
 
@@ -180,8 +181,9 @@ func (h *hand) start(building *job) *job {
 			}
 		}
 		run, err := h.on.Mac.Start(h.life, h.sim)
+		session := ""
 		if err == nil {
-			err = h.quicken(run)
+			session, err = h.quicken(run)
 			if err != nil {
 				_ = run.LetGo(h.life)
 			}
@@ -196,7 +198,7 @@ func (h *hand) start(building *job) *job {
 		notice := &drive.Notice{What: "Starting the helper sent the simulator to its Home Screen.", App: h.stillRunning()}
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		h.run, h.notice = run, notice
+		h.run, h.session, h.notice = run, session, notice
 	}()
 	return j
 }

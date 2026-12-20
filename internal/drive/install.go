@@ -47,13 +47,9 @@ func (in *installing) of(path string, file fs.FileInfo) bool {
 func (d *Desk) install(ctx context.Context, g given) mcp.Answer {
 	path := g.text("path")
 	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		kind := p.on.Words().InstallFile
-		if !filepath.IsAbs(path) {
-			return mcp.Answer{}, sayf("Give the whole path of the %s file, from the root of the disk.", kind)
-		}
-		file, err := os.Stat(path)
-		if err != nil || !file.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(path), kind) {
-			return mcp.Answer{}, sayf("There is no %s file at %s on this computer.", kind, clipped(path, 200))
+		file, err := p.on.Installable(path)
+		if err != nil {
+			return mcp.Answer{}, err
 		}
 		var in *installing
 		for _, one := range d.installs {
@@ -88,6 +84,21 @@ func (d *Desk) install(ctx context.Context, g given) mcp.Answer {
 		return changed(p, in.err, "Installed "+filepath.Base(path))
 	})
 }
+
+// InstallableFile is Driver.Installable for a platform whose apps are installed from one file, whose name ends so (".apk").
+func InstallableFile(path, ending string) (fs.FileInfo, error) {
+	if !filepath.IsAbs(path) {
+		return nil, sayf("Give the whole path of the %s file, from the root of the disk.", ending)
+	}
+	file, err := os.Stat(path)
+	if err != nil || !file.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(path), ending) {
+		return nil, sayf("There is no %s file at %s on this computer.", ending, clipped(path, 200))
+	}
+	return file, nil
+}
+
+// Clipped is a text cut to at most most characters, with an ellipsis where it was cut.
+func Clipped(s string, most int) string { return clipped(s, most) }
 
 // mayAsk is what the AI tool repeats to the person. Whether the phone asks is not known: a big app on a slow cable takes long too.
 func mayAsk(p *phone, in *installing) error {

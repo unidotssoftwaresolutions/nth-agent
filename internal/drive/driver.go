@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"io/fs"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
@@ -43,6 +44,9 @@ type Driver interface {
 
 	// IsApp says whether app has the shape of an app's id. Only an id that has it is given to a Device.
 	IsApp(app string) bool
+	// Installable says why the app at path, which may be any path the AI tool gave, cannot be installed, in words (Sayf). When it can be,
+	// it gives the file that changes whenever the app is built again, so that an install of an older build is never taken for this one.
+	Installable(path string) (fs.FileInfo, error)
 	// Untypable is the first character of a text this platform has no key for, 0 when it can type them all.
 	Untypable(text string) rune
 	// Explain is an error of this driver's about the device name, in words (Sayf), or ErrGone; nil when it knows nothing better than the
@@ -52,13 +56,13 @@ type Driver interface {
 
 // Words is what a platform calls things.
 type Words struct {
-	AppID       string // what an app's id is called: "package name"
-	InstallFile string // the ending of a file an app is installed from: ".apk"
-	Program     string // the program its devices are reached through: "adb"
-	NoDevice    string // what to do when no device is found at all
-	NotFound    string // what to do when the one device this AI tool was set up for is not
-	// LookOnly is what a tool that touches answers, on a platform that can only be looked at; "" on one that can be touched.
-	LookOnly string
+	AppID    string // what an app's id is called: "package name"
+	Program  string // the program its devices are reached through: "adb"
+	NoDevice string // what to do when no device is found at all
+	NotFound string // what to do when the one device this AI tool was set up for is not
+	// Late is what is said of a device that answered too late, with %s for its name; Held, of one another program holds, with %s for its
+	// name and then for the command that may hold it. "" keeps the sentences every platform had first.
+	Late, Held string
 	Kind
 }
 

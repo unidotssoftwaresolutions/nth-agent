@@ -18,6 +18,11 @@ nth-agent builds it on your Mac, with your Xcode, for an iOS simulator. Nothing 
 4. No `Access-Control` header is sent, so a browser lets no web page read an answer.
 5. The stop address waits 0.3 seconds before it stops. Stopping at once crashed, because the answer was still being written.
 
+## Changed in `WebDriverAgentLib/Utilities/FBXPath.m`
+
+- On iOS, the element the keyboard types into is written with `focused="true"` in the page source; no other element is
+  given the attribute. Upstream writes `focused` only on tvOS, where it means something else.
+
 ## Changed in the project
 
 - Only the two targets a simulator needs are left, `WebDriverAgentRunner` and `WebDriverAgentLib`, and one scheme. Left

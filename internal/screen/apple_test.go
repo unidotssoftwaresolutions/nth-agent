@@ -81,6 +81,10 @@ func TestApplesControlsAreToldByWhatTheyAre(t *testing.T) {
 		{"a list's scroll bar", kind("Table", at, kind("Other", `label="Barre de défilement" traits="Adjustable" x="80" y="10" width="30" height="40"`, "")), `a1 list 13,13,141,64`},
 		{"what the keyboard covers", kind("Button", `label="Under it" x="10" y="700" width="100" height="40"`, "") + kind("Button", `label="Over it"`+at, "") +
 			kind("Keyboard", `x="0" y="500" width="400" height="250"`, kind("Key", `label="q" x="0" y="500" width="30" height="40"`, "")), `a1 button "Over it" 13,13,141,64`},
+		{"the field the keyboard types into", kind("TextField", `label="" value="ada" placeholderValue="Email" focused="true"`+at, ""), `a1 field "Email" = "ada" focused 13,13,141,64`},
+		{"a row half beyond its list", kind("Table", `x="10" y="10" width="100" height="100"`, kind("Cell", `label="Tray 9" x="10" y="90" width="100" height="40"`, "")),
+			`a1 list 13,13,141,141` + "\n" + `a2 item "Tray 9" 13,115,141,141`},
+		{"a row all beyond it", kind("Table", `x="10" y="10" width="100" height="100"`, kind("Cell", `label="Tray 9" x="10" y="120" width="100" height="40"`, "")), `a1 list 13,13,141,141`},
 		{"an icon of another page", kind("Icon", `label="Maps" x="0" y="0" width="0" height="0"`, "") + kind("Icon", `label="Files"`+at, ""), `a1 icon "Files" 13,13,141,64`},
 	} {
 		if got := appleScreen(t, c.in).Describe(ScaleOf(800, 1600), "a", nil).Text("", nil); got != c.want {
@@ -104,6 +108,38 @@ func TestAnAndroidClassIsNotApples(t *testing.T) {
 		n := &Node{Class: class}
 		if n.Editable() || n.Scrolls() || n.Control() || n.Changes() || n.role() != "item" {
 			t.Errorf("%s is taken for one of Apple's", class)
+		}
+	}
+}
+
+// A bar of iOS's is drawn over the list that goes on beneath it, and takes every touch there: what is under it is reached below it, or not at all.
+func TestABarCoversTheListBeneathIt(t *testing.T) {
+	tree := appleScreen(t, kind("NavigationBar", `name="Shop" x="0" y="0" width="400" height="100"`, kind("Button", `name="BackButton" label="Back" x="0" y="20" width="60" height="60"`, ""))+
+		kind("Table", `x="0" y="0" width="400" height="800"`,
+			kind("Cell", `label="Under" x="0" y="20" width="400" height="60"`, "")+
+				kind("Cell", `label="Half" x="0" y="80" width="400" height="60"`, "")+
+				kind("Cell", `label="Free" x="0" y="300" width="400" height="60"`, ""))+
+		kind("TabBar", `x="0" y="740" width="400" height="60"`, kind("Button", `label="Cart" x="0" y="740" width="100" height="60"`, "")))
+	s := ScaleOf(800, 1600)
+	for _, c := range []struct {
+		label   string
+		covered bool
+		y1, y2  int // where it may be touched, in pixels
+	}{
+		{"Under", true, 0, 0}, {"Half", false, 200, 280}, {"Free", false, 600, 720}, {"Back", false, 40, 160}, {"Cart", false, 1480, 1600},
+	} {
+		var n *Node
+		for _, one := range tree.Nodes {
+			if one.Text == c.label || one.Desc == c.label {
+				n = one
+			}
+		}
+		if n == nil {
+			t.Fatalf("no %s", c.label)
+		}
+		x, y, covered := tree.Reach(n, s)
+		if covered != c.covered || !covered && (y < c.y1 || y >= c.y2 || x < 0 || x >= 800) {
+			t.Errorf("%s: %d,%d covered %v", c.label, x, y, covered)
 		}
 	}
 }

@@ -191,12 +191,35 @@ func (t *Tree) Reach(n *Node, s Scale) (x, y int, covered bool) {
 		box = box.Within(Box{0, 0, s.Width, s.Height})
 	}
 	family := n.family()
+	var bar *Node // the bar n is in, which is drawn over all that stands beside it
+	for p := n; p != nil && bar == nil; p = p.Parent {
+		if p.Over {
+			bar = p
+		}
+	}
+	beside := func(o *Node) bool { // o stands beside bar, under it
+		if bar == nil || bar.Parent == nil {
+			return false
+		}
+		inBar, byBar := false, false
+		for p := o; p != nil; p = p.Parent {
+			inBar = inBar || p == bar
+			byBar = byBar || p == bar.Parent
+		}
+		return byBar && !inBar
+	}
 	cx, cy := box.Center()
 	qx, qy := box.Width()/4, box.Height()/4
 	for _, at := range [][2]int{{cx, cy}, {box.X1 + qx, box.Y1 + qy}, {box.X2 - qx, box.Y1 + qy}, {box.X1 + qx, box.Y2 - qy}, {box.X2 - qx, box.Y2 - qy}} {
 		free := true
 		for _, o := range t.Nodes[n.Index:] { // what is later in the tree is drawn over what is earlier
-			if !family[o] && !o.Box.Empty() && (o.Clickable || o.Editable() || o.Control()) && o.Box.Holds(at[0], at[1]) {
+			if !family[o] && !o.Box.Empty() && (o.Clickable || o.Editable() || o.Control()) && o.Box.Holds(at[0], at[1]) && !beside(o) {
+				free = false
+				break
+			}
+		}
+		for _, o := range t.Nodes { // and a bar over what stands beside it, wherever it is in the tree
+			if free && o.Over && !family[o] && o.Parent != nil && family[o.Parent] && o.Box.Holds(at[0], at[1]) {
 				free = false
 				break
 			}

@@ -227,6 +227,9 @@ func (d *Desk) claim(on Driver, o inventory.Offerable, only bool) (*phone, error
 	if err != nil && !errors.Is(err, state.ErrPhoneHeld) {
 		return nil, sayf("%s cannot be used: %s", o.Name(), fullStop(err.Error()))
 	}
+	if held := on.Words().Held; err != nil && held != "" {
+		return nil, sayf(held, o.Name(), command.Line("connect"))
+	}
 	if err != nil {
 		return nil, sayf("%s is in use: %s, or another AI tool, holds it. Use another %s, or ask the person to stop that one.", o.Name(), command.Line("connect"), on.Words().Noun)
 	}
@@ -298,6 +301,9 @@ func (d *Desk) late(ctx context.Context, p *phone) error {
 		return err
 	}
 	words := p.on.Words()
+	if words.Late != "" {
+		return sayf(words.Late, p.Name())
+	}
 	return sayf("%s is still %s, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. "+
 		"If this goes on, ask the person to %s.", p.Name(), words.Here, words.Restart)
 }

@@ -105,3 +105,53 @@ index 29a2e16..921df12 100644
    }];
  
    [self registerRouteHandlers:@[FBUnknownCommands.class]];
+diff --git a/WebDriverAgentLib/Utilities/FBXPath.m b/WebDriverAgentLib/Utilities/FBXPath.m
+index 18f01a3..edc1a5d 100644
+--- a/WebDriverAgentLib/Utilities/FBXPath.m
++++ b/WebDriverAgentLib/Utilities/FBXPath.m
+@@ -142,6 +142,13 @@
+ 
+ @end
+ 
++#else
++
++/** nth-agent: "true" on the element the keyboard types into; nothing is written on any other. */
++@interface FBKeyboardFocusAttribute : FBElementAttribute
++
++@end
++
+ #endif
+ 
+ const static char *_UTF8Encoding = "UTF-8";
+@@ -688,6 +695,8 @@ static NSString *const FBAbstractMethodInvocationException = @"AbstractMethodInv
+            FBAccessibleAttribute.class,
+ #if TARGET_OS_TV
+            FBFocusedAttribute.class,
++#else
++           FBKeyboardFocusAttribute.class,
+ #endif
+            FBXAttribute.class,
+            FBYAttribute.class,
+@@ -826,6 +835,22 @@ static NSString *const FBAbstractMethodInvocationException = @"AbstractMethodInv
+ 
+ @end
+ 
++#else
++
++@implementation FBKeyboardFocusAttribute
++
+++ (NSString *)name
++{
++  return @"focused";
++}
++
+++ (NSString *)valueForElement:(id<FBElement>)element
++{
++  return [(NSObject *)element isKindOfClass:FBXCElementSnapshotWrapper.class] && ((FBXCElementSnapshotWrapper *)element).hasKeyboardFocus ? @"true" : nil;
++}
++
++@end
++
+ #endif
+ 
+ @implementation FBDimensionAttribute

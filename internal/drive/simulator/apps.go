@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"debug/macho"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -103,6 +105,9 @@ const logFor = "1h"
 // Apple's own libraries write in the app's process is left out too, since it is nearly all of the log and nobody's who makes the app.
 func (h *hand) Log(ctx context.Context, app string, onlyErrors bool, most int) (lines []string, running bool, err error) {
 	h.first(ctx)
+	if app == simhelper.BundleID { // the agent's own, of which the person knows nothing
+		return nil, false, nil
+	}
 	processes, err := h.processes(ctx)
 	if err != nil {
 		return nil, false, err
@@ -147,6 +152,93 @@ func logLines(said string, pid int) []string {
 	return lines
 }
 
+// ── AN APP TO INSTALL ────────────────────────────────────────────────────────────────────────────────────────────────
+
+// Installable: a simulator takes an .app folder that Xcode built for a simulator. Whatever else it is given is refused before it is tried, with
+// what it is and what to give instead.
+func (d *Driver) Installable(path string) (fs.FileInfo, error) {
+	name := drive.Clipped(filepath.Base(path), 80)
+	if !filepath.IsAbs(path) {
+		return nil, drive.Sayf("%s is not a whole path. Give the whole path of the .app folder, from the root of the disk.", drive.Clipped(path, 200))
+	}
+	info, err := os.Stat(path)
+	switch ending := strings.ToLower(filepath.Ext(path)); {
+	case err != nil:
+		return nil, drive.Sayf("There is nothing at %s on this computer. Give the whole path of the app's .app folder.", drive.Clipped(path, 200))
+	case ending == ".ipa":
+		return nil, drive.Sayf("%s is made for real iPhones, and a simulator cannot install it. Give the .app folder Xcode builds for a simulator.", name)
+	case ending == ".apk":
+		return nil, drive.Sayf("%s is an Android app. Give the .app folder Xcode builds for a simulator.", name)
+	case ending != ".app" || !info.IsDir():
+		return nil, drive.Sayf("%s is not an .app folder. Give the .app folder Xcode builds for a simulator.", name)
+	}
+	program, forSimulator, err := builtFor(path)
+	switch {
+	case err != nil:
+		return nil, drive.Sayf("%s holds no app that can be read. Build it again in Xcode, then give its .app folder.", name)
+	case !forSimulator:
+		return nil, drive.Sayf("%s was built for a real iPhone, and a simulator cannot run it. Build it for a simulator in Xcode, then give that .app folder.", name)
+	}
+	return program, nil
+}
+
+// builtFor reads what an .app folder is: its program, which changes with every build, and whether that program was built for a simulator.
+// The program says so itself; an Info.plist may not.
+func builtFor(app string) (program fs.FileInfo, forSimulator bool, err error) {
+	var info struct {
+		Program   string   `plist:"CFBundleExecutable"`
+		Platforms []string `plist:"CFBundleSupportedPlatforms"`
+	}
+	data, err := os.ReadFile(filepath.Join(app, "Info.plist"))
+	if err != nil {
+		return nil, false, err
+	}
+	if _, err := plist.Unmarshal(data, &info); err != nil || info.Program == "" || filepath.Base(info.Program) != info.Program {
+		return nil, false, errors.New("no program is named")
+	}
+	path := filepath.Join(app, info.Program)
+	if program, err = os.Stat(path); err != nil || !program.Mode().IsRegular() {
+		return nil, false, errors.New("its program is not there")
+	}
+	switch platforms := machoPlatforms(path); {
+	case len(platforms) > 0:
+		return program, slices.Contains(platforms, platformIOSSimulator), nil
+	case len(info.Platforms) > 0:
+		return program, slices.Contains(info.Platforms, "iPhoneSimulator"), nil
+	}
+	return nil, false, errors.New("it does not say what it was built for")
+}
+
+// The platforms a Mach-O program names in its LC_BUILD_VERSION load command.
+const (
+	loadBuildVersion     = 0x32
+	platformIOSSimulator = 7
+)
+
+// machoPlatforms is the platform of each part of a program, none when it is no Mach-O program or names none.
+func machoPlatforms(path string) []uint32 {
+	var files []*macho.File
+	if fat, err := macho.OpenFat(path); err == nil {
+		defer fat.Close()
+		for _, arch := range fat.Arches {
+			files = append(files, arch.File)
+		}
+	} else if one, err := macho.Open(path); err == nil {
+		defer one.Close()
+		files = append(files, one)
+	}
+	var platforms []uint32
+	for _, f := range files {
+		for _, load := range f.Loads {
+			raw := load.Raw()
+			if len(raw) >= 12 && f.ByteOrder.Uint32(raw) == loadBuildVersion {
+				platforms = append(platforms, f.ByteOrder.Uint32(raw[8:]))
+			}
+		}
+	}
+	return platforms
+}
+
 // ── A CRASH ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const (
@@ -177,7 +269,10 @@ type crash struct {
 }
 
 // lastCrash is the last crash of app on this simulator, nil when macOS kept none.
-func (h *hand) lastCrash(app string) []string {
+func (h *hand) lastCrash(app string) []string { return h.crashed(app, time.Time{}) }
+
+// crashed is the last crash of app on this simulator since then, nil when macOS kept none.
+func (h *hand) crashed(app string, since time.Time) []string {
 	entries, _ := os.ReadDir(h.on.Crashes)
 	type kept struct {
 		path string
@@ -185,7 +280,7 @@ func (h *hand) lastCrash(app string) []string {
 	}
 	var reports []kept
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && filepath.Ext(e.Name()) == ".ips" && info.Size() < crashMost {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && filepath.Ext(e.Name()) == ".ips" && info.Size() < crashMost && !info.ModTime().Before(since) {
 			reports = append(reports, kept{filepath.Join(h.on.Crashes, e.Name()), info.ModTime()})
 		}
 	}
@@ -254,9 +349,15 @@ func (c crash) lines(at string) []string {
 	return lines
 }
 
-// Crashed is asked after an app was touched, which nothing here does yet.
-func (h *hand) Crashed(context.Context, string, time.Time) string { return "" }
-
-func (h *hand) Install(context.Context, string) error   { return drive.Sayf(lookOnly) }
-func (h *hand) Uninstall(context.Context, string) error { return drive.Sayf(lookOnly) }
-func (h *hand) ClearData(context.Context, string) error { return drive.Sayf(lookOnly) }
+// Crashed is how app died after it was touched: what its report says first, "" when macOS kept no report of it since.
+func (h *hand) Crashed(_ context.Context, app string, since time.Time) string {
+	lines := h.crashed(app, since)
+	if len(lines) == 0 {
+		return ""
+	}
+	_, how, _ := strings.Cut(lines[0], " crashed: ")
+	if len(lines) > 1 && !strings.HasPrefix(lines[1], "at ") {
+		how += ". " + lines[1]
+	}
+	return how
+}

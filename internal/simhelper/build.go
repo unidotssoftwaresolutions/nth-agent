@@ -26,7 +26,7 @@ import (
 const (
 	project = "WebDriverAgent.xcodeproj"
 	scheme  = "WebDriverAgentRunner"
-	appName = "WebDriverAgentRunner-Runner.app"
+	appName = IconName + ".app"
 	// keptUnused is how long a built helper nobody started stays: another version of the agent may be using it.
 	keptUnused = 30 * 24 * time.Hour
 )

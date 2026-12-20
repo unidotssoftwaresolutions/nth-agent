@@ -3,6 +3,8 @@ package drive_test
 import (
 	"context"
 	"errors"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -124,14 +126,23 @@ func TestPlatformIsAnArgumentWhereThereAreTwo(t *testing.T) {
 		}
 		return tools
 	}
-	one, two := list(&drive.Desk{}), list(&drive.Desk{Also: []drive.Driver{&simulator.Driver{}}})
+	one, two := list(&drive.Desk{AppChanges: true}), list(&drive.Desk{AppChanges: true, Also: []drive.Driver{&simulator.Driver{}}})
 	const want = `"platform":{"type":"string","enum":["android","ios"],"description":"ios: the iOS simulators of this Mac; use it when the person means an iPhone, an iPad or a simulator. Left out: Android."}`
 	if len(one) != len(two) || strings.Contains(one[0], "platform") || !strings.Contains(two[0], want) {
 		t.Fatalf("devices is\n%s\nand\n%s", one[0], two[0])
 	}
+	// Where both are offered, the words that are Android's alone say so, or say what holds for both: an app is no package there.
+	others := []string{"type", "apps", "open_app", "stop_app", "logs", "install", "uninstall", "clear_data"}
 	for i := range one[1:] {
-		if one[i+1] != two[i+1] {
+		name, _, _ := strings.Cut(one[i+1], " ")
+		if one[i+1] != two[i+1] && !slices.Contains(others, name) {
 			t.Errorf("%s is another", one[i+1])
+		}
+		if one[i+1] == two[i+1] && slices.Contains(others, name) {
+			t.Errorf("%s is the same", name)
+		}
+		if bad := regexp.MustCompile(`(?i:package|\.apk file from)|\. Plain English keyboard`).FindString(two[i+1]); bad != "" {
+			t.Errorf("with both, %s says %q", name, bad)
 		}
 	}
 }

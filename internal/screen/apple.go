@@ -37,6 +37,9 @@ func (n *Node) isApple(kinds ...string) bool {
 	return false
 }
 
+// bars are drawn over what scrolls beside them, and take the touches that land on them.
+var bars = []string{"NavigationBar", "TabBar", "Toolbar"}
+
 // pressed is the kinds a person touches to make something happen, whatever their traits say.
 var pressed = []string{"Button", "Link", "Icon", "MenuItem", "MenuButton", "PopUpButton", "Tab", "Switch", "Toggle", "CheckBox", "RadioButton", "Stepper"}
 
@@ -141,6 +144,8 @@ func readApple(el xml.StartElement, scale float64) (n *Node, size [2]float64) {
 			n.Hint = a.Value
 		case "enabled":
 			n.Enabled = strings.EqualFold(a.Value, "true")
+		case "focused": // where the keyboard types; the agent's own helper says it (internal/simhelper/WebDriverAgent/CHANGES.md)
+			n.Focused = strings.EqualFold(a.Value, "true")
 		case "x":
 			place[0] = number()
 		case "y":
@@ -167,6 +172,7 @@ func readApple(el xml.StartElement, scale float64) (n *Node, size [2]float64) {
 		n.ResourceID = name
 	}
 	n.Password = n.isApple("SecureTextField")
+	n.Over = n.isApple(bars...)
 	n.Chosen = traits["Selected"]
 	n.Scrollable = n.isApple("ScrollView", "Table", "CollectionView")
 	n.Clickable = n.isApple(pressed...) || traits["Button"] || traits["Link"] || (n.isApple("Cell") && !traits["Header"])
@@ -191,8 +197,20 @@ func readApple(el xml.StartElement, scale float64) (n *Node, size [2]float64) {
 }
 
 // tidyApple is what can be said only once the whole tree is read. An element nobody can see or touch loses its box, and so is not told.
+//
+// A LIST SHOWS ONLY WHAT IS WITHIN IT. Apple gives an element that was scrolled past the list's edge the place it would have, where something
+// else is drawn; so its box is cut to the lists it is in, as Android's already is. One that is wholly outside them loses its box.
 func (t *Tree) tidyApple(keyboards []Box) {
 	whole := t.Nodes[0].Box
+	for _, n := range t.Nodes[1:] {
+		for in := n.Parent; in != nil; in = in.Parent {
+			if in.Scrollable && !in.Box.Empty() {
+				if n.Box = n.Box.Within(in.Box); n.Box.Empty() {
+					n.Box = Box{}
+				}
+			}
+		}
+	}
 	for _, k := range keyboards {
 		if k.Width() >= whole.Width()*9/10 { // one that floats covers itself alone; this one has keys of its own below it
 			k = Box{whole.X1 - whole.X2, k.Y1, 2 * whole.X2, 2 * whole.Y2}

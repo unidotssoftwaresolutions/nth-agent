@@ -1,13 +1,12 @@
 // Package simulator is the platform behind drive.Driver for the iOS simulators that are open on a Mac.
 //
-// TWO HANDS DO IT. Xcode's own simctl lists the simulators and their apps and reads a log (apps.go). It can neither read a screen nor touch one,
-// so for those a small helper app is put on the simulator (internal/simhelper; its life is helper.go's, and what it is asked look.go's).
+// TWO HANDS DO IT. Xcode's own simctl lists the simulators and their apps, reads a log (apps.go), and opens, stops, installs and removes an app
+// (touch.go). It can neither read a screen nor touch one, so for those a small helper app is put on the simulator (internal/simhelper; its life is
+// helper.go's, what it is asked look.go's, and how it touches touch.go's).
 //
 // EVERY PICTURE COMES FROM THE HELPER, the first one too. simctl takes one without it, and that one shows the last letter typed into a password
 // field for two seconds, as the simulator's own screen does: 22 of 38 pictures taken as a password was typed had a letter of it. The helper's
 // pictures are Apple's test runner's, in which iOS leaves out what a password field holds: 0 of 85.
-//
-// IT ONLY LOOKS SO FAR. A tool that touches is refused (lookOnly).
 package simulator
 
 import (
@@ -21,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
@@ -71,16 +71,18 @@ type Driver struct {
 }
 
 const (
-	lookOnly = "This agent can only look at an iOS simulator yet, so nothing was done. Ask the person to do this step on the simulator."
 	needsMac = "iPhones and iOS simulators need a Mac. To see the Android phones here, call devices without platform."
 	restart  = "restart the simulator (Device > Restart)"
+	// late and held are shorter than the sentences Android keeps word for word: one fact, and one step.
+	late = "%s took too long to answer, and may have done what was asked. Call screen to see before doing it again."
+	held = "%s is in use by %s or another AI tool. Use another simulator, or ask the person to close that one."
 )
 
 func (d *Driver) Platform() string { return "iOS" }
 
 func (d *Driver) Words() drive.Words {
-	return drive.Words{AppID: "bundle id", InstallFile: ".app", Program: "Xcode", NoDevice: simhelper.ErrNoneOpen.Error(),
-		NotFound: "Ask the person to open it in the Simulator app, then ask again.", LookOnly: lookOnly,
+	return drive.Words{AppID: "bundle id", Program: "Xcode", NoDevice: simhelper.ErrNoneOpen.Error(),
+		NotFound: "Ask the person to open it in the Simulator app, then ask again.", Late: late, Held: held,
 		Kind: drive.Kind{Noun: "simulator", Emulated: "simulator", Here: "open", List: "devices with platform ios",
 			Unheard: "Ask the person to " + restart, Back: "open it again", Restart: restart}}
 }
@@ -158,7 +160,16 @@ var appShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+
 
 func (d *Driver) IsApp(app string) bool { return len(app) <= 155 && appShape.MatchString(app) }
 
-func (d *Driver) Untypable(string) rune { return 0 }
+// Untypable: the helper types any letter of any language, as a keyboard of the simulator's would. A control character is no letter: a line
+// break would press enter, and a delete would take away what the field held.
+func (d *Driver) Untypable(text string) rune {
+	for _, r := range text {
+		if unicode.IsControl(r) {
+			return r
+		}
+	}
+	return 0
+}
 
 func (d *Driver) Explain(_ string, err error) error {
 	if words := inWords(err); words != "" {

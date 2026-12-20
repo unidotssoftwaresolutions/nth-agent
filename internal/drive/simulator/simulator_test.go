@@ -312,7 +312,7 @@ func TestOneProgramHoldsASimulator(t *testing.T) {
 	ai := at(t, mac)
 	ai.desk.Hold = func(string) (func(), error) { return nil, state.ErrPhoneHeld }
 	said, failed := ai.call("elements", nil)
-	if !failed || !regexp.MustCompile("^iPhone 17 is in use: .* connect, or another AI tool, holds it\\. Use another simulator, or ask the person to stop that one\\.$").MatchString(said) {
+	if !failed || !regexp.MustCompile("^iPhone 17 is in use by .* connect or another AI tool\\. Use another simulator, or ask the person to close that one\\.$").MatchString(said) {
 		t.Errorf("it says %s", said)
 	}
 	if mac.told() != "" {
@@ -356,23 +356,6 @@ func TestASimulatorThatWasClosed(t *testing.T) {
 		}()
 		ai.is("elements", nil, "iPhone 17 is no longer open. Ask the person to open it again, then call devices with platform ios.")
 	})
-}
-
-func TestNothingIsTouched(t *testing.T) {
-	mac := newMac(t)
-	ai := at(t, mac)
-	ai.desk.AppChanges = true
-	for tool, args := range map[string]map[string]any{
-		"tap": {"x": 1.0, "y": 1.0}, "long_press": {"x": 1.0, "y": 1.0}, "type": {"text": "a"}, "scroll": {"direction": "down"}, "press": {"key": "home"},
-		"open_app": {"app": shop}, "stop_app": {"app": shop}, "install": {"path": "/tmp/a.app"}, "uninstall": {"app": shop}, "clear_data": {"app": shop},
-	} {
-		if said, failed := ai.call(tool, args); !failed || said != "This agent can only look at an iOS simulator yet, so nothing was done. Ask the person to do this step on the simulator." {
-			t.Errorf("%s says %s", tool, said)
-		}
-	}
-	if mac.told() != "" {
-		t.Errorf("the Mac was told %s", mac.told())
-	}
 }
 
 func TestAQuestionOfTheSystemsIsNamed(t *testing.T) {
@@ -467,9 +450,18 @@ func TestWhatTheAIToolIsTold(t *testing.T) {
 	var all []string
 	d := &Driver{}
 	w := d.Words()
-	all = append(all, Instructions, lookOnly, needsMac, w.NoDevice, w.NotFound, w.Unheard, w.Back, w.Restart, gettingReady, stillBuilding, stillStarting, sentHome,
+	all = append(all, Instructions, needsMac, w.NoDevice, w.NotFound, w.Unheard, w.Back, w.Restart, gettingReady, stillBuilding, stillStarting, sentHome,
 		simhelper.ErrNoXcode.Error(), simhelper.ErrNoIOS.Error(), simhelper.ErrNoneOpen.Error(), simhelper.ErrXcodeWaits.Error(),
-		(&simhelper.BuildFailed{}).Error(), (&simhelper.StoppedTwice{}).Error())
+		(&simhelper.BuildFailed{}).Error(), (&simhelper.StoppedTwice{}).Error(), w.Late, w.Held, noBack, recents, wake, clearData, noFocus)
+	for _, path := range []string{"Shop.app", "/nowhere/Shop.app", "/Shop.ipa", "/shop.apk", "/Shop.zip"} {
+		_, err := d.Installable(path)
+		all = append(all, err.Error())
+	}
+	for _, words := range all[len(all)-12:] { // each new sentence is one fact, then one step
+		if n := strings.Count(strings.TrimSuffix(words, "."), ". "); n != 1 {
+			t.Errorf("%q has %d sentences", words, n+1)
+		}
+	}
 	for _, words := range all {
 		if bad := regexp.MustCompile(`(?i)simctl|webdriveragent|\bwda\b|\bport\b|\bkey\b|sudo|xctrunner`).FindString(words); bad != "" {
 			t.Errorf("%q names %s", words, bad)

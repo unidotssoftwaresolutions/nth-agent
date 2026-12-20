@@ -50,9 +50,11 @@ type Node struct {
 	Hint                                           string // a field's own words for what goes into it, where Android says them (16 does)
 	Clickable, LongClickable, Checkable, Checked   bool
 	Enabled, Focused, Scrollable, Password, Chosen bool
-	Box                                            Box
-	Parent                                         *Node
-	Children                                       []*Node
+	// Over is a bar a platform draws over the content beside it, which takes every touch on it: what lies under it cannot be touched there.
+	Over     bool
+	Box      Box
+	Parent   *Node
+	Children []*Node
 }
 
 // Tree is one screen: every element, in document order.

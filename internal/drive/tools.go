@@ -25,6 +25,7 @@ const Instructions = "Drives the Android phones and emulators attached to this c
 // arg is one argument of a tool.
 type arg struct {
 	name, kind, words string
+	onBoth            string // words, when they are others where both platforms are offered
 	oneOf             []string
 	needed            bool
 	of                []arg // of an array: what each thing in it has
@@ -45,6 +46,7 @@ var (
 
 type tool struct {
 	name, title, words string
+	onBoth             string // words, when they are others where both platforms are offered
 	args               []arg
 	looks, destroys    bool
 	changesApps        bool // only with --allow-app-changes
@@ -56,6 +58,7 @@ type tool struct {
 // tools is every tool there is, in the order an AI tool is given them. THE ONE TABLE: what --read-only and --allow-app-changes leave out is
 // absent from the list, not refused when it is called.
 func tools() []tool {
+	argApp := arg{name: "app", kind: "string", needed: true, words: "Package name.", onBoth: "App id from apps."}
 	return []tool{
 		{name: "devices", title: "List phones", looks: true, do: (*Desk).devices,
 			words: "The phones and emulators you can use, and any attached one you cannot, with what to do about it.",
@@ -71,6 +74,7 @@ func tools() []tool {
 		{name: "long_press", title: "Long-press", do: (*Desk).longPress, words: "Press and hold an element or a point.",
 			args: []arg{argID, argX, argY, argStep, argShow, argDevice}},
 		{name: "type", title: "Type", do: (*Desk).typeInto, words: "Type into a field, or into the one that has the focus. Plain English keyboard characters only.",
+			onBoth: "Type into a field, or into the one that has the focus. On Android, plain English keyboard characters only.",
 			args: []arg{{name: "text", kind: "string", needed: true}, argID,
 				{name: "clear", kind: "boolean", words: "Empty the field first."},
 				{name: "enter", kind: "boolean", words: "Press enter afterwards."},
@@ -81,13 +85,15 @@ func tools() []tool {
 		{name: "press", title: "Press a key", do: (*Desk).press, words: "Press a key of the phone. wake turns its screen on.",
 			args: []arg{{name: "key", kind: "string", oneOf: keyNames, needed: true}, argStep, argShow, argDevice}},
 		{name: "apps", title: "List apps", looks: true, do: (*Desk).apps, words: "The apps the person installed, by package name.",
-			args: []arg{{name: "find", kind: "string", words: "Only packages that hold this, the phone's own included."}, argDevice}},
+			onBoth: "The apps the person installed, by their ids.",
+			args: []arg{{name: "find", kind: "string", words: "Only packages that hold this, the phone's own included.",
+				onBoth: "Only apps whose id or name holds this, the device's own included."}, argDevice}},
 		{name: "open_app", title: "Open an app", do: (*Desk).openApp, words: "Open an app, as its icon does.",
-			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name from apps."}, argStep, argShow, argDevice}},
+			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name from apps.", onBoth: argApp.onBoth}, argStep, argShow, argDevice}},
 		{name: "stop_app", title: "Stop an app", do: (*Desk).stopApp, words: "Close an app and all it is doing. Its data stays.",
-			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name."}, argStep, argDevice}},
+			args: []arg{argApp, argStep, argDevice}},
 		{name: "logs", title: "Read an app's log", looks: true, do: (*Desk).logs, words: "The newest log lines of one app, or of its last crash.",
-			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name."}, {name: "errors", kind: "boolean", words: "Only warnings and errors."},
+			args: []arg{argApp, {name: "errors", kind: "boolean", words: "Only warnings and errors."},
 				{name: "lines", kind: "integer", words: "How many, up to 200. 40 unless said."}, argDevice}},
 		{name: "test_steps", title: "See the steps as a test", looks: true, ofTouches: true, do: (*Desk).testSteps,
 			words: "The steps save_test would save, and what is left out. Sends nothing. For a clean test: stop the app, open it, do the steps once, then call this.",
@@ -105,11 +111,12 @@ func tools() []tool {
 					{name: "step", kind: "integer", needed: true}, {name: "login", kind: "string", needed: true, words: "Such as Login.password."}}},
 				{name: "app", kind: "string", words: "Only when the answer asks which one."}}},
 		{name: "install", title: "Install an app", changesApps: true, destroys: true, do: (*Desk).install, words: "Install an .apk file from this computer, over an older one if there is one.",
-			args: []arg{{name: "path", kind: "string", needed: true, words: "Its full path."}, argStep, argDevice}},
+			onBoth: "Install an app from this computer, over an older one if there is one: an .apk file, or on a simulator an .app folder.",
+			args:   []arg{{name: "path", kind: "string", needed: true, words: "Its full path."}, argStep, argDevice}},
 		{name: "uninstall", title: "Uninstall an app", changesApps: true, destroys: true, do: (*Desk).uninstall, words: "Remove an app the person installed, and its data.",
-			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name."}, argStep, argDevice}},
+			args: []arg{argApp, argStep, argDevice}},
 		{name: "clear_data", title: "Clear an app's data", changesApps: true, destroys: true, do: (*Desk).clearData, words: "Delete all data of an app the person installed, as if it were new.",
-			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name."}, argStep, argDevice}},
+			args: []arg{argApp, argStep, argDevice}},
 	}
 }
 
@@ -122,6 +129,11 @@ func (d *Desk) Tools() []mcp.Tool {
 		}
 		if len(d.Also) == 0 {
 			t.args = slices.DeleteFunc(t.args, func(a arg) bool { return a.name == argPlatform })
+		} else {
+			t.words, t.args = onBoth(t.words, t.onBoth), slices.Clone(t.args)
+			for i := range t.args {
+				t.args[i].words = onBoth(t.args[i].words, t.args[i].onBoth)
+			}
 		}
 		list = append(list, mcp.Tool{Name: t.name, Title: t.title, Description: t.words, Input: t.schema(), Looks: t.looks, Destroys: t.destroys, Reaches: t.reaches,
 			Call: func(ctx context.Context, args map[string]any) mcp.Answer {
@@ -139,6 +151,14 @@ func (d *Desk) Tools() []mcp.Tool {
 }
 
 func (t tool) schema() json.RawMessage { return schemaOf(t.args) }
+
+// onBoth is the words that are said where both platforms are offered.
+func onBoth(words, both string) string {
+	if both != "" {
+		return both
+	}
+	return words
+}
 
 func schemaOf(args []arg) json.RawMessage {
 	props := make([]string, len(args))
@@ -270,10 +290,7 @@ func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context
 	var seen *Look
 	var unseen error
 	see := func(p *phone) {
-		switch only := p.on.Words().LookOnly; {
-		case g.touches && only != "":
-			unseen = sayf("%s", only)
-		case need != NeedsNothing:
+		if need != NeedsNothing {
 			seen, unseen = p.dev.See(ctx, need)
 		}
 	}

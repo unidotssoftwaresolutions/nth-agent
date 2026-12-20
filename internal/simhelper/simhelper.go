@@ -38,6 +38,10 @@ import (
 // BundleID is the helper's name on a simulator: the project's own id, and the ending Xcode gives a test runner.
 const BundleID = "com.nthcase.agent.helper.xctrunner"
 
+// IconName is what the helper's icon is called on the Home Screen: the name Xcode gives a test runner's app. iOS shows the icon of every
+// app a person can open, and has no way left to hide one, so it is the agent that leaves it out of what it tells.
+const IconName = "WebDriverAgentRunner-Runner"
+
 // keyHeader carries a start's key (WebDriverAgent/WebDriverAgentLib/Routing/FBWebServer.m reads it).
 const keyHeader = "X-Nth-Agent-Key"
 
