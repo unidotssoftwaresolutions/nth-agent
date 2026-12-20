@@ -797,12 +797,12 @@ npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you neve
 `type`, `scroll`, `press` (back, home, recents, enter, wake), `apps`, `open_app`, `stop_app` and `logs`. There is no shell,
 no link opener and no way to a setting but the phone's own screens.
 
-**Unreleased: `test_steps`, what it did as a test.** Coming with the next release. Ask your AI tool: *"Stop the app, open it, do it once
+**`test_steps`, what it did as a test.** Ask your AI tool: *"Stop the app, open it, do it once
 more, then show me the steps as a test."* It shows the steps a test would have, with the numbers `mcp log` has, and what is left out:
 what failed, what changed nothing, what is inside a web page, and what a test cannot do, such as pressing Home. A secret is never
 in it. It reads only its own session, sends nothing and saves no test. With `--read-only` it is not in the list.
 
-**Unreleased: `save_test`, save it in NthCase.** Coming with the next release. Ask your AI tool: *"Save this as a test."* This one needs
+**`save_test`, save it in NthCase.** Ask your AI tool: *"Save this as a test."* This one needs
 an NthCase account. The first time, the answer gives a link and a short code: open the link, check that it shows the same code, press
 Connect, and ask again.
 

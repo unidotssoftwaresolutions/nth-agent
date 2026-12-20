@@ -4,7 +4,7 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
-## Unreleased
+## 0.8.0
 
 - **Your AI tool can save what it just did as a test in NthCase.** Ask it: *"Save this as a test."* The first time, the new tool
   `save_test` gives you a link and a short code: open the link, check the code and press Connect. You need an NthCase account.
