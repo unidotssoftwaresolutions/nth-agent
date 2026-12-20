@@ -1,0 +1,834 @@
+════ no adb, on a Mac with Homebrew
+
+devices {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, run this in a terminal: `brew install --cask android-platform-tools`. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+screen {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, run this in a terminal: `brew install --cask android-platform-tools`. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+════ no adb, on a Mac
+
+devices {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, download SDK Platform-Tools for Mac from https://developer.android.com/tools/releases/platform-tools, open the zip file, and move the platform-tools folder in it to your home folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+screen {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, download SDK Platform-Tools for Mac from https://developer.android.com/tools/releases/platform-tools, open the zip file, and move the platform-tools folder in it to your home folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+════ no adb, on Linux
+
+devices {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, download SDK Platform-Tools for Linux from https://developer.android.com/tools/releases/platform-tools, open the zip file, and move the platform-tools folder in it to your home folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+screen {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, download SDK Platform-Tools for Linux from https://developer.android.com/tools/releases/platform-tools, open the zip file, and move the platform-tools folder in it to your home folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+════ no adb, on Windows with winget
+
+devices {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, run this in a terminal: `winget install Google.PlatformTools`. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+screen {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, run this in a terminal: `winget install Google.PlatformTools`. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+════ no adb, on Windows
+
+devices {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, download SDK Platform-Tools for Windows from https://developer.android.com/tools/releases/platform-tools, open the zip file, and move the platform-tools folder in it to your home folder (C:\Users\ada). Then plug in the phone, turn on USB debugging on it, and ask again.
+
+screen {}
+failed=true
+adb, the program that talks to Android phones, is not on this computer. To install it, download SDK Platform-Tools for Windows from https://developer.android.com/tools/releases/platform-tools, open the zip file, and move the platform-tools folder in it to your home folder (C:\Users\ada). Then plug in the phone, turn on USB debugging on it, and ask again.
+
+════ adb does not answer
+
+devices {}
+failed=true
+This computer's phones could not be read: adb could not be asked: adb: cannot connect to daemon. Check `adb devices` runs in your shell: install Android platform-tools, put adb on PATH, and if it says the server didn't ACK, restart it: `adb kill-server`, then `adb start-server` (this ends whatever you are running on your Android phones now).
+
+elements {}
+failed=true
+This computer's phones could not be read: adb could not be asked: adb: cannot connect to daemon. Check `adb devices` runs in your shell: install Android platform-tools, put adb on PATH, and if it says the server didn't ACK, restart it: `adb kill-server`, then `adb start-server` (this ends whatever you are running on your Android phones now).
+
+════ a phone in each state
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. Unlock the phone and tap Allow on its “Allow USB debugging?” message, then ask again. If there is no message, unplug the cable and plug it back in.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. Unlock the phone and tap Allow on its “Allow USB debugging?” message, then ask again. If there is no message, unplug the cable and plug it back in.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is plugged in but does not answer. Unplug the cable, plug it back in, then ask again. If that does not help, restart the phone.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is plugged in but does not answer. Unplug the cable, plug it back in, then ask again. If that does not help, restart the phone.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is still connecting. Keep it plugged in and unlocked, and ask again in a moment.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is still connecting. Keep it plugged in and unlocked, and ask again in a moment.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is still connecting. Keep it plugged in and unlocked, and ask again in a moment.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is still connecting. Keep it plugged in and unlocked, and ask again in a moment.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. This computer does not let your account use the phone. Follow the steps for Linux at https://developer.android.com/studio/run/device, plug the phone in again, then ask again.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. This computer does not let your account use the phone. Follow the steps for Linux at https://developer.android.com/studio/run/device, plug the phone in again, then ask again.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. The phone is in a service mode. Restart it as usual, then ask again.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used yet. adb says the phone is “odd”. Unplug the cable, plug it back in, then ask again. If that does not help, restart the phone.
+
+elements {}
+failed=true
+R5CT10ABCDE: cannot be used yet. adb says the phone is “odd”. Unplug the cable, plug it back in, then ask again. If that does not help, restart the phone.
+
+════ no phone
+
+devices {}
+failed=false
+No Android phone was found. If none is plugged in, plug one in with a USB cable. If one is, turn on USB debugging on it: search the phone's Settings for “Build number” and tap it seven times, then turn on USB debugging in Developer options. Then ask again.
+
+screen {}
+failed=true
+No Android phone was found. If none is plugged in, plug one in with a USB cable. If one is, turn on USB debugging on it: search the phone's Settings for “Build number” and tap it seven times, then turn on USB debugging in Developer options. Then ask again.
+
+devices {}
+failed=false
+R5CT10ABCDE: was not found, and this AI tool was set up for that phone alone. Plug it in with a USB cable and turn on USB debugging on it, then ask again.
+
+screen {}
+failed=true
+R5CT10ABCDE: was not found, and this AI tool was set up for that phone alone. Plug it in with a USB cable and turn on USB debugging on it, then ask again.
+
+════ a phone over Wi-Fi, and a second one
+
+devices {}
+failed=false
+R5CT10ABCDE: Pixel 8, Android 16, 1080x2400, ready
+192.168.1.20:5555: not offered, it is reached over the network (adb connect). The person can plug it in by cable, or start this server with --offer-uncabled-devices.
+
+press {"device":"192.168.1.20:5555","key":"home"}
+failed=true
+"192.168.1.20:5555" is not a phone offered here, so nothing was done. Call devices to see the ones that are.
+
+devices {}
+failed=false
+R5CT10ABCDE: Pixel 8, Android 16, 1080x2400, ready
+R5CT20FGHIJ: Pixel 8, Android 16, 1080x2400, ready
+192.168.1.20:5555: not offered, it is reached over the network (adb connect). The person can plug it in by cable, or start this server with --offer-uncabled-devices.
+
+elements {}
+failed=true
+More than one phone is attached. Say which with device: R5CT10ABCDE (Pixel 8), R5CT20FGHIJ (Pixel 8).
+
+press {"device":"R5CT20FGHIJ","key":"home"}
+failed=false
+Pressed home on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+devices {}
+failed=false
+R5CT20FGHIJ: Pixel 8, Android 16, 1080x2400, ready
+R5CT99ZZZZZ: was not found, and this AI tool was set up for that phone alone. Plug it in with a USB cable and turn on USB debugging on it, then ask again.
+
+elements {"device":"R5CT10ABCDE"}
+failed=true
+"R5CT10ABCDE" is not a phone offered here, so nothing was done. Call devices to see the ones that are.
+
+════ screen off, and locked
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+devices {}
+failed=false
+R5CT10ABCDE: Pixel 8, Android 16, 1080x2400, screen off
+
+tap {"id":"a3"}
+failed=true
+Pixel 8's screen is off. Call press with key "wake", then try again.
+
+screen {}
+failed=true
+Pixel 8's screen is off. Call press with key "wake", then try again.
+
+screen {}
+failed=true
+Pixel 8's screen is off. Ask the person to wake it, then try again.
+
+tap {"id":"a3"}
+failed=true
+Pixel 8 is locked behind its code. Ask the person to unlock it on the phone, then try again.
+
+press {"key":"wake"}
+failed=true
+Pixel 8 is locked behind its code. Ask the person to unlock it on the phone, then try again.
+
+devices {}
+failed=false
+R5CT10ABCDE: cannot be used, Pixel 8 is locked behind its code. Ask the person to unlock it.
+
+elements {}
+failed=true
+Pixel 8 is locked behind its code. Ask the person to unlock it on the phone, then try again.
+
+elements {"device":"R5CT10ABCDE"}
+failed=true
+Pixel 8 is locked behind its code. Ask the person to unlock it on the phone, then try again.
+
+════ a screen that stays off
+
+press {"key":"wake"}
+failed=true
+Pixel 8 did not do it: its answer stopped before the end.
+
+════ the screen goes off by itself
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. The phone's screen is now off.
+In front now: com.google.android.apps.nexuslauncher.
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. The phone is now locked behind its code; ask the person to unlock it.
+
+════ an id of a screen that is gone
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+tap {"id":"a3"}
+failed=true
+The screen of Pixel 8 has changed since "a3" was listed, so nothing was touched. Call elements again.
+
+type {"id":"a3","text":"x"}
+failed=true
+The screen of Pixel 8 has changed since "a3" was listed, so nothing was touched. Call elements again.
+
+type {"text":"x"}
+failed=true
+No field on Pixel 8 has the focus, so nothing was typed. Give the id of a field from elements.
+
+elements {}
+failed=false
+Pixel 8, com.google.android.apps.nexuslauncher, 461x1024
+b1 item "Shop" 27,768,113,879
+b2 item "Notes" 128,768,213,879
+
+type {"id":"b1","text":"x"}
+failed=true
+"Shop" is not a field, so nothing was typed. Give the id of a field, or tap it first and leave id out.
+
+════ two alike
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+a1 button "Buy" 27,205,171,265
+a2 button "Buy" 27,290,171,350
+
+tap {"id":"a2"}
+failed=false
+Tapped "Buy" button on Pixel 8. Nothing on the screen changed.
+
+tap {"id":"a2"}
+failed=true
+The screen of Pixel 8 has changed since "a2" was listed, so nothing was touched. Call elements again.
+
+════ a suggestion over a field
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+a1 field "Search settings" empty 43,499,324,550
+a2 item "lamp" 128,495,220,533
+a3 button "Search" 384,499,434,550
+
+type {"id":"a1","text":"oak"}
+failed=false
+Typed "oak" into "Search settings" field on Pixel 8. The screen changed.
+
+type {"text":" tray"}
+failed=false
+Typed " tray" into "Search settings" field on Pixel 8. The screen changed.
+
+════ a field that does not take the focus
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+type {"id":"a1","text":"x"}
+failed=true
+"Email" field was tapped and did not take the focus, so nothing was typed. Call elements to see what is there now.
+
+════ a keyboard without a field
+
+type {"text":"x"}
+failed=false
+Typed "x" into the focused field on Pixel 8. Nothing on the screen changed.
+
+════ a screen that never stops moving
+
+elements {}
+failed=true
+The elements of Pixel 8 could not be read: its screen never stops moving. Call screen to see it, and tap by x and y.
+
+screen {}
+failed=true
+No picture of Pixel 8 was sent: its elements could not be read (its screen never stops moving), so a password could not be painted over. Try again in a moment.
+
+screen {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+Its elements cannot be read: its screen never stops moving.
+[image image/jpeg 461x1024, below the status bar 29348b10]
+
+tap {"x":100,"y":100}
+failed=false
+Tapped 100,100 on Pixel 8. What changed cannot be told: its screen never stops moving. Call elements to read it.
+
+tap {"id":"a1"}
+failed=true
+"a1" is not on the latest list of Pixel 8's elements, so nothing was touched. Call elements again.
+
+press {"key":"recents"}
+failed=false
+Pressed recents on Pixel 8. What changed cannot be told: its screen never stops moving. Call elements to read it.
+
+elements {}
+failed=true
+The elements of Pixel 8 could not be read: its screen never stops moving. Call screen to see it.
+
+════ a video
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+tap {"id":"a3"}
+failed=false
+Tapped "Sign in" button on Pixel 8. The screen changed. New: "Enter your password".
+
+screen {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+[image image/jpeg 461x1024, below the status bar 5070d046]
+
+════ something else reads the screen
+
+elements {}
+failed=true
+The elements of Pixel 8 could not be read: something else on this computer is reading its screen, an Appium test perhaps. Ask the person to stop it, then try again.
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+════ no elements
+
+elements {}
+failed=true
+The elements of Pixel 8 could not be read: it gave no description of its screen. Call screen to see it, and tap by x and y.
+
+scroll {"direction":"down"}
+failed=false
+Scrolled down on Pixel 8. What changed could not be read: it gave no description of its screen. Call screen to see it.
+
+════ no picture
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. The screen changed. New: "Shop", "Notes".
+In front now: com.google.android.apps.nexuslauncher.
+
+════ no picture at all
+
+screen {}
+failed=true
+Pixel 8 did not do it: the phone gave no picture of its screen.
+
+════ a window kept out of pictures
+
+screen {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+[image image/jpeg 461x1024, below the status bar 72e9b36d]
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+tap {"id":"a3"}
+failed=false
+Tapped "Sign in" button on Pixel 8. The screen changed. New: "Enter your password".
+
+════ turned while it is photographed
+
+screen {}
+failed=true
+Pixel 8 was being turned while it was photographed. Call screen again.
+
+════ a phone that does not say its size
+
+scroll {"direction":"down"}
+failed=true
+The size of Pixel 8's screen could not be read, so it was not scrolled. Try again.
+
+════ Android's own questions
+
+elements {}
+failed=false
+Pixel 8, android, 461x1024
+An app has stopped responding, and Android is asking whether to wait: "Shop isn’t responding".
+"Shop isn’t responding" 38,469,423,512
+a1 button "App info" 38,521,423,580
+a2 button "Close app" 38,589,423,649
+
+════ a system dialog
+
+elements {}
+failed=false
+Pixel 8, android, 461x1024
+A system dialog is in front: "Shop keeps stopping".
+"Shop keeps stopping" 38,469,423,512
+a1 button "App info" 38,521,423,580
+a2 button "Close app" 38,589,423,649
+
+════ the phone's own screen
+
+elements {}
+failed=false
+Pixel 8, com.android.systemui, 461x1024
+The phone's own screen is in front (its lock screen or notifications), not an app.
+a1 item "Shop" 27,768,113,879
+a2 item "Notes" 128,768,213,879
+
+════ a crash in native code
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+a1 button "Buy" 27,205,171,265
+a2 button "Buy" 27,290,171,350
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+b1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Nothing touched" 18,157,371,211
+b2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+b3 switch "Show the pager" off 391,220,443,250
+b4 radio "0 s" 19,256,103,301
+b5 radio "3 s" 103,256,187,301
+b6 radio "6 s" 187,256,272,301
+b7 radio "12 s" 272,256,357,301
+b8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+b9 sideways list "#lobby_top_row" 0,343,461,441
+b10 button "Tea Mug" 18,343,130,437
+b11 button "Pocket Notebook" 139,343,251,437
+b12 button "Hanging Planter" 260,343,372,437
+b13 button "Pine Candle" 381,343,461,437
+b14 list "#lobby_page" 0,441,461,908
+b15 sideways list "#lobby_chips" 0,441,461,497
+b16 button "All" selected 18,450,90,488
+b17 button "Kitchen" 99,450,183,488
+b18 button "Desk" 192,450,257,488
+b19 button "Garden" 266,450,347,488
+b20 button "Home" 356,450,428,488
+b21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+b22 sideways list "#lobby_row_1" 0,547,461,705
+b23 button "Stoneware Mug · No. 001" 18,547,130,701
+b24 button "Grid Notebook · No. 002" 139,547,251,701
+b25 button "Desk Fern · No. 003" 260,547,372,701
+b26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+b27 sideways list "#lobby_row_2" 0,755,461,908
+b28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+b29 button "Dot Journal · No. 012" 139,755,251,908
+b30 button "Succulent Trio · No. 013" 260,755,372,908
+b31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+b32 button "Home" selected 0,908,154,997
+b33 button "Live" 154,908,307,997
+b34 button "Offers" 307,908,461,997
+
+tap {"id":"b33"}
+failed=false
+Tapped "Live" button on Pixel 8. The screen changed. New: "Allow Shop to take pictures and record video?", "While using the app", "Don’t allow".
+com.example.shop crashed: in its native code. Call logs for more.
+
+════ a phone that lets no computer touch it
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+tap {"id":"a3"}
+failed=true
+Pixel 8 does not let this computer touch it. Ask the person to turn on "USB debugging (Security settings)" in its Developer options, then try again.
+
+════ it answers a key with "Error: it is too late\nand more\nnth-did 1\nnth-end\n"
+
+press {"key":"home"}
+failed=true
+Pixel 8 did not do it: Error: it is too late.
+
+════ it answers a key with "nth-did 1\nnth-end\n"
+
+press {"key":"home"}
+failed=true
+Pixel 8 did not do it: it gave no reason.
+
+════ it answers a key with "nth-d"
+
+press {"key":"home"}
+failed=true
+Pixel 8 did not do it: its answer stopped before the end.
+
+════ an icon that opens nothing
+
+open_app {"app":"com.example.shop"}
+failed=true
+Pixel 8 did not do it: Error: Activity class does not exist.
+
+════ adb says "device 'R5CT10ABCDE' not found"
+
+elements {}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+logs {"app":"com.example.shop"}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+apps {}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+════ adb says "device offline"
+
+elements {}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+logs {"app":"com.example.shop"}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+apps {}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+════ adb says "no devices/emulators found"
+
+elements {}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+logs {"app":"com.example.shop"}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+apps {}
+failed=true
+R5CT10ABCDE is no longer attached. Ask the person to check the cable, then call devices.
+
+════ adb says "device unauthorized.\nThis adb server's $"
+
+elements {}
+failed=true
+R5CT10ABCDE no longer allows this computer. Ask the person to unlock it and tap Allow, then call devices.
+
+logs {"app":"com.example.shop"}
+failed=true
+R5CT10ABCDE no longer allows this computer. Ask the person to unlock it and tap Allow, then call devices.
+
+apps {}
+failed=true
+R5CT10ABCDE no longer allows this computer. Ask the person to unlock it and tap Allow, then call devices.
+
+════ adb says "protocol fault\n  (couldn't read status)"
+
+elements {}
+failed=true
+R5CT10ABCDE did not do it: protocol fault (couldn't read status).
+
+logs {"app":"com.example.shop"}
+failed=true
+R5CT10ABCDE did not do it: protocol fault (couldn't read status).
+
+apps {}
+failed=true
+R5CT10ABCDE did not do it: protocol fault (couldn't read status).
+
+════ adb says "a long complaint a long complaint a long"
+
+elements {}
+failed=true
+R5CT10ABCDE did not do it: a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long compl…
+
+logs {"app":"com.example.shop"}
+failed=true
+R5CT10ABCDE did not do it: a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long compl…
+
+apps {}
+failed=true
+R5CT10ABCDE did not do it: a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long complaint a long compl…
+
+════ the screen cannot be read afterwards
+
+press {"key":"home"}
+failed=true
+Pressed home on Pixel 8, but the screen could not be read afterwards: Pixel 8 did not do it: closed.
+
+════ a phone that does not answer: stuck
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+press {"key":"home"}
+failed=true
+Pixel 8 is still attached, but took too long to answer. It may be very busy, and may have done what was asked. Call screen to see before doing it again. If this goes on, ask the person to restart the phone.
+
+devices {}
+failed=false
+R5CT10ABCDE: R5CT10ABCDE, attached, but too slow to answer
+
+════ a phone that does not answer: gone
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+press {"key":"home"}
+failed=true
+Pixel 8 is no longer attached. Ask the person to check the cable, then call devices.
+
+devices {}
+failed=false
+No Android phone was found. If none is plugged in, plug one in with a USB cable. If one is, turn on USB debugging on it: search the phone's Settings for “Build number” and tap it seven times, then turn on USB debugging in Developer options. Then ask again.
+
+════ a phone that does not answer: adb stuck too
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+press {"key":"home"}
+failed=true
+Pixel 8 did not answer in time, and neither did adb. Check its cable, then call devices.
+
+devices {}
+failed=false
+R5CT10ABCDE: R5CT10ABCDE, attached, but too slow to answer
+
+════ an install the phone asks about
+
+install {"path":"<a folder>/app.apk"}
+failed=true
+app.apk is not installed on Pixel 8 yet, and the phone may be asking: look at the phone's screen, and tap to allow the install. Then ask again.
+
+install {"path":"<a folder>/other.apk"}
+failed=true
+app.apk is not installed on Pixel 8 yet, and the phone may be asking: look at the phone's screen, and tap to allow the install. Then ask again.
+
+install {"path":"<a folder>/app.apk"}
+failed=true
+app.apk was not installed on Pixel 8 in 5 minutes, so the agent stopped waiting. If the phone still asks, tap to allow the install. Then call apps, and install it again only if it is not there.
+
+install {"path":"<a folder>/app.apk"}
+failed=true
+app.apk is not installed on Pixel 8 yet, and the phone may be asking: look at the phone's screen, and tap to allow the install. Then ask again.
+
+install {"path":"<a folder>/app.apk"}
+failed=false
+Installed app.apk on Pixel 8.
+
+install {"path":"<a folder>/other.apk"}
+failed=false
+Installed other.apk on Pixel 8.
+
+════ an install that fails
+
+install {"path":"<a folder>/app.apk"}
+failed=true
+Pixel 8 did not do it: Performing Streamed Install Failure [INSTALL_FAILED_VERSION_DOWNGRADE].
+
+════ an install adb ends
+
+install {"path":"<a folder>/app.apk"}
+failed=true
+Pixel 8 did not do it: adb: failed to install app.apk: Failure [INSTALL_FAILED_TEST_ONLY].
+
+════ an uninstall that says nothing
+
+uninstall {"app":"com.example.shop"}
+failed=true
+Pixel 8 did not do it: it gave no reason.
+
+════ no app of the person's
+
+apps {}
+failed=false
+The person has installed no app on Pixel 8.
+3 more came with the phone; find one by a part of its name, such as settings.
+
+════ a phone somebody else holds
+
+elements {}
+failed=true
+Pixel 8 is in use: npx nthcase-agent@latest connect, or another AI tool, holds it. Use another phone, or ask the person to stop that one.
+
+elements {}
+failed=true
+Pixel 8 cannot be used: no room.
+
+════ a log that cannot be written
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+The log of this session cannot be written on this computer; tell the person.
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. Nothing on the screen changed.
+
+════ a phone nobody uses for five minutes
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+tap {"id":"a3"}
+failed=false
+Tapped "Sign in" button on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+b1 field "Email" empty 27,205,434,265
+b2 password field "Password" empty 27,290,434,350
+b3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+tap {"id":"b3"}
+failed=true
+"b3" is not on the latest list of Pixel 8's elements, so nothing was touched. Call elements again.
+
+stderr:
+nth-agent: an AI tool is using Pixel 8 (R5CT10ABCDE)
+nth-agent: Pixel 8 (R5CT10ABCDE) was given back
+nth-agent: an AI tool is using Pixel 8 (R5CT10ABCDE)
+nth-agent: Pixel 8 (R5CT10ABCDE) was given back

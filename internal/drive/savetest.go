@@ -75,7 +75,7 @@ func (d *Desk) toSave(g given) (save teststeps.Save, err error) {
 		}
 		logins[at] = s.text("login")
 	}
-	save = teststeps.Save{PackageID: t.App, Platform: "Android", Name: g.text("name"), Steps: t.Saved(logins)}
+	save = teststeps.Save{PackageID: t.App, Platform: t.Platform, Name: g.text("name"), Steps: t.Saved(logins)}
 	for _, c := range g.list("checks") {
 		after := len(t.Steps)
 		if n := c.number("after"); n != nil {

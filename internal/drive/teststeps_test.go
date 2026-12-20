@@ -196,9 +196,9 @@ func askingForTheStepsAsksNothingElse(t *testing.T) {
 	works(t, d, "type", map[string]any{"id": idOf(t, works(t, d, "elements", nil), "Email"), "text": "ada"})
 	d.LetGo()
 	asked := func(what string) { t.Errorf("test_steps asked %s", what) }
-	d.Ask = func(context.Context, android.Question) ([]byte, error) { asked("adb"); return nil, nil }
-	d.Probe = func(context.Context) inventory.Outcome { asked("which phones there are"); return inventory.Outcome{} }
-	d.StillOffered = func(context.Context, string) (bool, error) { asked("whether the phone is there"); return true, nil }
+	theAndroid(d).Ask = func(context.Context, android.Question) ([]byte, error) { asked("adb"); return nil, nil }
+	theAndroid(d).Probe = func(context.Context) inventory.Outcome { asked("which phones there are"); return inventory.Outcome{} }
+	theAndroid(d).StillOffered = func(context.Context, string) (bool, error) { asked("whether the phone is there"); return true, nil }
 	d.Hold = func(string) (func(), error) { asked("for the phone"); return func() {}, nil }
 	for _, args := range []map[string]any{nil, {"from": 1.0}, {"to": 1.0}, {"from": 2.0, "to": 3.0}, {"from": 99.0}, {"from": 3.0, "to": 1.0}, {"from": "x"}, {"else": true}} {
 		call(t, d, "test_steps", args)

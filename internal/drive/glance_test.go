@@ -225,7 +225,7 @@ func TestTheSamePictureUnderAnotherWindowIsNotTheSameScreen(t *testing.T) {
 		"another size":   {look{pic: seen.pic, focus: seen.focus, scale: screen.ScaleOf(2400, 1080)}, false},
 		"no proof":       {look{shown: seen.pic, focus: seen.focus, scale: seen.scale}, false},
 	} {
-		if (&phone{seen: seen}).recognise(&c.now); (c.now.tree != nil) != c.known {
+		if (&droid{seen: seen}).recognise(&c.now); (c.now.tree != nil) != c.known {
 			t.Errorf("%s: known = %v", what, c.now.tree != nil)
 		}
 	}
@@ -282,10 +282,10 @@ func TestTheScreenIsReadWhileTheAIToolThinks(t *testing.T) {
 func theScreenIsReadWhileTheAIToolThinks(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
-	d.ReadAhead = true
+	theAndroid(d).ReadAhead = true
 	list := works(t, d, "elements", nil)
 	works(t, d, "tap", map[string]any{"id": idOf(t, list, "Sign in")}, "The screen changed.")
-	phone := d.phones[fakephone.Serial]
+	phone := droidOf(d)
 	<-phone.ahead.done
 	before := readings(p)
 	if before != 2 {
@@ -312,10 +312,10 @@ func TestACallWaitsForTheReadingUnderWay(t *testing.T) {
 func aCallWaitsForTheReadingUnderWay(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
-	d.ReadAhead = true
+	theAndroid(d).ReadAhead = true
 	list := works(t, d, "elements", nil)
-	real, slow := d.Ask, sync.Mutex{}
-	d.Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
+	real, slow := theAndroid(d).Ask, sync.Mutex{}
+	theAndroid(d).Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
 		if strings.Contains(strings.Join(q.Args, " "), "uiautomator dump") {
 			if !slow.TryLock() {
 				t.Error("two readings at once")
@@ -347,10 +347,10 @@ func whatFadesAwayWhileItIsReadIsReadOnceMore(t *testing.T) {
 	p := fakephone.New()
 	p.Screen, p.Fades = "settings", true
 	d, _ := desk(t, p)
-	d.ReadAhead = true
+	theAndroid(d).ReadAhead = true
 	works(t, d, "elements", nil, `"Connections"`)
 	works(t, d, "scroll", map[string]any{"direction": "down"}, "The screen changed.")
-	<-d.phones[fakephone.Serial].ahead.done
+	<-droidOf(d).ahead.done
 	before := readings(p)
 	if before != 3 {
 		t.Fatalf("%d readings, want the first and two made ahead", before)
@@ -427,17 +427,17 @@ func theSessionKeepsWhereTheTimeWentAndTheAIToolIsNotTold(t *testing.T) {
 	}
 	for i, want := range [][]string{{"read", "facts", "picture"}, {"offered", "facts", "picture", "act"}} {
 		asked := map[string]bool{}
-		for _, a := range log.entries[i].Adb {
+		for _, a := range log.entries[i].Asked {
 			asked[a.What] = true
 		}
 		for _, what := range want {
 			if !asked[what] {
-				t.Errorf("call %d keeps no %q: %s", i, what, asJSON(t, log.entries[i].Adb))
+				t.Errorf("call %d keeps no %q: %s", i, what, asJSON(t, log.entries[i].Asked))
 			}
 		}
 	}
-	if len(log.entries[1].Adb) > entriesMost || log.entries[1].Adb[0].TookMs < 0 {
-		t.Fatalf("%s", asJSON(t, log.entries[1].Adb))
+	if len(log.entries[1].Asked) > entriesMost || log.entries[1].Asked[0].TookMs < 0 {
+		t.Fatalf("%s", asJSON(t, log.entries[1].Asked))
 	}
 	w, began := &stopwatch{}, time.Now()
 	for i := range 40 {
@@ -461,9 +461,9 @@ func aStepIsQuickOnAPhoneThatTakesItsTime(t *testing.T) {
 	p := fakephone.New()
 	p.Screen, p.Paced, p.Settles, p.Caret, p.Fades = "settings", true, true, true, true
 	d, _ := desk(t, p)
-	d.ReadAhead = true
+	theAndroid(d).ReadAhead = true
 	thinks := func() {
-		if a := d.phones[fakephone.Serial].ahead; a != nil {
+		if a := droidOf(d).ahead; a != nil {
 			<-a.done
 		}
 	}
@@ -618,7 +618,7 @@ func TestTheLinesDoOnAShellWhatTheySay(t *testing.T) {
 func theLinesDoOnAShellWhatTheySay(t *testing.T) {
 	dir, ask := scripted(t)
 	ctx := context.Background()
-	d, p := &Desk{Ask: ask, Now: time.Now}, &phone{Offerable: inventory.Offerable{ID: "X"}}
+	p := (&Android{Ask: ask, Now: time.Now}).open(inventory.Offerable{ID: "X"})
 	set := func(name, value string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0o600); err != nil {
 			t.Fatal(err)
@@ -626,7 +626,7 @@ func theLinesDoOnAShellWhatTheySay(t *testing.T) {
 	}
 	read := func() *look {
 		t.Helper()
-		l, _, err := d.look(ctx, p, doing{}, nil)
+		l, _, err := p.look(ctx, doing{}, nil)
 		if err != nil || l.tree == nil || l.app != "com.example.shop" || l.scale.Height != 40 || l.off || l.locked {
 			t.Fatalf("%v: %+v", err, l)
 		}
@@ -637,34 +637,34 @@ func theLinesDoOnAShellWhatTheySay(t *testing.T) {
 	if !strings.HasPrefix(first.pic, "160 20 40 1 1 ") || p.seen != first || p.skip() != 160 {
 		t.Fatalf("the reading is not proven: %+v", first)
 	}
-	if now, err := d.glance(ctx, p, true, nil); err != nil || now.tree != first.tree || now.pic != first.pic {
+	if now, err := p.glance(ctx, true, nil); err != nil || now.tree != first.tree || now.pic != first.pic {
 		t.Fatalf("the same screen, under a later clock, is not known again: %v %+v", err, now)
 	}
 
-	after, did, err := d.carry(ctx, p, first, tapAt(2, 9), false)
+	after, did, err := p.carry(ctx, first, tapAt(2, 9), false)
 	if err != nil || !did || after.pic == first.pic || after.pic == "" || p.seen != nil {
 		t.Fatalf("a tap that changed the screen: %v %v %+v", err, did, after)
 	}
 	second := read()
 	began := time.Now()
-	if after, did, err = d.carry(ctx, p, second, doing{line: "input keyevent 4"}, false); err != nil || !did || after.pic != second.pic || p.seen != second {
+	if after, did, err = p.carry(ctx, second, doing{line: "input keyevent 4"}, false); err != nil || !did || after.pic != second.pic || p.seen != second {
 		t.Fatalf("a key that changed nothing: %v %v %+v", err, did, after)
 	}
 	if watched := time.Since(began); watched < (watchedLong-1)*beat {
 		t.Fatalf("that nothing changed was believed after %v", watched)
 	}
-	if after, did, err = d.look(ctx, p, tapAt(3, 9), nil); err != nil || !did || after.tree.Nodes[0].Text != "page 3" || after.pic == "" {
+	if after, did, err = p.look(ctx, tapAt(3, 9), nil); err != nil || !did || after.tree.Nodes[0].Text != "page 3" || after.pic == "" {
 		t.Fatalf("a tap and a reading in one: %v %v %+v", err, did, after)
 	}
 
 	// What is typed arrives whole, and the sums after it are still taken.
-	if _, did, err = d.carry(ctx, p, after, typing("a b"), false); err != nil || !did {
+	if _, did, err = p.carry(ctx, after, typing("a b"), false); err != nil || !did {
 		t.Fatal(err)
 	}
 
 	set("refuses", "")
-	var no errNotDone
-	if _, did, err = d.carry(ctx, p, after, tapAt(2, 9), false); did || !errors.As(err, &no) || !strings.Contains(no.said, "INJECT_EVENTS") {
+	var no Refused
+	if _, did, err = p.carry(ctx, after, tapAt(2, 9), false); did || !errors.As(err, &no) || !strings.Contains(no.Said, "INJECT_EVENTS") {
 		t.Fatalf("a tap the phone refused: did = %v, %v", did, err)
 	}
 
@@ -699,7 +699,7 @@ func aSlowPhoneIsStillAPhone(t *testing.T) {
 	p := fakephone.New()
 	p.Paced, p.Slow, p.Settles, p.Caret = true, 10, true, true
 	d, _ := desk(t, p)
-	d.ReadAhead = true
+	theAndroid(d).ReadAhead = true
 	works(t, d, "devices", nil, "ready")
 	list := works(t, d, "elements", nil)
 	works(t, d, "type", map[string]any{"id": idOf(t, list, "Email"), "text": strings.Repeat("a", typeMost)}, "The screen changed.")
@@ -731,11 +731,11 @@ func picturesNeverPileUpOnASlowPhone(t *testing.T) {
 		p := fakephone.New()
 		p.Paced, p.Slow = true, slow
 		d, _ := desk(t, p)
-		answers := d.Ask
+		answers := theAndroid(d).Ask
 		var mu sync.Mutex
 		var asked []context.Context // one that was cut short is under way no more
 		most := 0
-		d.Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
+		theAndroid(d).Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
 			if strings.Contains(strings.Join(q.Args, " "), "md5sum") {
 				ctx, done := context.WithCancel(ctx)
 				defer done()
@@ -779,15 +779,15 @@ func aPhoneThatDoesNotAnswerIsGoneOnlyWhenAdbSaysSo(t *testing.T) {
 			works(t, d, "elements", nil)
 			p.Be(func() { p.Silent = true })
 			var adbStuck atomic.Bool
-			asks := d.StillOffered
-			d.StillOffered = func(ctx context.Context, serial string) (bool, error) {
+			asks := theAndroid(d).StillOffered
+			theAndroid(d).StillOffered = func(ctx context.Context, serial string) (bool, error) {
 				if adbStuck.Load() {
 					<-ctx.Done()
 					return false, ctx.Err()
 				}
 				return asks(ctx, serial)
 			}
-			time.AfterFunc(answerWithin/2, func() { // while it is being waited for
+			time.AfterFunc(AnswerWithin/2, func() { // while it is being waited for
 				adbStuck.Store(c.adbStuck)
 				p.Be(func() { p.Gone = c.gone })
 			})
@@ -796,7 +796,7 @@ func aPhoneThatDoesNotAnswerIsGoneOnlyWhenAdbSaysSo(t *testing.T) {
 			if strings.Contains(said, c.hush) {
 				t.Errorf("%s, %s: %s", tool.name, c.what, said)
 			}
-			if took := time.Since(began); took < answerWithin || took >= toolsWait {
+			if took := time.Since(began); took < AnswerWithin || took >= toolsWait {
 				t.Errorf("%s, %s: said after %v", tool.name, c.what, took)
 			}
 		}
@@ -811,8 +811,8 @@ func TestAPhoneThatAnswersNothingIsNotReady(t *testing.T) {
 func aPhoneThatAnswersNothingIsNotReady(t *testing.T) {
 	p := fakephone.New()
 	d, _ := desk(t, p)
-	answers := d.Ask
-	d.Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
+	answers := theAndroid(d).Ask
+	theAndroid(d).Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
 		p.Be(func() { p.Silent = true }) // it was known by then
 		return answers(ctx, q)
 	}

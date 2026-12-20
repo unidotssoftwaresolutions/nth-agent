@@ -65,7 +65,7 @@ func (d *Desk) test(from, to int) teststeps.Test {
 
 // testWords is a test in words: its steps under their numbers, what is left out, and one thing to do next.
 func testWords(t teststeps.Test) string {
-	left := leftOutWords(t.LeftOut)
+	left := leftOutWords(t)
 	if len(t.Steps) == 0 {
 		lines := append([]string{"There is nothing to save yet."}, left...)
 		if len(t.Earlier) > 0 {
@@ -138,12 +138,13 @@ var deeds = map[string][2]string{
 }
 
 // leftOutWords is the line of what is no step, like with like, none when there is nothing.
-func leftOutWords(left []teststeps.LeftOut) []string {
+func leftOutWords(t teststeps.Test) []string {
+	left := t.LeftOut
 	var order []string
 	numbers := map[string][]int{}
 	several := map[string]string{}
 	for _, l := range left {
-		one, more := leftWords(l)
+		one, more := leftWords(l, t.Platform)
 		if numbers[one] == nil {
 			order = append(order, one)
 		}
@@ -164,7 +165,7 @@ func leftOutWords(left []teststeps.LeftOut) []string {
 }
 
 // leftWords is why an action is no step, said of one and of several.
-func leftWords(l teststeps.LeftOut) (one, several string) {
+func leftWords(l teststeps.LeftOut, platform string) (one, several string) {
 	deed := deeds[l.Tool]
 	if deed[0] == "" {
 		deed = [2]string{"a call of " + l.Tool, "calls of " + l.Tool}
@@ -193,7 +194,7 @@ func leftWords(l teststeps.LeftOut) (one, several string) {
 	case teststeps.Recents:
 		return same("Recents")
 	case teststeps.Permission:
-		return of("on Android's question for a permission, which a test is not asked")
+		return of("on " + orElse(platform, "the phone") + "'s question for a permission, which a test is not asked")
 	case teststeps.WebPage:
 		return of("inside a web page")
 	case teststeps.NoName:
@@ -205,6 +206,13 @@ func leftWords(l teststeps.LeftOut) (one, several string) {
 		return same("waking the phone")
 	}
 	return deed[0], deed[1]
+}
+
+func orElse(s, other string) string {
+	if s == "" {
+		return other
+	}
+	return s
 }
 
 // earlierWords says which steps came before the app was last opened, and how to have them.

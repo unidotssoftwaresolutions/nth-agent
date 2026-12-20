@@ -64,7 +64,7 @@ func TestAnInstallThatWaitsForATapSaysSoAndGoesOn(t *testing.T) {
 			if said := refuses(t, d, "install", apk); said != asksFirst {
 				t.Fatal(said)
 			}
-			if took := time.Since(began); took < answerWithin || took > answerWithin+stillThereWithin {
+			if took := time.Since(began); took < AnswerWithin || took > AnswerWithin+stillThereWithin {
 				t.Fatalf("it answered after %s", took)
 			}
 		}
@@ -101,7 +101,7 @@ func TestAnInstallNobodyAllowsEndsAtItsLimit(t *testing.T) {
 		apk := map[string]any{"path": apkFile(t, "app.apk")}
 		refuses(t, d, "install", apk, asksFirst)
 		in := d.installs[0]
-		time.Sleep(installWithin - answerWithin - 10*time.Second)
+		time.Sleep(installWithin - AnswerWithin - 10*time.Second)
 		if !in.running() {
 			t.Fatal("it ended early")
 		}

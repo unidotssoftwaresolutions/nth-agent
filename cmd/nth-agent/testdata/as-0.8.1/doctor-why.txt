@@ -1,0 +1,3002 @@
+════ darwin: bare
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Mac from https://developer.android.com/tools/releases/platform-tools, open
+  the zip file, and move the platform-tools folder in it to your home folder.
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+What NthCase test runs would need. Skip it if you only want your AI tool to use the phone
+
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  (needed only if you test Android phones)
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug (needed only if you test phones attached to this computer)
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read (needed only if you test Android phones)
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+! adb: missing — not on PATH, and not in the Android SDK (needed only if you
+  test Android phones)
+  Worth knowing; it stops nothing here.
+  → To install it, download SDK Platform-Tools for Mac from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder.
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+! Appium: missing — not on PATH (needed only if you test phones attached to this
+  computer)
+  Worth knowing; it stops nothing here.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+! Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given) (needed only if you test phones attached to this computer)
+  Appium asks a client for nothing, so a program on another computer that
+  reaches it drives your phones directly, past every check this agent makes.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+! Node.js: missing — node is not on PATH (needed only if you test phones
+  attached to this computer)
+  Worth knowing; it stops nothing here.
+  → brew install node — then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+! Android SDK: missing — ANDROID_HOME is not set (needed only if you test
+  Android phones)
+  Worth knowing; it stops nothing here.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Library/Android/sdk" —
+    add that line to ~/.zshrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+! Java: missing — JAVA_HOME is not set (needed only if you test Android phones)
+  Worth knowing; it stops nothing here.
+  → brew install --cask temurin@17, then: export
+    JAVA_HOME="$(/usr/libexec/java_home -v 17)" — add that line to ~/.zshrc,
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — no iOS device was seen
+  on this machine
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — no iOS device was seen on
+  this machine
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — no iOS device was
+  seen on this machine
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+exit 0
+
+════ darwin: bare, with a program that installs others
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, run this in a terminal:
+  → brew install --cask android-platform-tools
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+What NthCase test runs would need. Skip it if you only want your AI tool to use the phone
+
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  (needed only if you test Android phones)
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug (needed only if you test phones attached to this computer)
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read (needed only if you test Android phones)
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+! adb: missing — not on PATH, and not in the Android SDK (needed only if you
+  test Android phones)
+  Worth knowing; it stops nothing here.
+  → To install it, run this in a terminal:
+    `brew install --cask android-platform-tools`.
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+! Appium: missing — not on PATH (needed only if you test phones attached to this
+  computer)
+  Worth knowing; it stops nothing here.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+! Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given) (needed only if you test phones attached to this computer)
+  Appium asks a client for nothing, so a program on another computer that
+  reaches it drives your phones directly, past every check this agent makes.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+! Node.js: missing — node is not on PATH (needed only if you test phones
+  attached to this computer)
+  Worth knowing; it stops nothing here.
+  → brew install node — then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+! Android SDK: missing — ANDROID_HOME is not set (needed only if you test
+  Android phones)
+  Worth knowing; it stops nothing here.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Library/Android/sdk" —
+    add that line to ~/.zshrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+! Java: missing — JAVA_HOME is not set (needed only if you test Android phones)
+  Worth knowing; it stops nothing here.
+  → brew install --cask temurin@17, then: export
+    JAVA_HOME="$(/usr/libexec/java_home -v 17)" — add that line to ~/.zshrc,
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — no iOS device was seen
+  on this machine
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — no iOS device was seen on
+  this machine
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — no iOS device was
+  seen on this machine
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+exit 0
+
+════ darwin: for an AI tool only
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+
+5 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → brew install node — then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Library/Android/sdk" —
+    add that line to ~/.zshrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → brew install --cask temurin@17, then: export
+    JAVA_HOME="$(/usr/libexec/java_home -v 17)" — add that line to ~/.zshrc,
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+! live view R5CT10ABCDE: could not establish — this build has no way to check
+  which ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+  not established: this checks that the port is free on this machine right now
+  and what Appium's driver list says; a port free now can be taken before a run,
+  and whether the screen server starts is only known when a session asks for it
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+✓ adb: ready — /usr/bin/adb
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — no iOS device was seen
+  on this machine
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — no iOS device was seen on
+  this machine
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — no iOS device was
+  seen on this machine
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ darwin: for an AI tool only, no phone plugged in
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+What NthCase test runs would need. Skip it if you only want your AI tool to use the phone
+
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  (needed only if you test Android phones)
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug (needed only if you test phones attached to this computer)
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium: missing — not on PATH (needed only if you test phones attached to this
+  computer)
+  Worth knowing; it stops nothing here.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+! Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given) (needed only if you test phones attached to this computer)
+  Appium asks a client for nothing, so a program on another computer that
+  reaches it drives your phones directly, past every check this agent makes.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✓ adb: ready — /usr/bin/adb
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver uiautomator2: not needed on this machine — no Android device was
+  seen on this machine
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· Node.js: not needed on this machine — no phone was seen on this machine
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+· Android SDK: not needed on this machine — no Android device was seen on this
+  machine
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+· Java: not needed on this machine — no Android device was seen on this machine
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+· Appium driver xcuitest: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — no iOS device was seen
+  on this machine
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — no iOS device was seen on
+  this machine
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — no iOS device was seen on
+  this machine
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — no iOS device was
+  seen on this machine
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — no iOS device was seen
+  on this machine
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+exit 0
+
+════ darwin: for runs
+3 things stop runs on this machine
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Library/Android/sdk" —
+    add that line to ~/.zshrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → brew install --cask temurin@17, then: export
+    JAVA_HOME="$(/usr/libexec/java_home -v 17)" — add that line to ~/.zshrc,
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! live view R5CT10ABCDE: could not establish — this build has no way to check
+  which ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+  not established: this checks that the port is free on this machine right now
+  and what Appium's driver list says; a port free now can be taken before a run,
+  and whether the screen server starts is only known when a session asks for it
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+✓ adb: ready — /usr/bin/adb
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✓ Appium: ready — /usr/bin/appium
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✓ Appium driver uiautomator2: ready — uiautomator2 is installed
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+✓ Node.js: ready — /usr/bin/node
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — iPhones are not tested
+  on this computer
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — iPhones are not tested on
+  this computer
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — iPhones are not
+  tested on this computer
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ darwin: for runs, nothing on it yet
+6 things stop runs on this machine
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → brew install --cask android-platform-tools
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → brew install node — then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Library/Android/sdk" —
+    add that line to ~/.zshrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → brew install --cask temurin@17, then: export
+    JAVA_HOME="$(/usr/libexec/java_home -v 17)" — add that line to ~/.zshrc,
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — iPhones are not tested
+  on this computer
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — iPhones are not tested on
+  this computer
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — iPhones are not
+  tested on this computer
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+· AI tools: cannot drive a phone here yet: the Android tools are not installed
+  on this computer (adb was not found).
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ linux: bare
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Linux from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+6 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → To install it, download SDK Platform-Tools for Linux from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder.
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → install Node.js 20 or newer from https://nodejs.org/en/download (or your
+    distribution's nodejs package), then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Android/Sdk" — add
+    that line to ~/.bashrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk),
+    then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v
+    javac)")")")" — add that line to ~/.bashrc, then open a new terminal and
+    start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Linux: iOS needs a Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Linux: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ linux: bare, with a program that installs others
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Linux from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+6 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → To install it, download SDK Platform-Tools for Linux from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder.
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → install Node.js 20 or newer from https://nodejs.org/en/download (or your
+    distribution's nodejs package), then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Android/Sdk" — add
+    that line to ~/.bashrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk),
+    then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v
+    javac)")")")" — add that line to ~/.bashrc, then open a new terminal and
+    start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Linux: iOS needs a Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Linux: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ linux: for an AI tool only
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+
+5 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → install Node.js 20 or newer from https://nodejs.org/en/download (or your
+    distribution's nodejs package), then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Android/Sdk" — add
+    that line to ~/.bashrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk),
+    then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v
+    javac)")")")" — add that line to ~/.bashrc, then open a new terminal and
+    start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+! live view R5CT10ABCDE: could not establish — this build has no way to check
+  which ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+  not established: this checks that the port is free on this machine right now
+  and what Appium's driver list says; a port free now can be taken before a run,
+  and whether the screen server starts is only known when a session asks for it
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+✓ adb: ready — /usr/bin/adb
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Linux: iOS needs a Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Linux: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ linux: for an AI tool only, no phone plugged in
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+5 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → install Node.js 20 or newer from https://nodejs.org/en/download (or your
+    distribution's nodejs package), then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Android/Sdk" — add
+    that line to ~/.bashrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk),
+    then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v
+    javac)")")")" — add that line to ~/.bashrc, then open a new terminal and
+    start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+✓ adb: ready — /usr/bin/adb
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Linux: iOS needs a Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Linux: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Linux: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Linux: iOS needs
+  a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ linux: for runs
+3 things stop runs on this machine
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Android/Sdk" — add
+    that line to ~/.bashrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk),
+    then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v
+    javac)")")")" — add that line to ~/.bashrc, then open a new terminal and
+    start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! live view R5CT10ABCDE: could not establish — this build has no way to check
+  which ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+  not established: this checks that the port is free on this machine right now
+  and what Appium's driver list says; a port free now can be taken before a run,
+  and whether the screen server starts is only known when a session asks for it
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+✓ adb: ready — /usr/bin/adb
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✓ Appium: ready — /usr/bin/appium
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✓ Appium driver uiautomator2: ready — uiautomator2 is installed
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+✓ Node.js: ready — /usr/bin/node
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — iPhones are not tested
+  on this computer
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — iPhones are not tested on
+  this computer
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — iPhones are not
+  tested on this computer
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ linux: for runs, nothing on it yet
+6 things stop runs on this machine
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → download Android platform-tools from
+    https://developer.android.com/tools/releases/platform-tools, unpack it and
+    put that folder on PATH
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → install Node.js 20 or newer from https://nodejs.org/en/download (or your
+    distribution's nodejs package), then run: npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: export ANDROID_HOME="$HOME/Android/Sdk" — add
+    that line to ~/.bashrc, then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → install a JDK 17 (on Debian or Ubuntu: sudo apt install openjdk-17-jdk),
+    then: export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v
+    javac)")")")" — add that line to ~/.bashrc, then open a new terminal and
+    start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — iPhones are not tested
+  on this computer
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — iPhones are not tested on
+  this computer
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — iPhones are not
+  tested on this computer
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+· AI tools: cannot drive a phone here yet: the Android tools are not installed
+  on this computer (adb was not found).
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ windows: bare
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Windows from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder (C:\Users\ada). Then plug in the phone, turn on USB debugging on it,
+  and ask again.
+
+6 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → To install it, download SDK Platform-Tools for Windows from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder
+    (C:\Users\ada).
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH (looked for appium and appium.cmd)
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → winget install OpenJS.NodeJS.LTS — then open a new terminal, and run:
+    npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk" —
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → winget install EclipseAdoptium.Temurin.17.JDK — its installer can set
+    JAVA_HOME; then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Windows: iOS needs
+  a Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ windows: bare, with a program that installs others
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, run this in a terminal:
+  → winget install Google.PlatformTools
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+6 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → To install it, run this in a terminal:
+    `winget install Google.PlatformTools`.
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH (looked for appium and appium.cmd)
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → winget install OpenJS.NodeJS.LTS — then open a new terminal, and run:
+    npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk" —
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → winget install EclipseAdoptium.Temurin.17.JDK — its installer can set
+    JAVA_HOME; then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Windows: iOS needs
+  a Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ windows: for an AI tool only
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+
+6 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → install Android Studio from https://developer.android.com/studio — its SDK
+    puts adb in %LOCALAPPDATA%\Android\Sdk\platform-tools, where the agent finds
+    it
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH (looked for appium and appium.cmd)
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → winget install OpenJS.NodeJS.LTS — then open a new terminal, and run:
+    npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk" —
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → winget install EclipseAdoptium.Temurin.17.JDK — its installer can set
+    JAVA_HOME; then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+! live view R5CT10ABCDE: could not establish — this build has no way to check
+  which ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+  not established: this checks that the port is free on this machine right now
+  and what Appium's driver list says; a port free now can be taken before a run,
+  and whether the screen server starts is only known when a session asks for it
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Windows: iOS needs
+  a Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ windows: for an AI tool only, no phone plugged in
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+6 things to do for NthCase test runs, which need Appium. Your AI tool does not
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → To install it, run this in a terminal:
+    `winget install Google.PlatformTools`.
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH (looked for appium and appium.cmd)
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → winget install OpenJS.NodeJS.LTS — then open a new terminal, and run:
+    npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk" —
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → winget install EclipseAdoptium.Temurin.17.JDK — its installer can set
+    JAVA_HOME; then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — n/a on Windows: iOS needs
+  a Mac
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — n/a on Windows: iOS needs a
+  Mac
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — n/a on Windows: iOS
+  needs a Mac
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ windows: for runs
+4 things stop runs on this machine
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → install Android Studio from https://developer.android.com/studio — its SDK
+    puts adb in %LOCALAPPDATA%\Android\Sdk\platform-tools, where the agent finds
+    it
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk" —
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → winget install EclipseAdoptium.Temurin.17.JDK — its installer can set
+    JAVA_HOME; then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! live view R5CT10ABCDE: could not establish — this build has no way to check
+  which ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+  not established: this checks that the port is free on this machine right now
+  and what Appium's driver list says; a port free now can be taken before a run,
+  and whether the screen server starts is only known when a session asks for it
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+✓ Appium: ready — /usr/bin/appium
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✓ Appium driver uiautomator2: ready — uiautomator2 is installed
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+✓ Node.js: ready — /usr/bin/node
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — iPhones are not tested
+  on this computer
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — iPhones are not tested on
+  this computer
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — iPhones are not
+  tested on this computer
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+
+! Installing an app: the agent cannot tell whether an app can be installed on
+  the phones here without somebody at them: Android's own setting for this is
+  unset or unreadable on 1 of 1 attached device(s), so the phone's default
+  applies, which the agent cannot read. A run that installs an app may wait for
+  a tap that never comes.
+  → Install one app by hand to see whether the phone asks. If it does, allow
+    installs over USB in the phone's settings, so that runs stop waiting.
+
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+
+════ windows: for runs, nothing on it yet
+6 things stop runs on this machine
+✗ adb: MISSING — not on PATH, and not in the Android SDK
+  Without adb, this machine's Android phones cannot be listed or driven.
+  → install Android Studio from https://developer.android.com/studio — its SDK
+    puts adb in %LOCALAPPDATA%\Android\Sdk\platform-tools, where the agent finds
+    it
+  why required: the Android probe shells out to `adb`, found on PATH or in the
+  Android SDK (internal/android/adbpath.go)
+✗ Appium: MISSING — not on PATH (looked for appium and appium.cmd)
+  Without Appium, no phone on this machine can be driven in a run.
+  → install Appium 2 (npm i -g appium) — we do not install it for you: it is
+    your machine
+  why required: a local Appium is what drives a device for a real run; the agent
+  connects to it with --appium
+✗ Appium endpoint: NOT RUNNING — http://127.0.0.1:4723 did not answer: dial tcp
+  127.0.0.1:4723: connect: connection refused (looked there because no --appium
+  was given)
+  Until this Appium answers, no phone on this machine is offered for a run.
+  → start Appium there (appium --address 127.0.0.1), then re-run this command —
+    nothing else on this machine needs to change
+  why required: internal/appium.Status probes GET {--appium}/status before any
+  device is offered; no answer, no devices
+✗ Node.js: MISSING — node is not on PATH
+  Without Node.js, Appium cannot run, so no phone on this machine can be driven.
+  → winget install OpenJS.NodeJS.LTS — then open a new terminal, and run:
+    npm i -g appium
+  why required: Appium is a Node.js program, and npm installs it and its drivers
+✗ Android SDK: MISSING — ANDROID_HOME is not set
+  Without it, Appium cannot start a session on this machine's Android phones or
+  emulators.
+  → install Android Studio from https://developer.android.com/studio and let it
+    install the SDK, then run: setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk" —
+    then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver finds adb and the SDK's build tools
+  through ANDROID_HOME (or ANDROID_SDK_ROOT); without it no Android session
+  starts
+✗ Java: MISSING — JAVA_HOME is not set
+  Without it, Appium cannot install its server on this machine's Android phones
+  or emulators.
+  → winget install EclipseAdoptium.Temurin.17.JDK — its installer can set
+    JAVA_HOME; then open a new terminal and start Appium from it
+  not established: this reads the agent's own environment; Appium reads the one
+  it was started in, so start both from the same kind of terminal
+  why required: Appium's uiautomator2 driver runs the SDK's Java tools
+  (apksigner) when it installs its server on a phone, and finds Java through
+  JAVA_HOME
+
+The other checks
+! adb server: could not establish — nothing is listening on 127.0.0.1:5037 yet
+  The agent could not tell whether this stops a run here.
+  → nothing, probably — adb starts its own server on first use. This check does
+    not start it, so it cannot tell you more than that
+  why required: the Android probe's `adb devices` talks to adb's background
+  server, and the agent uses it only when this account (or root, on Linux and
+  Windows) runs it (internal/android/adbserver.go)
+! Appium log level: could not establish — Appium does not tell a client the
+  level it logs at, so this was not read; started without --log-level, Appium
+  logs at debug
+  At debug, Appium's log on this computer also keeps what no request can mask:
+  each answer from the phone (a field's text read back), each command's result,
+  and an error that quotes a value typed into the app — a saved login among
+  them, and on an iPhone the web view's own script arguments. At info those
+  lines are not written; a request that types a value is masked at both.
+  → if you started Appium as below, there is nothing to do; if not, start it at
+    info: appium --address 127.0.0.1 --log-level info (with --log, info:info
+    keeps its file at info too) — use debug only while you look into a session
+    that went wrong, then start it at info again
+  not established: this check asks Appium nothing: a level given on Appium's
+  command line or in its config file (log-level) is not seen here, and it says
+  the same whatever Appium runs at
+  why required: a run types into the app through the Appium given with --appium;
+  each request that types a value carries X-Appium-Is-Sensitive
+  (internal/tunnel), which Appium masks in its log at every level — the lines it
+  never masks are written at debug
+! Appium driver uiautomator2: could not establish — Appium is not on PATH, so
+  its driver list cannot be read
+  The agent could not tell whether this stops a run here.
+  → install Appium first; this check can then say whether uiautomator2 is there
+  why required: an Appium session for android needs the uiautomator2 driver
+  installed in Appium
+· unusable devices: not needed on this machine — every device the probes saw is
+  usable, or none was seen
+  not established: this is the probe's answer from this invocation: a device
+  plugged in afterwards is not here, and a platform whose probe could not ask
+  has no device rows for this check to read
+  why required: a run can only use a device its probe could hand over —
+  internal/inventory.Unusable is one the probe SAW and could not: attached,
+  present, and invisible to every run until its state changes
+· devices left out: not needed on this machine — every device the probes saw is
+  on this machine's USB cable or an emulator running on it, or
+  --offer-uncabled-devices offers them all
+  not established: adb and usbmuxd say how each device is reached; this check
+  repeats what they said in this invocation
+  why required: the agent offers the farm only phones on this machine's USB
+  cable, and the emulators running on it, unless --offer-uncabled-devices is
+  given; a phone reached over Wi-Fi or the network is left out
+  (internal/android/probe.go, internal/ios/probe.go)
+· Appium driver xcuitest: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: an Appium session for ios needs the xcuitest driver installed in
+  Appium
+· Xcode command-line tools: not needed on this machine — iPhones are not tested
+  on this computer
+  why required: Appium's xcuitest driver builds and signs WebDriverAgent with
+  xcodebuild before it can drive a real iPhone
+· iOS Developer Mode: not needed on this machine — iPhones are not tested on
+  this computer
+  why required: iOS 16+ refuses to install WebDriverAgent until Developer Mode
+  is enabled on the phone itself
+· iOS signing identity: not needed on this machine — iPhones are not tested on
+  this computer
+  not established: this reads this Mac's keychain; it says nothing about which
+  teams the Apple account owns, and a certificate present here can still be
+  revoked or expired at Apple
+  why required: xcodebuild signs WebDriverAgent with a certificate from THIS
+  Mac's keychain, and the ten-character code in a certificate's name is NOT the
+  Apple team id a build wants
+· iOS provisioning profile: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: reading a profile off this disk is not running the build: it
+  does not establish that Xcode can reach Apple, and it CANNOT say whether the
+  developer certificate is trusted on the phone — iOS exposes no such query
+  (go-ios v1.3.2 has none, and its misagent profile copy errors), so the first
+  session on a phone may still ask you on the device. A development profile also
+  LISTS THE DEVICES it covers, and this check reads that list: a udid missing
+  from every matching profile fails the build by name before the phone is
+  touched. Coverage here means only that xcodebuild will not refuse the device —
+  a profile without a device list (distribution/enterprise) restricts nothing
+  and counts as covering, and neither form says anything about trust on the
+  phone
+  why required: xcodebuild refuses to build WebDriverAgent for a real iPhone
+  without a provisioning profile for <wda bundle id>.xctrunner that belongs to
+  the team it builds as, and Appium does not create one
+· iOS WebDriverAgent project: not needed on this machine — iPhones are not
+  tested on this computer
+  not established: this reads what the PROJECT stores; a build that passes
+  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+  why required: xcodebuild signs EVERY target it builds, so a WebDriverAgent
+  target carrying no team (or another team) fails the build
+· iOS WebDriverAgent port: not needed on this machine — iPhones are not tested
+  on this computer
+  not established: this checks THIS machine only, and only right now: a port
+  free here at this moment can be taken before the next run starts, and nothing
+  here can see what is free on any other machine
+  why required: the port a phone's WebDriverAgent listens on is derived from its
+  udid, so it is a fixed number that something else on this machine could
+  already hold
+· live view: not needed on this machine — no usable phone was seen on this
+  machine, so there is nothing to watch
+  why required: a person watching a run sees this phone through its screen
+  server — Appium's MJPEG broadcast, on a port this machine reserves for the
+  phone and the drive tunnel streams (internal/liveview,
+  internal/tunnel/stream.go)
+
+· AI tools: cannot drive a phone here yet: the Android tools are not installed
+  on this computer (adb was not found).
+
+We do not install anything on your machine. This command reports; you decide.
+exit 1
+

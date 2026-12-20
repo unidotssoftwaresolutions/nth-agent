@@ -62,12 +62,6 @@ const askClock = `echo "nth-clock $EPOCHREALTIME"`
 // askElements reads the elements. The file is there from the moment uiautomator begins to write it until after the clock is printed.
 const askElements = "rm -f " + screenFile + "; uiautomator dump " + screenFile + " 2>&1; " + askClock + "; cat " + screenFile + " 2>/dev/null; echo; rm -f " + screenFile
 
-// doing is what an action does on the phone: one command line, and what that reads on its standard input.
-type doing struct {
-	line, input string
-	keys        int // how many keys it presses, beyond the few any action may
-}
-
 var (
 	didLine     = regexp.MustCompile(`(?m)^nth-did (\d+)\r?$`)
 	clockLine   = regexp.MustCompile(`(?m)^nth-clock (\d+)[.,](\d+)\r?$`)
@@ -163,7 +157,7 @@ func photographable(facts string) bool {
 
 // ── THE QUESTIONS ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-// eye asks a phone what it shows. It uses nothing of a Desk that changes, so it can look while the AI tool thinks.
+// eye asks a phone what it shows. It uses nothing of a droid that changes, so it can look while the AI tool thinks.
 type eye struct {
 	ask    android.Asker
 	serial string
@@ -174,14 +168,14 @@ type eye struct {
 // caret's blink. A picture begun every half second once fell on the other half each time, and a still screen was never seen to be one.
 const beat = 200 * time.Millisecond
 
-func (d *Desk) eyeOn(p *phone) eye {
-	return eye{ask: d.Ask, serial: p.ID, now: d.Now}
+func (p *droid) eye() eye {
+	return eye{ask: p.on.Ask, serial: p.serial, now: p.on.Now}
 }
 
 // says runs one line on the phone and gives what it printed. The line's last word is ours, since a shell's exit code is its last
 // command's, and grep's says only that it found nothing.
 func (e eye) says(ctx context.Context, what, line, input string) (string, error) {
-	return e.saysWithin(ctx, answerWithin, what, line, input)
+	return e.saysWithin(ctx, AnswerWithin, what, line, input)
 }
 
 func (e eye) saysWithin(ctx context.Context, within time.Duration, what, line, input string) (string, error) {
@@ -203,14 +197,9 @@ func (e eye) saysWithin(ctx context.Context, within time.Duration, what, line, i
 	return "", err
 }
 
-// errNotDone is an action the phone refused, with what it said.
-type errNotDone struct{ said string }
-
-func (e errNotDone) Error() string { return e.said }
-
 // act does it. did is false when the phone did not.
 func (e eye) act(ctx context.Context, o doing) (did bool, err error) {
-	out, err := e.saysWithin(ctx, answerWithin+time.Duration(o.keys)*keyWithin, "act", "( "+o.line+` ) 2>&1; echo "nth-did $?"`, o.input)
+	out, err := e.saysWithin(ctx, AnswerWithin+time.Duration(o.keys)*keyWithin, "act", "( "+o.line+` ) 2>&1; echo "nth-did $?"`, o.input)
 	if err != nil {
 		return false, err
 	}
@@ -219,7 +208,7 @@ func (e eye) act(ctx context.Context, o doing) (did bool, err error) {
 		return false, errors.New("its answer stopped before the end")
 	}
 	if refusal := refusedIn(strings.TrimSpace(out[:m[0]]), out[m[2]:m[3]] != "0"); refusal != "" {
-		return false, errNotDone{refusal}
+		return false, Refused{Said: refusal}
 	}
 	return true, nil
 }
@@ -363,7 +352,7 @@ func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
 	if skip < 0 {
 		dump = <-written
 	} else {
-		shots, cut := e.film(ctx, skip, 3*beat, int(answerWithin/(3*beat)))
+		shots, cut := e.film(ctx, skip, 3*beat, int(AnswerWithin/(3*beat)))
 		for waiting := true; waiting; {
 			select {
 			case s, more := <-shots:
@@ -455,9 +444,9 @@ func heldStill(shots []shot) bool {
 const blinkTries = 3
 
 // look reads the screen, after doing something if there is something to do.
-func (d *Desk) look(ctx context.Context, p *phone, o doing, take camera) (l *look, did bool, err error) {
+func (p *droid) look(ctx context.Context, o doing, take camera) (l *look, did bool, err error) {
 	p.catchUp(ctx, true) // two readings at once would spoil each other
-	e := d.eyeOn(p)
+	e := p.eye()
 	if o.line != "" {
 		if did, err = e.act(ctx, o); err != nil {
 			return nil, did, err
@@ -477,8 +466,8 @@ func (d *Desk) look(ctx context.Context, p *phone, o doing, take camera) (l *loo
 // ── A GLANCE ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // glance asks the facts and the picture. The elements come with it when the picture is the one they were read under.
-func (d *Desk) glance(ctx context.Context, p *phone, elements bool, take camera) (*look, error) {
-	e, known, tries, blinks := d.eyeOn(p), "", 0, false
+func (p *droid) glance(ctx context.Context, elements bool, take camera) (*look, error) {
+	e, known, tries, blinks := p.eye(), "", 0, false
 	if p.seen != nil {
 		known, blinks = p.seen.pic, p.seen.blinks
 		if elements && blinks {
@@ -514,7 +503,7 @@ func (d *Desk) glance(ctx context.Context, p *phone, elements bool, take camera)
 	if <-asked; err != nil {
 		return nil, err
 	}
-	l := parseFacts(said, d.Now())
+	l := parseFacts(said, p.on.Now())
 	if l.bar >= 0 && l.bar != skip { // the status bar came or went: the sum left out the wrong part
 		last = e.await(ctx, l.bar, "", 1)
 	}
@@ -538,17 +527,17 @@ func (e eye) await(ctx context.Context, skip int, want string, most int) (last s
 }
 
 // see is the phone as it is now. With elements, they are read unless they are known; without, a glance does.
-func (d *Desk) see(ctx context.Context, p *phone, need needs) (*look, error) {
-	elements := need >= needsElements
+func (p *droid) see(ctx context.Context, need Need) (*look, error) {
+	elements := need >= NeedsElements
 	var take camera
-	if need == needsPicture {
-		take = d.cameraOn(p)
+	if need == NeedsPicture {
+		take = p.camera()
 	}
 	if fresh := p.catchUp(ctx, elements && p.seen == nil); fresh != nil && (take == nil || p.seen == nil) {
 		return fresh, nil // read while this call waited for it
 	}
 	if !elements || p.seen != nil {
-		l, err := d.glance(ctx, p, elements, take)
+		l, err := p.glance(ctx, elements, take)
 		if err != nil {
 			return nil, err
 		}
@@ -556,18 +545,18 @@ func (d *Desk) see(ctx context.Context, p *phone, need needs) (*look, error) {
 			return l, nil
 		}
 	}
-	l, _, err := d.look(ctx, p, doing{}, take)
+	l, _, err := p.look(ctx, doing{}, take)
 	return l, err
 }
 
 // ── AN ACTION ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // carry does it, and looks at what came of it: by the picture alone when the screen before had one and nobody asked for the elements.
-func (d *Desk) carry(ctx context.Context, p *phone, before *look, o doing, elements bool) (l *look, did bool, err error) {
+func (p *droid) carry(ctx context.Context, before *look, o doing, elements bool) (l *look, did bool, err error) {
 	if before.pic == "" || elements {
-		return d.look(ctx, p, o, nil)
+		return p.look(ctx, o, nil)
 	}
-	e := d.eyeOn(p)
+	e := p.eye()
 	if did, err = e.act(ctx, o); err != nil {
 		return nil, did, err
 	}
@@ -576,20 +565,20 @@ func (d *Desk) carry(ctx context.Context, p *phone, before *look, o doing, eleme
 	if err != nil {
 		return nil, did, err
 	}
-	l = parseFacts(said, d.Now())
+	l = parseFacts(said, p.on.Now())
 	l.see(shown, said)
 	if l.locked || l.off {
 		return l, did, nil
 	}
 	// A question of Android's, or a crash, is read so that it can be told; and a picture that never holds still tells nothing.
 	if l.shown == "" || l.inTheWay() || !still {
-		l, _, err = d.look(ctx, p, doing{}, nil)
+		l, _, err = p.look(ctx, doing{}, nil)
 		return l, did, err
 	}
 	p.bar = l.bar + 1
 	if l.shown != before.pic {
 		p.seen = nil
-		d.readAhead(p)
+		p.readAhead()
 	}
 	return l, did, nil
 }
@@ -636,7 +625,7 @@ func (l *look) inTheWay() bool {
 // ── WHAT IS KEPT OF A PHONE BETWEEN TWO CALLS ────────────────────────────────────────────────────────────────────────
 
 // remember keeps a reading its picture proves, and forgets the one before it.
-func (p *phone) remember(l *look) {
+func (p *droid) remember(l *look) {
 	p.seen, p.restless = nil, l.moving
 	if l.tree != nil && l.pic != "" {
 		p.seen = l
@@ -655,7 +644,7 @@ func (l *look) see(sum, facts string) {
 }
 
 // recognise gives l the elements of the last reading, when l is that same screen.
-func (p *phone) recognise(l *look) {
+func (p *droid) recognise(l *look) {
 	p.bar = l.bar + 1
 	if s := p.seen; s != nil && l.pic != "" && l.pic == s.pic && l.focus == s.focus && l.scale == s.scale {
 		l.tree, l.app, l.activity = s.tree, s.app, s.activity
@@ -663,7 +652,7 @@ func (p *phone) recognise(l *look) {
 }
 
 // skip is the status bar's bytes as they were last, -1 when no look has said.
-func (p *phone) skip() int { return p.bar - 1 }
+func (p *droid) skip() int { return p.bar - 1 }
 
 // ahead is a reading made while the AI tool thinks.
 type ahead struct {
@@ -676,14 +665,14 @@ type ahead struct {
 // readAhead begins a reading after an action that answered without one, since most AI tools ask for it next. It is used only
 // while its picture is still the screen's, like any other. It begins once the screen holds still: begun at the first movement it took its
 // time from the phone while the action was still being watched, and after a scroll it was over just as the scroll bar faded away.
-func (d *Desk) readAhead(p *phone) {
-	if !d.ReadAhead {
+func (p *droid) readAhead() {
+	if !p.on.ReadAhead {
 		return
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	before, next := p.ahead, &ahead{done: make(chan struct{}), stop: stop}
 	p.ahead = next
-	e, began := d.eyeOn(p), time.Now()
+	e, began := p.eye(), time.Now()
 	go func() {
 		defer close(next.done)
 		defer stop()
@@ -703,7 +692,7 @@ func (d *Desk) readAhead(p *phone) {
 }
 
 // catchUp takes in the reading made ahead, waiting for it if asked to. One that was waited for is the screen as it is now, and is given.
-func (p *phone) catchUp(ctx context.Context, wait bool) (fresh *look) {
+func (p *droid) catchUp(ctx context.Context, wait bool) (fresh *look) {
 	a, waited := p.ahead, false
 	if a == nil {
 		return nil
@@ -733,7 +722,7 @@ func (p *phone) catchUp(ctx context.Context, wait bool) (fresh *look) {
 }
 
 // settle lets a reading under way end, so that its file does not stay on the phone; not for long.
-func (p *phone) settle() {
+func (p *droid) settle() {
 	if p.ahead == nil {
 		return
 	}

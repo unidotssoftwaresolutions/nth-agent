@@ -1,0 +1,49 @@
+-s R5CT10ABCDE shell ( am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.example.shop/.MainActivity' ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 970 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 550 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 123 67 67 67 67 67 67 67 67 67 67 67 67 67 67 67 && i=0; while [ $i -lt 2 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 750 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done && input keyevent 66 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 979 426 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 979 426 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 979 426 979 426 1600 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 979 426 979 426 1600 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 4 4 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 540 1908 540 1252 700 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 540 1252 540 1908 700 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 864 1467 216 1467 700 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 216 1099 864 1099 700 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 540 1840 540 760 700 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input swipe 540 1840 540 760 700 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 1445 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 570 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 770 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 70 190 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 4 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 187 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 66 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 3 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 224; wm dismiss-keyguard ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 224; wm dismiss-keyguard ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.android.settings/.Settings' ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 654 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 3 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.android.settings/.Settings' ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( am force-stop com.android.settings ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 2232 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 1570 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 900 2232 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input keyevent 224; wm dismiss-keyguard ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.example.notes/.MainActivity' ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.example.shop/.MainActivity' ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 550 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 750 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( i=0; while [ $i -lt 1 ] && IFS= read -r t; do input text "$t" </dev/null || exit 1; i=$((i+1)); done && input keyevent 66 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell ( input tap 540 845 ) 2>&1; echo "nth-did $?"; echo nth-end
+-s R5CT10ABCDE shell pm clear com.example.shop
+-s R5CT10ABCDE shell pm uninstall com.example.shop

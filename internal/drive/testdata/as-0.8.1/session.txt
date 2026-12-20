@@ -1,0 +1,1201 @@
+════ looking
+
+devices {}
+failed=false
+R5CT10ABCDE: Pixel 8, Android 16, 1080x2400, ready
+
+test_steps {}
+failed=false
+There is nothing to save yet.
+Open the app and use it first, then ask again.
+
+save_test {"name":"Nothing yet"}
+failed=true
+There is nothing to save yet.
+Open the app and use it first, then ask again.
+
+apps {}
+failed=false
+On Pixel 8:
+com.example.notes
+com.example.shop
+1 more came with the phone; find one by a part of its name, such as settings.
+
+apps {"find":"settings"}
+failed=false
+On Pixel 8:
+com.android.settings
+
+apps {"find":"bank"}
+failed=false
+No app on Pixel 8 has "bank" in its package name.
+
+screen {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+[image image/jpeg 461x1024, below the status bar 78da09c0]
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+a1 field "Email" empty 27,205,434,265
+a2 password field "Password" empty 27,290,434,350
+a3 button "Sign in" 27,384,434,444
+
+elements {"find":"Sign"}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+b3 button "Sign in" 27,384,434,444
+
+elements {"find":"nothing like it"}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+Nothing on this screen holds "nothing like it".
+
+════ signing in
+
+open_app {"app":"com.example.shop","step":"open the shop"}
+failed=false
+Opened com.example.shop on Pixel 8. Nothing on the screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+d1 field "Email" empty 27,205,434,265
+d2 password field "Password" empty 27,290,434,350
+d3 button "Sign in" 27,384,434,444
+
+tap {"id":"d3"}
+failed=false
+Tapped "Sign in" button on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+e1 field "Email" empty 27,205,434,265
+e2 password field "Password" empty 27,290,434,350
+e3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+type {"id":"e1","step":"the address","text":"ada@example.org"}
+failed=false
+Typed "ada@example.org" into "Email" field on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+f1 field "Email" = "ada@example.org" focused 27,205,434,265
+f2 password field "Password" empty 27,290,434,350
+f3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+type {"clear":true,"id":"f1","text":"ada lovelace%son@example.com"}
+failed=false
+Typed "ada lovelace%son@example.com" into "Email" field on Pixel 8. The screen changed.
+
+type {"text":"!"}
+failed=false
+Typed "!" into "Email" field on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+g1 field "Email" = "ada lovelace%son@example.com!" focused 27,205,434,265
+g2 password field "Password" empty 27,290,434,350
+g3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+type {"id":"g2","text":"correct horse battery"}
+failed=false
+Typed a secret into "Password" password field on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+h1 field "Email" = "ada lovelace%son@example.com!" 27,205,434,265
+h2 password field "Password" filled focused 27,290,434,350
+h3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+screen {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+[image image/jpeg 461x1024, below the status bar fe727a10]
+
+logs {"app":"com.example.shop"}
+failed=false
+com.example.shop on Pixel 8, newest last:
+10:00:01 I/Shop: opened the sign-in screen
+10:00:02 W/Shop: signed in with ••••
+
+logs {"app":"com.example.shop","errors":true,"lines":1}
+failed=false
+com.example.shop on Pixel 8, newest last:
+10:00:02 W/Shop: signed in with ••••
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+i1 field "Email" = "ada lovelace%son@example.com!" 27,205,434,265
+i2 password field "Password" filled focused 27,290,434,350
+i3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+type {"enter":true,"id":"i2","secret":true,"show_elements":true,"text":"7"}
+failed=false
+Typed a secret into "Password" password field and pressed enter on Pixel 8. The screen changed. New: "Back", "Lobby", "Touch log", "Touches: 0".
+j1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Nothing touched" 18,157,371,211
+j2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+j3 switch "Show the pager" off 391,220,443,250
+j4 radio "0 s" 19,256,103,301
+j5 radio "3 s" 103,256,187,301
+j6 radio "6 s" 187,256,272,301
+j7 radio "12 s" 272,256,357,301
+j8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+j9 sideways list "#lobby_top_row" 0,343,461,441
+j10 button "Tea Mug" 18,343,130,437
+j11 button "Pocket Notebook" 139,343,251,437
+j12 button "Hanging Planter" 260,343,372,437
+j13 button "Pine Candle" 381,343,461,437
+j14 list "#lobby_page" 0,441,461,908
+j15 sideways list "#lobby_chips" 0,441,461,497
+j16 button "All" selected 18,450,90,488
+j17 button "Kitchen" 99,450,183,488
+j18 button "Desk" 192,450,257,488
+j19 button "Garden" 266,450,347,488
+j20 button "Home" 356,450,428,488
+j21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+j22 sideways list "#lobby_row_1" 0,547,461,705
+j23 button "Stoneware Mug · No. 001" 18,547,130,701
+j24 button "Grid Notebook · No. 002" 139,547,251,701
+j25 button "Desk Fern · No. 003" 260,547,372,701
+j26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+j27 sideways list "#lobby_row_2" 0,755,461,908
+j28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+j29 button "Dot Journal · No. 012" 139,755,251,908
+j30 button "Succulent Trio · No. 013" 260,755,372,908
+j31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+j32 button "Home" selected 0,908,154,997
+j33 button "Live" 154,908,307,997
+j34 button "Offers" 307,908,461,997
+
+test_steps {}
+failed=false
+A test of com.example.shop, 5 steps:
+     10  Tap the Sign in button
+     12  Type ada@example.org into the Email field
+ 14, 15  Type ada lovelace%son@example.com! into the Email field
+ 17, 23  Type a secret into the Password field, then press Enter
+Steps 17 and 23 typed a secret, which is never saved: the test needs a saved login there.
+It checks nothing yet. Give save_test a text the screen should show.
+
+════ touching
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+k1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Nothing touched" 18,157,371,211
+k2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+k3 switch "Show the pager" off 391,220,443,250
+k4 radio "0 s" 19,256,103,301
+k5 radio "3 s" 103,256,187,301
+k6 radio "6 s" 187,256,272,301
+k7 radio "12 s" 272,256,357,301
+k8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+k9 sideways list "#lobby_top_row" 0,343,461,441
+k10 button "Tea Mug" 18,343,130,437
+k11 button "Pocket Notebook" 139,343,251,437
+k12 button "Hanging Planter" 260,343,372,437
+k13 button "Pine Candle" 381,343,461,437
+k14 list "#lobby_page" 0,441,461,908
+k15 sideways list "#lobby_chips" 0,441,461,497
+k16 button "All" selected 18,450,90,488
+k17 button "Kitchen" 99,450,183,488
+k18 button "Desk" 192,450,257,488
+k19 button "Garden" 266,450,347,488
+k20 button "Home" 356,450,428,488
+k21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+k22 sideways list "#lobby_row_1" 0,547,461,705
+k23 button "Stoneware Mug · No. 001" 18,547,130,701
+k24 button "Grid Notebook · No. 002" 139,547,251,701
+k25 button "Desk Fern · No. 003" 260,547,372,701
+k26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+k27 sideways list "#lobby_row_2" 0,755,461,908
+k28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+k29 button "Dot Journal · No. 012" 139,755,251,908
+k30 button "Succulent Trio · No. 013" 260,755,372,908
+k31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+k32 button "Home" selected 0,908,154,997
+k33 button "Live" 154,908,307,997
+k34 button "Offers" 307,908,461,997
+
+tap {"id":"k2","step":"clear the count"}
+failed=false
+Tapped "Reset" button on Pixel 8. The screen changed.
+
+tap {"id":"a1"}
+failed=true
+"a1" is not on the latest list of Pixel 8's elements, so nothing was touched. Call elements again.
+
+tap {"show_elements":true,"x":418,"y":182}
+failed=false
+Tapped 418,182 ("Reset" button) on Pixel 8. Nothing on the screen changed.
+l1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Touched: Reset" 18,157,371,211
+l2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+l3 switch "Show the pager" off 391,220,443,250
+l4 radio "0 s" 19,256,103,301
+l5 radio "3 s" 103,256,187,301
+l6 radio "6 s" 187,256,272,301
+l7 radio "12 s" 272,256,357,301
+l8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+l9 sideways list "#lobby_top_row" 0,343,461,441
+l10 button "Tea Mug" 18,343,130,437
+l11 button "Pocket Notebook" 139,343,251,437
+l12 button "Hanging Planter" 260,343,372,437
+l13 button "Pine Candle" 381,343,461,437
+l14 list "#lobby_page" 0,441,461,908
+l15 sideways list "#lobby_chips" 0,441,461,497
+l16 button "All" selected 18,450,90,488
+l17 button "Kitchen" 99,450,183,488
+l18 button "Desk" 192,450,257,488
+l19 button "Garden" 266,450,347,488
+l20 button "Home" 356,450,428,488
+l21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+l22 sideways list "#lobby_row_1" 0,547,461,705
+l23 button "Stoneware Mug · No. 001" 18,547,130,701
+l24 button "Grid Notebook · No. 002" 139,547,251,701
+l25 button "Desk Fern · No. 003" 260,547,372,701
+l26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+l27 sideways list "#lobby_row_2" 0,755,461,908
+l28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+l29 button "Dot Journal · No. 012" 139,755,251,908
+l30 button "Succulent Trio · No. 013" 260,755,372,908
+l31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+l32 button "Home" selected 0,908,154,997
+l33 button "Live" 154,908,307,997
+l34 button "Offers" 307,908,461,997
+
+long_press {"x":418,"y":182}
+failed=false
+Long-pressed 418,182 ("Reset" button) on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+m1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Touched: Reset" 18,157,371,211
+m2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+m3 switch "Show the pager" off 391,220,443,250
+m4 radio "0 s" 19,256,103,301
+m5 radio "3 s" 103,256,187,301
+m6 radio "6 s" 187,256,272,301
+m7 radio "12 s" 272,256,357,301
+m8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+m9 sideways list "#lobby_top_row" 0,343,461,441
+m10 button "Tea Mug" 18,343,130,437
+m11 button "Pocket Notebook" 139,343,251,437
+m12 button "Hanging Planter" 260,343,372,437
+m13 button "Pine Candle" 381,343,461,437
+m14 list "#lobby_page" 0,441,461,908
+m15 sideways list "#lobby_chips" 0,441,461,497
+m16 button "All" selected 18,450,90,488
+m17 button "Kitchen" 99,450,183,488
+m18 button "Desk" 192,450,257,488
+m19 button "Garden" 266,450,347,488
+m20 button "Home" 356,450,428,488
+m21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+m22 sideways list "#lobby_row_1" 0,547,461,705
+m23 button "Oak Tray · No. 001" 18,547,130,701
+m24 button "Grid Notebook · No. 002" 139,547,251,701
+m25 button "Desk Fern · No. 003" 260,547,372,701
+m26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+m27 sideways list "#lobby_row_2" 0,755,461,908
+m28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+m29 button "Dot Journal · No. 012" 139,755,251,908
+m30 button "Succulent Trio · No. 013" 260,755,372,908
+m31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+m32 button "Home" selected 0,908,154,997
+m33 button "Live" 154,908,307,997
+m34 button "Offers" 307,908,461,997
+
+long_press {"id":"m2"}
+failed=false
+Long-pressed "Reset" button on Pixel 8. Nothing on the screen changed.
+
+tap {"x":2,"y":2}
+failed=false
+Tapped 2,2 on Pixel 8. Nothing on the screen changed.
+
+scroll {"direction":"down"}
+failed=false
+Scrolled down on Pixel 8. Nothing on the screen changed.
+
+scroll {"direction":"up"}
+failed=false
+Scrolled up on Pixel 8. Nothing on the screen changed.
+
+scroll {"direction":"right"}
+failed=false
+Scrolled right on Pixel 8. Nothing on the screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+n1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Touched: Reset" 18,157,371,211
+n2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+n3 switch "Show the pager" off 391,220,443,250
+n4 radio "0 s" 19,256,103,301
+n5 radio "3 s" 103,256,187,301
+n6 radio "6 s" 187,256,272,301
+n7 radio "12 s" 272,256,357,301
+n8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+n9 sideways list "#lobby_top_row" 0,343,461,441
+n10 button "Tea Mug" 18,343,130,437
+n11 button "Pocket Notebook" 139,343,251,437
+n12 button "Hanging Planter" 260,343,372,437
+n13 button "Pine Candle" 381,343,461,437
+n14 list "#lobby_page" 0,441,461,908
+n15 sideways list "#lobby_chips" 0,441,461,497
+n16 button "All" selected 18,450,90,488
+n17 button "Kitchen" 99,450,183,488
+n18 button "Desk" 192,450,257,488
+n19 button "Garden" 266,450,347,488
+n20 button "Home" 356,450,428,488
+n21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+n22 sideways list "#lobby_row_1" 0,547,461,705
+n23 button "Oak Tray · No. 001" 18,547,130,701
+n24 button "Grid Notebook · No. 002" 139,547,251,701
+n25 button "Desk Fern · No. 003" 260,547,372,701
+n26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+n27 sideways list "#lobby_row_2" 0,755,461,908
+n28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+n29 button "Dot Journal · No. 012" 139,755,251,908
+n30 button "Succulent Trio · No. 013" 260,755,372,908
+n31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+n32 button "Home" selected 0,908,154,997
+n33 button "Live" 154,908,307,997
+n34 button "Offers" 307,908,461,997
+
+scroll {"direction":"left","id":"n15","show_elements":true}
+failed=false
+Scrolled left in "#lobby_chips" sideways list on Pixel 8. Nothing on the screen changed.
+o1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Touched: Reset" 18,157,371,211
+o2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+o3 switch "Show the pager" off 391,220,443,250
+o4 radio "0 s" 19,256,103,301
+o5 radio "3 s" 103,256,187,301
+o6 radio "6 s" 187,256,272,301
+o7 radio "12 s" 272,256,357,301
+o8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+o9 sideways list "#lobby_top_row" 0,343,461,441
+o10 button "Tea Mug" 18,343,130,437
+o11 button "Pocket Notebook" 139,343,251,437
+o12 button "Hanging Planter" 260,343,372,437
+o13 button "Pine Candle" 381,343,461,437
+o14 list "#lobby_page" 0,441,461,908
+o15 sideways list "#lobby_chips" 0,441,461,497
+o16 button "All" selected 18,450,90,488
+o17 button "Kitchen" 99,450,183,488
+o18 button "Desk" 192,450,257,488
+o19 button "Garden" 266,450,347,488
+o20 button "Home" 356,450,428,488
+o21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+o22 sideways list "#lobby_row_1" 0,547,461,705
+o23 button "Oak Tray · No. 001" 18,547,130,701
+o24 button "Grid Notebook · No. 002" 139,547,251,701
+o25 button "Desk Fern · No. 003" 260,547,372,701
+o26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+o27 sideways list "#lobby_row_2" 0,755,461,908
+o28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+o29 button "Dot Journal · No. 012" 139,755,251,908
+o30 button "Succulent Trio · No. 013" 260,755,372,908
+o31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+o32 button "Home" selected 0,908,154,997
+o33 button "Live" 154,908,307,997
+o34 button "Offers" 307,908,461,997
+
+screen {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+[image image/jpeg 461x1024, below the status bar fad52be1]
+
+════ a long list, and a web page
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Chosen: Reset" 0,51,461,128
+p1 list "#feed" 0,171,461,939
+p2 button "Item 1" 0,171,461,294
+p3 button "Item 2" 0,299,461,422
+p4 button "Item 3" 0,427,461,550
+p5 button "Item 4" 0,555,461,678
+p6 button "Item 5" 0,683,461,806
+p7 button "Item 6" 0,811,461,934
+
+scroll {"direction":"down"}
+failed=false
+Scrolled down on Pixel 8. The screen changed.
+
+scroll {"direction":"down"}
+failed=false
+Scrolled down on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Chosen: Reset" 0,51,461,128
+q1 list "#feed" 0,171,461,939
+q2 button "Item 5" 0,171,461,294
+q3 button "Item 6" 0,299,461,422
+q4 button "Item ••••" 0,427,461,550
+q5 button "Item 8" 0,555,461,678
+q6 button "Item 9" 0,683,461,806
+q7 button "Item 10" 0,811,461,934
+
+tap {"id":"q5"}
+failed=false
+Tapped "Item 8" button on Pixel 8. The screen changed.
+
+test_steps {}
+failed=false
+A test of com.example.shop, 9 steps:
+     10  Tap the Sign in button
+     12  Type ada@example.org into the Email field
+ 14, 15  Type ada lovelace%son@example.com! into the Email field
+ 17, 23  Type a secret into the Password field, then press Enter
+     25  Tap the Reset button
+     28  Long-press the Reset button
+ 39, 40  Scroll down the list until Item 8 shows
+     42  Tap the Item 8 button
+Left out: 26, a tap that did not work; 27 and 31, taps that changed nothing; 30, a long press that changed nothing; 32, 33, 34 and 36, scrolls that changed nothing.
+Steps 17 and 23 typed a secret, which is never saved: the test needs a saved login there.
+It checks nothing yet. Give save_test a text the screen should show.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+r1 button "Close" 0,51,60,111
+r2 list "Checkout" 0,128,461,981
+r3 field "Name on card" empty 26,213,435,273
+r4 button "Pay" 26,299,435,358
+"Pressed: Item 8" 26,384,435,427
+
+type {"id":"r3","text":"Ada Lovelace"}
+failed=false
+Typed "Ada Lovelace" into "Name on card" field on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+s1 button "Close" 0,51,60,111
+s2 list "Checkout" 0,128,461,981
+s3 field "Name on card" = "Ada Lovelace" focused 26,213,435,273
+s4 button "Pay" 26,299,435,358
+"Pressed: Item 8" 26,384,435,427
+
+tap {"id":"s4"}
+failed=false
+Tapped "Pay" button on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+t1 button "Close" 0,51,60,111
+t2 list "Checkout" 0,128,461,981
+t3 field "Name on card" = "Ada Lovelace" focused 26,213,435,273
+t4 button "Pay" 26,299,435,358
+"Pressed: Pay" 26,384,435,427
+
+tap {"id":"t1"}
+failed=false
+Tapped "Close" button on Pixel 8. The screen changed.
+
+test_steps {}
+failed=false
+A test of com.example.shop, 10 steps:
+     10  Tap the Sign in button
+     12  Type ada@example.org into the Email field
+ 14, 15  Type ada lovelace%son@example.com! into the Email field
+ 17, 23  Type a secret into the Password field, then press Enter
+     25  Tap the Reset button
+     28  Long-press the Reset button
+ 39, 40  Scroll down the list until Item 8 shows
+     42  Tap the Item 8 button
+     48  Tap the Close button
+Left out: 26, a tap that did not work; 27 and 31, taps that changed nothing; 30, a long press that changed nothing; 32, 33, 34 and 36, scrolls that changed nothing; 44, a typed text inside a web page; 46, a tap inside a web page.
+Steps 17 and 23 typed a secret, which is never saved: the test needs a saved login there.
+It checks nothing yet.
+Steps 44 and 46 were inside a web page, where these steps cannot find anything again. The steps after that would start on a screen the test never reaches. Record this part with NthCase's Recorder instead, or end before it: give to 43.
+
+save_test {"name":"With a hole"}
+failed=true
+Steps 44 and 46 were inside a web page, where these steps cannot find anything again. The steps after that would start on a screen the test never reaches. Record this part with NthCase's Recorder instead, or end before it: give to 43.
+
+════ keys and apps
+
+press {"key":"back"}
+failed=false
+Pressed back on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+press {"key":"recents"}
+failed=false
+Pressed recents on Pixel 8. Nothing on the screen changed.
+
+press {"key":"enter"}
+failed=false
+Pressed enter on Pixel 8. Nothing on the screen changed.
+
+press {"key":"home","show_elements":true}
+failed=false
+Pressed home on Pixel 8. Nothing on the screen changed.
+u1 item "Shop" 27,768,113,879
+u2 item "Notes" 128,768,213,879
+
+press {"key":"wake"}
+failed=false
+Pixel 8's screen is on. In front: com.google.android.apps.nexuslauncher.
+
+press {"key":"wake","show_elements":true}
+failed=false
+Pixel 8's screen is on. In front: com.google.android.apps.nexuslauncher.
+v1 item "Shop" 27,768,113,879
+v2 item "Notes" 128,768,213,879
+
+open_app {"app":"com.android.settings"}
+failed=false
+Opened com.android.settings on Pixel 8. The screen changed.
+In front now: com.android.settings.
+
+elements {}
+failed=false
+Pixel 8, com.android.settings, 461x1024
+w1 list "#coordinator" 0,0,461,998
+"Settings" 33,64,132,99
+w2 list "#recycler_view" 0,119,461,998
+w3 item 12,119,449,221
+w4 item "Ada" 12,119,449,172
+w5 item "Find your devices if they're lost" 12,175,449,221
+w6 item "Accessibility" 12,245,449,313
+w7 item "Connected devices" 12,313,449,380
+w8 item "Modes and Routines" 12,404,449,471
+w9 item "Sounds and vibration" 12,471,449,539
+w10 item "Notifications" 12,539,449,606
+w11 item "Language" 12,630,449,698
+w12 item "Help" 12,698,449,765
+w13 item "Wallpaper and style" 12,789,449,856
+w14 item "Themes" 12,856,449,924
+w15 item "Home screen" 12,924,449,991
+w16 item 12,991,449,998
+w17 item "Search" 84,867,377,929
+w18 item "Voice search" 317,867,360,929
+
+tap {"id":"w6"}
+failed=false
+Tapped "Accessibility" on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.android.settings, 461x1024
+x1 list "#coordinator" 0,0,461,998
+x2 button "Navigate up" 0,43,72,119
+"Connections" 72,64,221,99
+x3 list "#recycler_view" 0,119,461,998
+x4 item "Wi-Fi · Example Wi-Fi" 12,119,449,203
+x5 switch "Wi-Fi" on 368,119,423,203
+x6 item "Bluetooth" 12,203,449,271
+x7 switch "Bluetooth" off 368,203,423,271
+x8 item "NFC and contactless payments" 12,271,449,338
+x9 switch "NFC and contactless payments" on 368,271,423,338
+x10 item "Flight mode" 12,362,449,429
+x11 switch "Flight mode" off 368,362,423,429
+x12 item "SIM manager" 12,453,449,521
+x13 item "Mobile networks" 12,521,449,588
+x14 item "Data usage" 12,588,449,655
+x15 item "Mobile Hotspot and Tethering" 12,655,449,723
+x16 item "More connection settings" 12,747,449,814
+"Looking for something else?" 12,862,310,892
+x17 item "Samsung Cloud" 15,904,199,945
+x18 item "Secure Wi-Fi" 15,945,171,987
+x19 item "Link to Windows" 15,987,206,998
+
+press {"key":"home"}
+failed=false
+Pressed home on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+open_app {"app":"com.android.settings","show_elements":true}
+failed=false
+Opened com.android.settings on Pixel 8. The screen changed.
+In front now: com.android.settings.
+y1 list "#coordinator" 0,0,461,998
+"Settings" 33,64,132,99
+y2 list "#recycler_view" 0,119,461,998
+y3 item 12,119,449,221
+y4 item "Ada" 12,119,449,172
+y5 item "Find your devices if they're lost" 12,175,449,221
+y6 item "Accessibility" 12,245,449,313
+y7 item "Connected devices" 12,313,449,380
+y8 item "Modes and Routines" 12,404,449,471
+y9 item "Sounds and vibration" 12,471,449,539
+y10 item "Notifications" 12,539,449,606
+y11 item "Language" 12,630,449,698
+y12 item "Help" 12,698,449,765
+y13 item "Wallpaper and style" 12,789,449,856
+y14 item "Themes" 12,856,449,924
+y15 item "Home screen" 12,924,449,991
+y16 item 12,991,449,998
+y17 item "Search" 84,867,377,929
+y18 item "Voice search" 317,867,360,929
+
+stop_app {"app":"com.android.settings"}
+failed=false
+Stopped com.android.settings on Pixel 8. The screen changed.
+In front now: com.google.android.apps.nexuslauncher.
+
+test_steps {}
+failed=false
+There is nothing to save yet.
+Left out: 61, stopping com.android.settings.
+Steps 10 to 57 (14 of them) came before the app was last opened. For a test of those instead, give from 55 and to 59.
+
+test_steps {"from":1,"to":99}
+failed=true
+There is no step 99: this session has steps 1 to 61. Leave from and to out for what was done since the app was last opened.
+
+test_steps {"from":5,"to":2}
+failed=true
+from is 5 and to is 2, so there is nothing between them. Give the first step as from.
+
+test_steps {"from":1}
+failed=false
+A test of com.android.settings, 1 step:
+ 57  Tap Accessibility
+Left out: 8, opening com.example.shop; 10, 25, 27, 31, 42, 46 and 48, taps in com.example.shop; 12, 14, 15, 17, 23 and 44, typed texts in com.example.shop; 26, a tap that did not work; 28 and 30, long presses in com.example.shop; 32, 33, 34, 36, 39 and 40, scrolls in com.example.shop; 49, a key press in com.example.shop; 50, Recents; 51, a key press in com.google.android.apps.nexuslauncher; 52 and 59, Home; 53 and 54, waking the phone; 60, opening the app again; 61, stopping com.android.settings.
+It checks nothing yet. Give save_test a text the screen should show.
+
+════ a question for a permission, and two crashes
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+z1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Touched: Close" 18,157,371,211
+z2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+z3 switch "Show the pager" off 391,220,443,250
+z4 radio "0 s" 19,256,103,301
+z5 radio "3 s" 103,256,187,301
+z6 radio "6 s" 187,256,272,301
+z7 radio "12 s" 272,256,357,301
+z8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+z9 sideways list "#lobby_top_row" 0,343,461,441
+z10 button "Tea Mug" 18,343,130,437
+z11 button "Pocket Notebook" 139,343,251,437
+z12 button "Hanging Planter" 260,343,372,437
+z13 button "Pine Candle" 381,343,461,437
+z14 list "#lobby_page" 0,441,461,908
+z15 sideways list "#lobby_chips" 0,441,461,497
+z16 button "All" selected 18,450,90,488
+z17 button "Kitchen" 99,450,183,488
+z18 button "Desk" 192,450,257,488
+z19 button "Garden" 266,450,347,488
+z20 button "Home" 356,450,428,488
+z21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+z22 sideways list "#lobby_row_1" 0,547,461,705
+z23 button "Oak Tray · No. 001" 18,547,130,701
+z24 button "Grid Notebook · No. 002" 139,547,251,701
+z25 button "Desk Fern · No. 003" 260,547,372,701
+z26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+z27 sideways list "#lobby_row_2" 0,755,461,908
+z28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+z29 button "Dot Journal · No. 012" 139,755,251,908
+z30 button "Succulent Trio · No. 013" 260,755,372,908
+z31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+z32 button "Home" selected 0,908,154,997
+z33 button "Live" 154,908,307,997
+z34 button "Offers" 307,908,461,997
+
+tap {"id":"z33"}
+failed=false
+Tapped "Live" button on Pixel 8. The screen changed. New: "Allow Shop to take pictures and record video?", "While using the app", "Don’t allow".
+Android is asking for a permission: "Allow Shop to take pictures and record video?".
+
+elements {}
+failed=false
+Pixel 8, com.google.android.permissioncontroller, 461x1024
+Android is asking for a permission: "Allow Shop to take pictures and record video?".
+"Allow Shop to take pictures and record video?" 38,555,423,614
+aa1 button "While using the app" 38,640,423,700
+aa2 button "Don’t allow" 38,708,423,768
+
+screen {}
+failed=false
+Pixel 8, com.google.android.permissioncontroller, 461x1024
+Android is asking for a permission: "Allow Shop to take pictures and record video?".
+[image image/jpeg 461x1024, below the status bar 1bd96d70]
+
+elements {}
+failed=false
+Pixel 8, com.google.android.permissioncontroller, 461x1024
+Android is asking for a permission: "Allow Shop to take pictures and record video?".
+"Allow Shop to take pictures and record video?" 38,555,423,614
+ab1 button "While using the app" 38,640,423,700
+ab2 button "Don’t allow" 38,708,423,768
+
+tap {"id":"ab1"}
+failed=false
+Tapped "While using the app" button on Pixel 8. The screen changed.
+In front now: com.example.shop.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+ac1 button "Back" 5,65,58,119
+"Lobby" 63,76,457,108
+"Touch log" 18,137,371,155
+"Touches: 0" 371,137,443,155
+"Touched: Close" 18,157,371,211
+ac2 button "Reset" 384,155,452,209
+"Saved appears after" 18,226,271,244
+ac3 switch "Show the pager" off 391,220,443,250
+ac4 radio "0 s" 19,256,103,301
+ac5 radio "3 s" 103,256,187,301
+ac6 radio "6 s" 187,256,272,301
+ac7 radio "12 s" 272,256,357,301
+ac8 radio "20 s" on selected 357,256,442,301
+"Top 10: tiles 1–3 of 10" 0,306,461,343
+ac9 sideways list "#lobby_top_row" 0,343,461,441
+ac10 button "Tea Mug" 18,343,130,437
+ac11 button "Pocket Notebook" 139,343,251,437
+ac12 button "Hanging Planter" 260,343,372,437
+ac13 button "Pine Candle" 381,343,461,437
+ac14 list "#lobby_page" 0,441,461,908
+ac15 sideways list "#lobby_chips" 0,441,461,497
+ac16 button "All" selected 18,450,90,488
+ac17 button "Kitchen" 99,450,183,488
+ac18 button "Desk" 192,450,257,488
+ac19 button "Garden" 266,450,347,488
+ac20 button "Home" 356,450,428,488
+ac21 button "Under $20" 437,450,461,488
+"Row 1: tiles 1–3 of 20" 0,497,461,547
+ac22 sideways list "#lobby_row_1" 0,547,461,705
+ac23 button "Oak Tray · No. 001" 18,547,130,701
+ac24 button "Grid Notebook · No. 002" 139,547,251,701
+ac25 button "Desk Fern · No. 003" 260,547,372,701
+ac26 button "Cedar Candle · No. 004" 381,547,461,701
+"Row 2: tiles 1–3 of 20" 0,705,461,755
+ac27 sideways list "#lobby_row_2" 0,755,461,908
+ac28 button "Espresso Cup Pair · No. 011" 18,755,130,908
+ac29 button "Dot Journal · No. 012" 139,755,251,908
+ac30 button "Succulent Trio · No. 013" 260,755,372,908
+ac31 button "Fig Leaf Candle · No. 014" 381,755,461,908
+ac32 button "Home" selected 0,908,154,997
+ac33 button "Live" 154,908,307,997
+ac34 button "Offers" 307,908,461,997
+
+tap {"id":"ac34"}
+failed=false
+Tapped "Offers" button on Pixel 8. The screen changed. New: "Shop keeps stopping", "App info", "Close app".
+com.example.shop crashed: java.lang.IllegalStateException: the offers list is empty. Call logs for more.
+
+elements {}
+failed=false
+Pixel 8, android, 461x1024
+An app has crashed, and Android is saying so: "Shop keeps stopping".
+"Shop keeps stopping" 38,469,423,512
+ad1 button "App info" 38,521,423,580
+ad2 button "Close app" 38,589,423,649
+
+press {"key":"wake"}
+failed=false
+Pixel 8's screen is on. An app has crashed, and Android is saying so: "Shop keeps stopping".
+
+logs {"app":"com.example.shop"}
+failed=false
+com.example.shop is not running on Pixel 8. Its last crash:
+10:00:05 E/AndroidRuntime: FATAL EXCEPTION: main
+10:00:05 E/AndroidRuntime: Process: com.example.shop, PID: 4321
+10:00:05 E/AndroidRuntime: java.lang.IllegalStateException: the offers list is empty
+10:00:05 E/AndroidRuntime: 	at com.example.shop.Offers.show(Offers.kt:42)
+
+open_app {"app":"com.example.notes"}
+failed=false
+Opened com.example.notes on Pixel 8. Nothing on the screen changed.
+com.example.notes crashed: java.lang.IllegalStateException: the offers list is empty. Call logs for more.
+
+logs {"app":"com.example.notes"}
+failed=false
+com.example.notes is not running on Pixel 8. Its last crash:
+10:00:05 E/AndroidRuntime: FATAL EXCEPTION: main
+10:00:05 E/AndroidRuntime: Process: com.example.notes, PID: 4321
+10:00:05 E/AndroidRuntime: java.lang.IllegalStateException: the offers list is empty
+10:00:05 E/AndroidRuntime: 	at com.example.notes.Offers.show(Offers.kt:42)
+
+test_steps {}
+failed=false
+There is nothing to save yet.
+Steps 10 to 57 (14 of them) came before the app was last opened. For a test of those instead, give from 55 and to 59.
+
+════ a test is saved
+
+open_app {"app":"com.example.shop"}
+failed=false
+Opened com.example.shop on Pixel 8. The screen changed.
+In front now: com.example.shop.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+ae1 field "Email" = "ada lovelace%son@example.com!" 27,205,434,265
+ae2 password field "Password" filled 27,290,434,350
+ae3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+type {"id":"ae1","text":"ada"}
+failed=false
+Typed "ada" into "Email" field on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Welcome back" 27,128,299,162
+af1 field "Email" = "ada lovelace%son@example.com!ada" focused 27,205,434,265
+af2 password field "Password" filled 27,290,434,350
+af3 button "Sign in" 27,384,434,444
+"Enter your password" 27,461,434,486
+
+type {"enter":true,"id":"af2","text":"correct horse battery"}
+failed=false
+Typed a secret into "Password" password field and pressed enter on Pixel 8. The screen changed.
+
+elements {}
+failed=false
+Pixel 8, com.example.shop, 461x1024
+"Chosen: Close" 0,51,461,128
+ag1 list "#feed" 0,171,461,939
+ag2 button "Item 5" 0,171,461,294
+ag3 button "Item 6" 0,299,461,422
+ag4 button "Item ••••" 0,427,461,550
+ag5 button "Item 8" 0,555,461,678
+ag6 button "Item 9" 0,683,461,806
+ag7 button "Item 10" 0,811,461,934
+
+tap {"id":"ag3"}
+failed=false
+Tapped "Item 6" button on Pixel 8. The screen changed.
+
+test_steps {}
+failed=false
+A test of com.example.shop, 4 steps:
+ 77  Type ada into the Email field
+ 79  Type a secret into the Password field, then press Enter
+ 81  Tap the Item 6 button
+Steps 10 to 57 (14 of them) came before the app was last opened. For a test of those instead, give from 55 and to 59.
+Step 79 typed a secret, which is never saved: the test needs a saved login there.
+It checks nothing yet. Give save_test a text the screen should show.
+
+save_test {"name":"Sign in and choose"}
+failed=false
+Nothing is saved yet. Open this link, check that it shows KTRW-4820, and connect NthCase. Then ask again: https://nthcase.com/link?code=KTRW-4820#app=com.example.shop
+
+save_test {"name":"Sign in and choose"}
+failed=false
+Still waiting for you to finish in the browser. The code is KTRW-4820. Then ask again.
+
+save_test {"name":"Sign in and choose"}
+failed=true
+Connected to Acme. Step 79 typed a secret. Which saved login is it? Shop has: Login (username, password).
+
+save_test {"name":"correct horse battery"}
+failed=true
+The name, a check or a login holds a text that was typed as a secret, so nothing was sent. Say it without that text.
+
+save_test {"name":"x","secrets":[{"login":"hunter2","step":79}]}
+failed=true
+A saved login is named as Login.password or Login.username: its name, a dot, and which of the two. Ask the person for its name, not for the password.
+
+save_test {"from":79,"name":"x","secrets":[{"login":"Login.password","step":77}]}
+failed=true
+Step 77 was left out by from. The steps after that would start on a screen the test never reaches. Give from 77.
+
+save_test {"checks":[{"after":1,"shows":"Item 6"}],"name":"x"}
+failed=true
+Step 1 is not a step of this test, so nothing can be checked after it. Call test_steps to see the steps.
+
+save_test {"name":"Sign in and choose","secrets":[{"login":"Login.password","step":79}]}
+failed=false
+Connected to Acme. Saved "Sign in and choose": 4 steps. It checks nothing yet, so a run shows only that the app did not crash. Open it: https://nthcase.com/scenarios/22222222-2222-4222-8222-222222222222
+
+save_test {"checks":[{"shows":"Item 6"},{"after":77,"check":"the address is accepted"}],"name":"Sign in and choose","secrets":[{"login":"Login.password","step":79}]}
+failed=false
+Saved in Acme: "Sign in and choose", 4 steps, 2 checks. Open it to run it: https://nthcase.com/scenarios/22222222-2222-4222-8222-222222222222
+
+════ changing apps
+
+install {"path":"<a folder>/app.apk"}
+failed=false
+Installed app.apk on Pixel 8.
+
+apps {}
+failed=false
+On Pixel 8:
+com.example.new
+com.example.notes
+com.example.shop
+1 more came with the phone; find one by a part of its name, such as settings.
+
+clear_data {"app":"com.example.shop"}
+failed=false
+Deleted all data of com.example.shop on Pixel 8.
+
+uninstall {"app":"com.example.shop"}
+failed=false
+Uninstalled com.example.shop on Pixel 8.
+
+uninstall {"app":"com.android.settings"}
+failed=true
+com.android.settings is not an app the person installed on Pixel 8, so nothing was changed. Call apps to see the ones that are.
+
+clear_data {"app":"com.example.absent"}
+failed=true
+com.example.absent is not an app the person installed on Pixel 8, so nothing was changed. Call apps to see the ones that are.
+
+════ mistakes
+
+devices {"all":true}
+failed=true
+devices has no argument "all". It takes: nothing.
+
+elements {"find":3}
+failed=true
+elements: find must be a string.
+
+elements {"device":"R5CT99ZZZZZ"}
+failed=true
+"R5CT99ZZZZZ" is not a phone offered here, so nothing was done. Call devices to see the ones that are.
+
+elements {"device":"x; reboot"}
+failed=true
+"x; reboot" is not a phone offered here, so nothing was done. Call devices to see the ones that are.
+
+tap {}
+failed=true
+Say what to tap: an id from elements, or x and y in the pixels of the screen picture.
+
+tap {"x":5}
+failed=true
+Say what to tap: an id from elements, or x and y in the pixels of the screen picture.
+
+tap {"x":461,"y":3}
+failed=true
+461,3 is outside Pixel 8's screen, whose picture is 461x1024.
+
+tap {"id":"a1","x":5,"y":5}
+failed=true
+Give id, or x and y, not both.
+
+tap {"where":"there"}
+failed=true
+tap has no argument "where". It takes: id, x, y, step, show_elements, device.
+
+tap {"id":"z99"}
+failed=true
+"z99" is not on the latest list of Pixel 8's elements, so nothing was touched. Call elements again.
+
+tap {"id":"a1","show_elements":"yes"}
+failed=true
+tap: show_elements must be a boolean.
+
+long_press {}
+failed=true
+Say what to long-press: an id from elements, or x and y in the pixels of the screen picture.
+
+scroll {"direction":"sideways"}
+failed=true
+scroll: direction must be one of down, up, right, left.
+
+scroll {}
+failed=true
+scroll needs direction.
+
+press {"key":"volume"}
+failed=true
+press: key must be one of back, home, recents, enter, wake.
+
+press {}
+failed=true
+press needs key.
+
+type {}
+failed=true
+type needs text.
+
+type {"text":""}
+failed=true
+There is nothing to type: text is empty.
+
+type {"text":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+failed=true
+text is longer than 2000 characters. Type it in parts.
+
+type {"text":"naïve"}
+failed=true
+'ï' cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Use plain letters, or ask the person to type it on the phone.
+
+type {"text":"ş\n"}
+failed=true
+'ş' cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Use plain letters, or ask the person to type it on the phone.
+
+type {"secret":true,"text":"naïve pass"}
+failed=true
+text holds a character that cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Ask the person to type it on the phone.
+
+type {"text":"one\ntwo"}
+failed=true
+text holds a line break or a tab, so nothing was typed. Type one line at a time, with enter set.
+
+type {"text":"one\ttwo ş"}
+failed=true
+text holds a line break or a tab, so nothing was typed. Type one line at a time, with enter set.
+
+open_app {"app":"com.example.absent"}
+failed=true
+Pixel 8 has no app com.example.absent that can be opened. Call apps to see the ones it has.
+
+open_app {"app":"x; reboot"}
+failed=true
+"x; reboot" is not a package name, which looks like com.example.shop. Call apps to see them.
+
+open_app {"app":"com.example.my-shop"}
+failed=true
+"com.example.my-shop" is not a package name, which looks like com.example.shop. Call apps to see them.
+
+stop_app {"app":"com.android.systemui"}
+failed=true
+Pixel 8 has no app com.android.systemui with an icon, and nothing else is stopped. Call apps to see the ones it has.
+
+stop_app {"app":"shop"}
+failed=true
+"shop" is not a package name, which looks like com.example.shop. Call apps to see them.
+
+logs {"app":"shop"}
+failed=true
+"shop" is not a package name, which looks like com.example.shop. Call apps to see them.
+
+logs {"app":"com.example.shop","lines":1.5}
+failed=true
+logs: lines must be a whole number.
+
+logs {"app":"com.example.absent"}
+failed=false
+com.example.absent on Pixel 8, newest last:
+10:00:01 I/Shop: opened the sign-in screen
+10:00:02 W/Shop: signed in with ••••7••••
+
+uninstall {"app":"shop"}
+failed=true
+"shop" is not a package name, which looks like com.example.shop. Call apps to see them.
+
+clear_data {}
+failed=true
+clear_data needs app.
+
+install {"path":"app.apk"}
+failed=true
+Give the whole path of the .apk file, from the root of the disk.
+
+test_steps {"from":0}
+failed=true
+There is no step 0: this session has steps 1 to 109. Leave from and to out for what was done since the app was last opened.
+
+save_test {}
+failed=true
+save_test needs name.
+
+save_test {"name":"x","steps":[]}
+failed=true
+save_test has no argument "steps". It takes: name, from, to, checks, secrets, app.
+
+save_test {"checks":"the total","name":"x"}
+failed=true
+save_test: checks must be a list.
+
+save_test {"checks":["the total"],"name":"x"}
+failed=true
+save_test: each of checks must be an object.
+
+save_test {"name":"x","secrets":[{"step":5}]}
+failed=true
+save_test: secrets needs login.
+
+install {"path":"<a folder>/gone.apk"}
+failed=true
+There is no .apk file at <a folder>/gone.apk on this computer.
+
+install {"path":"<a folder>/app.zip"}
+failed=true
+There is no .apk file at <a folder>/app.zip on this computer.
+

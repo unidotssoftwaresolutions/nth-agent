@@ -48,16 +48,25 @@ func desk(t *testing.T, p *fakephone.Phone) (*Desk, *kept) {
 	}
 	probe := android.Probe{Run: run, Enabled: true}
 	d := &Desk{
-		Ask:          func(ctx context.Context, q android.Question) ([]byte, error) { return p.Answer(ctx, q.Args, q.Input) },
-		Probe:        probe.Outcome,
-		StillOffered: probe.StillOffered,
-		Hold:         func(string) (func(), error) { return func() {}, nil },
-		Log:          log,
-		Now:          time.Now,
+		Driver: &Android{
+			Ask:          func(ctx context.Context, q android.Question) ([]byte, error) { return p.Answer(ctx, q.Args, q.Input) },
+			Probe:        probe.Outcome,
+			StillOffered: probe.StillOffered,
+			Now:          time.Now,
+		},
+		Hold: func(string) (func(), error) { return func() {}, nil },
+		Log:  log,
+		Now:  time.Now,
 	}
 	t.Cleanup(d.LetGo)
 	return d, log
 }
+
+// theAndroid is d's driver, for a test that changes what its phone answers.
+func theAndroid(d *Desk) *Android { return d.Driver.(*Android) }
+
+// droidOf is what the driver knows of the stand-in phone.
+func droidOf(d *Desk) *droid { return d.phones[fakephone.Serial].dev.(*droid) }
 
 func call(t *testing.T, d *Desk, name string, args map[string]any) mcp.Answer {
 	t.Helper()
@@ -591,9 +600,13 @@ func TestAStepsWords(t *testing.T) {
 	}
 	// The finger goes the other way, every way.
 	for way, finger := range map[toward]sessionlog.Finger{"down": "up", "up": "down", "left": "right", "right": "left"} {
-		x1, y1, o := scrollIn(screen.Box{X2: 100, Y2: 100}, way)
+		swipe := scrollIn(screen.Box{X2: 100, Y2: 100}, way)
+		o, err := (&droid{}).doingOf(swipe)
+		if err != nil {
+			t.Fatal(err)
+		}
 		var ax, ay, bx, by, ms int
-		if _, err := fmt.Sscanf(o.line, "input swipe %d %d %d %d %d", &ax, &ay, &bx, &by, &ms); err != nil || ax != x1 || ay != y1 {
+		if _, err := fmt.Sscanf(o.line, "input swipe %d %d %d %d %d", &ax, &ay, &bx, &by, &ms); err != nil || ax != swipe.X || ay != swipe.Y {
 			t.Fatal(o.line)
 		}
 		went := map[bool]sessionlog.Finger{true: "up", false: "down"}[by < ay]

@@ -86,21 +86,24 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 	uncabled := inv.Bools[inventory.OfferUncabledFlag]
 	probe := android.Probe{Run: android.AdbRunner, Enabled: true, Confirmations: android.NewInstallConfirmations(), OfferUncabled: uncabled}
 	desk := &drive.Desk{
-		Ask: android.Ask,
-		Probe: func(ctx context.Context) inventory.Outcome {
-			ctx, stop := context.WithTimeout(ctx, probeTimeout)
-			defer stop()
-			return probe.Outcome(ctx)
+		Driver: &drive.Android{
+			Ask: android.Ask,
+			Probe: func(ctx context.Context) inventory.Outcome {
+				ctx, stop := context.WithTimeout(ctx, probeTimeout)
+				defer stop()
+				return probe.Outcome(ctx)
+			},
+			StillOffered: probe.StillOffered,
+			Now:          time.Now,
+			ReadAhead:    true,
 		},
-		StillOffered: probe.StillOffered,
-		Hold:         state.HoldPhone,
-		Only:         inv.Values[flagDevice],
-		ReadOnly:     inv.Bools[flagReadOnly],
-		AppChanges:   inv.Bools[flagAppChanges],
-		Says:         stderr,
-		Now:          time.Now,
-		ReadAhead:    true,
-		Account:      &account.Account{Folder: stateFolder(), Version: version},
+		Hold:       state.HoldPhone,
+		Only:       inv.Values[flagDevice],
+		ReadOnly:   inv.Bools[flagReadOnly],
+		AppChanges: inv.Bools[flagAppChanges],
+		Says:       stderr,
+		Now:        time.Now,
+		Account:    &account.Account{Folder: stateFolder(), Version: version},
 	}
 	defer desk.LetGo()
 

@@ -1,0 +1,195 @@
+════ darwin: bare
+! Android: could not check
+· iPhone: no devices attached (checked — this is an answer, not a failure).
+
+! Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  This matters only if you use Android phones on this computer, for tests or
+  from your AI tool.
+  → To install it, download SDK Platform-Tools for Mac from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder. Then
+    plug in the phone, turn on USB debugging on it, and ask again.
+exit 0
+
+════ darwin: bare, with a program that installs others
+! Android: could not check
+· iPhone: no devices attached (checked — this is an answer, not a failure).
+
+! Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  This matters only if you use Android phones on this computer, for tests or
+  from your AI tool.
+  → To install it, run this in a terminal:
+    `brew install --cask android-platform-tools`. Then plug in the phone, turn
+    on USB debugging on it, and ask again.
+exit 0
+
+════ darwin: for an AI tool only
+✓ Android: 1 usable, 0 attached but unusable
+· iPhone: no devices attached (checked — this is an answer, not a failure).
+
+NAME     PLATFORM  OS  STATE           ID
+Pixel 8  Android   16  ready to offer  R5CT10ABCDE
+exit 0
+
+════ darwin: for an AI tool only, no phone plugged in
+· Android: no devices attached (checked — this is an answer, not a failure).
+  → No Android phone was found. If none is plugged in, plug one in with a USB
+    cable. If one is, turn on USB debugging on it: search the phone's Settings
+    for “Build number” and tap it seven times, then turn on USB debugging in
+    Developer options. Then ask again.
+· iPhone: no devices attached (checked — this is an answer, not a failure).
+exit 0
+
+════ darwin: for runs
+✓ Android: 1 usable, 0 attached but unusable
+· iPhone: not set up on this computer — only needed for iPhones
+
+NAME     PLATFORM  OS  STATE           ID
+Pixel 8  Android   16  ready to offer  R5CT10ABCDE
+
+! Android: installing an app may wait for a tap on the phone's screen
+  → install one by hand; if the phone asks, allow USB installs in its settings
+exit 0
+
+════ darwin: for runs, nothing on it yet
+✗ Android: could not check
+· iPhone: not set up on this computer — only needed for iPhones
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, download SDK Platform-Tools for Mac from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder. Then
+    plug in the phone, turn on USB debugging on it, and ask again.
+exit 1
+
+════ linux: bare
+✗ Android: could not check
+· iPhone: needs a Mac
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, download SDK Platform-Tools for Linux from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder. Then
+    plug in the phone, turn on USB debugging on it, and ask again.
+exit 1
+
+════ linux: bare, with a program that installs others
+✗ Android: could not check
+· iPhone: needs a Mac
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, download SDK Platform-Tools for Linux from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder. Then
+    plug in the phone, turn on USB debugging on it, and ask again.
+exit 1
+
+════ linux: for an AI tool only
+✓ Android: 1 usable, 0 attached but unusable
+· iPhone: needs a Mac
+
+NAME     PLATFORM  OS  STATE           ID
+Pixel 8  Android   16  ready to offer  R5CT10ABCDE
+exit 0
+
+════ linux: for an AI tool only, no phone plugged in
+· Android: no devices attached (checked — this is an answer, not a failure).
+· iPhone: needs a Mac
+exit 0
+
+════ linux: for runs
+✓ Android: 1 usable, 0 attached but unusable
+· iPhone: not set up on this computer — only needed for iPhones
+
+NAME     PLATFORM  OS  STATE           ID
+Pixel 8  Android   16  ready to offer  R5CT10ABCDE
+
+! Android: installing an app may wait for a tap on the phone's screen
+  → install one by hand; if the phone asks, allow USB installs in its settings
+exit 0
+
+════ linux: for runs, nothing on it yet
+✗ Android: could not check
+· iPhone: not set up on this computer — only needed for iPhones
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, download SDK Platform-Tools for Linux from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder. Then
+    plug in the phone, turn on USB debugging on it, and ask again.
+exit 1
+
+════ windows: bare
+✗ Android: could not check
+· iPhone: needs a Mac
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, download SDK Platform-Tools for Windows from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder
+    (C:\Users\ada). Then plug in the phone, turn on USB debugging on it, and ask
+    again.
+exit 1
+
+════ windows: bare, with a program that installs others
+✗ Android: could not check
+· iPhone: needs a Mac
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, run this in a terminal:
+    `winget install Google.PlatformTools`. Then plug in the phone, turn on USB
+    debugging on it, and ask again.
+exit 1
+
+════ windows: for an AI tool only
+✓ Android: 1 usable, 0 attached but unusable
+· iPhone: needs a Mac
+
+NAME     PLATFORM  OS  STATE           ID
+Pixel 8  Android   16  ready to offer  R5CT10ABCDE
+exit 0
+
+════ windows: for an AI tool only, no phone plugged in
+· Android: no devices attached (checked — this is an answer, not a failure).
+· iPhone: needs a Mac
+exit 0
+
+════ windows: for runs
+✓ Android: 1 usable, 0 attached but unusable
+· iPhone: not set up on this computer — only needed for iPhones
+
+NAME     PLATFORM  OS  STATE           ID
+Pixel 8  Android   16  ready to offer  R5CT10ABCDE
+
+! Android: installing an app may wait for a tap on the phone's screen
+  → install one by hand; if the phone asks, allow USB installs in its settings
+exit 0
+
+════ windows: for runs, nothing on it yet
+✗ Android: could not check
+· iPhone: not set up on this computer — only needed for iPhones
+
+✗ Android: could not check — the Android tools are not installed on this
+  computer (adb was not found)
+  No Android phone on this machine can be listed or offered until this is fixed.
+  → To install it, download SDK Platform-Tools for Windows from
+    https://developer.android.com/tools/releases/platform-tools, open the zip
+    file, and move the platform-tools folder in it to your home folder
+    (C:\Users\ada). Then plug in the phone, turn on USB debugging on it, and ask
+    again.
+exit 1
+

@@ -10,7 +10,7 @@ import (
 
 // ── WHERE AN ACTION'S TIME GOES ──────────────────────────────────────────────────────────────────────────────────────
 //
-// Each question asked of adb in a call is kept in the session log with how long it took, for whoever looks into a slow phone. The AI tool is
+// Each question asked of a phone in a call is kept in the session log with how long it took, for whoever looks into a slow phone. The AI tool is
 // told none of it. It holds times and the agent's own names for its own questions, and nothing the phone said.
 
 // stopwatch gathers the questions of one call.

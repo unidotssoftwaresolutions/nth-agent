@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
@@ -75,7 +74,7 @@ func tools() []tool {
 			args: []arg{{name: "direction", kind: "string", oneOf: []string{"down", "up", "right", "left"}, needed: true, words: "Where what you want to see is."},
 				argID, argStep, argShow, argDevice}},
 		{name: "press", title: "Press a key", do: (*Desk).press, words: "Press a key of the phone. wake turns its screen on.",
-			args: []arg{{name: "key", kind: "string", oneOf: keyNames(), needed: true}, argStep, argShow, argDevice}},
+			args: []arg{{name: "key", kind: "string", oneOf: keyNames, needed: true}, argStep, argShow, argDevice}},
 		{name: "apps", title: "List apps", looks: true, do: (*Desk).apps, words: "The apps the person installed, by package name.",
 			args: []arg{{name: "find", kind: "string", words: "Only packages that hold this, the phone's own included."}, argDevice}},
 		{name: "open_app", title: "Open an app", do: (*Desk).openApp, words: "Open an app, as its icon does.",
@@ -250,28 +249,18 @@ func (t tool) takes() string {
 	return strings.Join(names, ", ")
 }
 
-// needs is what a tool has to know of the screen before it begins.
-type needs int
-
-const (
-	needsNothing  needs = iota
-	needsFacts          // whether it can be touched, and which app is in front
-	needsElements       // and what is on it
-	needsPicture        // and the picture of it
-)
-
 // on is what every tool that needs a phone does: choose it, see it as far as the tool needs, do the work, and keep the record whatever
 // came of it.
-func (d *Desk) on(ctx context.Context, g given, need needs, work func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error)) mcp.Answer {
+func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error)) mcp.Answer {
 	if g.yes("secret") {
 		d.remember(g.text("text")) // before anything can fail and quote it
 	}
 	a := &deed{tool: g.tool, args: g.raw, said: g.text("step"), began: d.Now(), watch: &stopwatch{}}
 	ctx = timing(ctx, a.watch)
-	var seen *look
+	var seen *Look
 	var unseen error
-	see := func(p *phone) { seen, unseen = d.see(ctx, p, need) }
-	if need == needsNothing {
+	see := func(p *phone) { seen, unseen = p.dev.See(ctx, need) }
+	if need == NeedsNothing {
 		see = nil
 	}
 	var first *phone
@@ -300,7 +289,7 @@ func (d *Desk) on(ctx context.Context, g given, need needs, work func(ctx contex
 		}
 	}
 	if err != nil {
-		ans = d.refused(d.adbTrouble(ctx, p, err))
+		ans = d.refused(d.inWords(ctx, p, err))
 	}
 	return d.keepRecord(a, ans)
 }
@@ -310,19 +299,19 @@ func (d *Desk) refused(err error) mcp.Answer { return failed(trouble{d.mask(err.
 
 // act is on, for a tool that touches: touch says what is to be done on the phone and how that reads once it is, and what came of it is
 // added.
-func (d *Desk) act(ctx context.Context, g given, need needs, touch func(ctx context.Context, p *phone, a *deed) (did string, o doing, err error)) mcp.Answer {
+func (d *Desk) act(ctx context.Context, g given, need Need, touch func(ctx context.Context, p *phone, a *deed) (did string, do Act, err error)) mcp.Answer {
 	return d.on(ctx, g, need, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		did, o, err := touch(ctx, p, a)
+		did, do, err := touch(ctx, p, a)
 		if err != nil {
 			return mcp.Answer{}, err
 		}
 		show := g.yes("show_elements")
-		after, done, err := d.carry(ctx, p, a.before, o, show)
+		after, done, err := p.dev.Do(ctx, a.before, do, show)
 		if err != nil && done {
-			err = sayf("%s on %s, but the screen could not be read afterwards: %s", did, p.Name(), d.adbTrouble(ctx, p, err))
+			err = sayf("%s on %s, but the screen could not be read afterwards: %s", did, p.Name(), d.inWords(ctx, p, err))
 		}
 		if err != nil {
-			p.opens = nil // an app that does not open may be gone
+			p.dev.AppsChanged() // an app that does not open may be gone
 			return mcp.Answer{}, err
 		}
 		return answer(d.finish(ctx, a, did, after, show)), nil
@@ -354,7 +343,7 @@ func (d *Desk) notUsable(o inventory.Outcome) []string {
 	}
 	for _, u := range o.Unusable() {
 		if d.allowed(u.ID) {
-			lines = append(lines, fmt.Sprintf("%s: cannot be used yet. %s", u.ID, android.StateStep(u.State)))
+			lines = append(lines, fmt.Sprintf("%s: cannot be used yet. %s", u.ID, d.Driver.NextStep(u.State)))
 		}
 	}
 	for _, l := range o.LeftOut() {
@@ -366,46 +355,48 @@ func (d *Desk) notUsable(o inventory.Outcome) []string {
 		seen := slices.ContainsFunc(o.Offerable(), func(p inventory.Offerable) bool { return p.ID == only }) ||
 			slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, only+":") })
 		if !seen {
-			lines = append(lines, only+": was not found, and this AI tool was set up for that phone alone. Plug it in with a USB cable and turn on USB debugging on it, then ask again.")
+			lines = append(lines, only+": was not found, and this AI tool was set up for that phone alone. "+d.Driver.Words().NotFound)
 		}
 	}
 	if len(lines) == 0 && len(o.Offerable()) == 0 {
-		lines = append(lines, android.NoPhone)
+		lines = append(lines, d.Driver.Words().NoDevice)
 	}
 	return lines
 }
 
-// describe is one phone in a line: id, name, Android version, screen, and whether it is ready to be touched.
+// describe is one phone in a line: id, name, system version, screen, and whether it is ready to be touched.
 func (d *Desk) describe(ctx context.Context, p inventory.Offerable) string {
-	ctx, stop := context.WithTimeout(ctx, answerWithin)
+	ctx, stop := context.WithTimeout(ctx, AnswerWithin)
 	defer stop()
-	out, err := d.shell(ctx, &phone{Offerable: p}, "", "wm size; dumpsys power | grep mWakefulness=; echo nth-trust; dumpsys trust | grep 'current):'; echo nth-screen")
-	l := parseFacts(out, d.Now())
+	l, err := d.Driver.Open(p).Glimpse(ctx)
+	if l == nil {
+		l = &Look{}
+	}
 	words := p.ID + ": " + p.Name()
 	if p.Emulator {
 		words += " (emulator)"
 	}
 	if p.OsVersion != "" {
-		words += ", Android " + p.OsVersion
+		words += ", " + d.Driver.Platform() + " " + p.OsVersion
 	}
-	if l.scale.Width > 0 {
-		words += fmt.Sprintf(", %dx%d", l.scale.Width, l.scale.Height)
+	if l.Scale.Width > 0 {
+		words += fmt.Sprintf(", %dx%d", l.Scale.Width, l.Scale.Height)
 	}
 	switch {
 	case errors.Is(err, context.DeadlineExceeded): // what it did not say is not "ready"
 		return words + ", attached, but too slow to answer"
-	case l.locked:
+	case l.Locked:
 		return words + ", locked behind its code"
-	case l.off:
+	case l.Off:
 		return words + ", screen off"
 	}
 	return words + ", ready"
 }
 
 func (d *Desk) elements(ctx context.Context, g given) mcp.Answer {
-	return d.on(ctx, g, needsElements, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+	return d.on(ctx, g, NeedsElements, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
 		l := a.before
-		if l.tree == nil {
+		if l.Tree == nil {
 			return mcp.Answer{}, d.unread(p, l)
 		}
 		return answer(d.heading(p, l) + "\n" + d.list(p, l, g.text("find"))), nil
@@ -413,72 +404,60 @@ func (d *Desk) elements(ctx context.Context, g given) mcp.Answer {
 }
 
 // heading is whose screen this is, and what stands in front of the app.
-func (d *Desk) heading(p *phone, l *look) string {
-	words := fmt.Sprintf("%s, %s, %dx%d", p.Name(), l.app, l.scale.PictureW, l.scale.PictureH)
-	if l.app == "" {
-		words = fmt.Sprintf("%s, %dx%d", p.Name(), l.scale.PictureW, l.scale.PictureH)
+func (d *Desk) heading(p *phone, l *Look) string {
+	words := fmt.Sprintf("%s, %s, %dx%d", p.Name(), l.App, l.Scale.PictureW, l.Scale.PictureH)
+	if l.App == "" {
+		words = fmt.Sprintf("%s, %dx%d", p.Name(), l.Scale.PictureW, l.Scale.PictureH)
 	}
-	if front := d.front(l); front != "" {
+	if front := d.front(p, l); front != "" {
 		words += "\n" + front
 	}
 	return words
 }
 
-// fieldInUse says whether the phone's keyboard is open.
-func (d *Desk) keyboardOpen(ctx context.Context, p *phone) bool {
-	out, _ := d.shell(ctx, p, "", "dumpsys input_method | grep mInputShown=")
-	return strings.Contains(out, "mInputShown=true")
-}
-
 func (d *Desk) screen(ctx context.Context, g given) mcp.Answer {
-	return d.on(ctx, g, needsPicture, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+	return d.on(ctx, g, NeedsPicture, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
 		l := a.before
-		// WHERE THE FIELDS ARE COULD NOT BE READ. Android shows a password as dots by itself, but not when a person asked it to show the
+		// WHERE THE FIELDS ARE COULD NOT BE READ. A phone shows a password as dots by itself, but not when a person asked it to show the
 		// letters. With the keyboard open somebody may be typing one, so no picture is sent.
-		if l.tree == nil && (len(d.secrets) > 0 || d.keyboardOpen(ctx, p)) {
-			return mcp.Answer{}, sayf("No picture of %s was sent: its elements could not be read (%s), so a password could not be painted over. Try again in a moment.", p.Name(), l.why)
+		if l.Tree == nil && (len(d.secrets) > 0 || p.dev.KeyboardOpen(ctx)) {
+			return mcp.Answer{}, sayf("No picture of %s was sent: its elements could not be read (%s), so a password could not be painted over. Try again in a moment.", p.Name(), l.Why)
 		}
-		img, sum := l.photo, l.photoSum
-		if img == nil {
-			var err error
-			if img, sum, err = d.photograph(ctx, p, l.bar); err != nil {
-				return mcp.Answer{}, err
-			}
+		img, proven, err := p.dev.Picture(ctx, l, false)
+		if err != nil {
+			return mcp.Answer{}, err
 		}
-		if b := img.Bounds(); (b.Dx() > b.Dy()) != (l.scale.Width > l.scale.Height) && b.Dx() != b.Dy() {
+		if b := img.Bounds(); (b.Dx() > b.Dy()) != (l.Scale.Width > l.Scale.Height) && b.Dx() != b.Dy() {
 			return mcp.Answer{}, sayf("%s was being turned while it was photographed. Call screen again.", p.Name())
 		}
-		hide := d.private(l.tree)
-		proven := l.pic != "" && sum == l.pic
-		// A caret blinks, and the picture has the half of it the proven one has not. That one was seen a moment ago: a picture taken now is of
-		// the same screen when it is that one, or when that one is there again right after it.
-		if len(hide) > 0 && !proven && l.pic != "" && l.blinks {
-			var err error
-			if img, sum, err = d.photograph(ctx, p, l.bar); err != nil {
+		hide := d.private(l.Tree)
+		if len(hide) > 0 && !proven {
+			if another, sure, err := p.dev.Picture(ctx, l, true); err != nil {
 				return mcp.Answer{}, err
+			} else if another != nil {
+				img, proven = another, sure
 			}
-			proven = sum == l.pic || d.eyeOn(p).await(ctx, l.bar, l.pic, 1+blinkTries) == l.pic
 		}
 		if len(hide) > 0 && !proven { // the screen may have moved between the reading and the picture: read it again
-			again, _, err := d.look(ctx, p, doing{}, nil)
+			again, err := p.dev.See(ctx, NeedsAnew)
 			if err != nil {
 				return mcp.Answer{}, err
 			}
-			if again.tree == nil || again.app != l.app {
+			if again.Tree == nil || again.App != l.App {
 				return mcp.Answer{}, sayf("No picture of %s was sent: its screen changed while its password field was being painted over. Call screen again.", p.Name())
 			}
-			hide = append(hide, d.private(again.tree)...)
+			hide = append(hide, d.private(again.Tree)...)
 		}
-		if l.scale.Width == 0 {
-			l.scale = screen.ScaleOf(img.Bounds().Dx(), img.Bounds().Dy())
+		if l.Scale.Width == 0 {
+			l.Scale = screen.ScaleOf(img.Bounds().Dx(), img.Bounds().Dy())
 		}
-		data, err := asJPEG(shrink(paint(img, hide, l.scale), l.scale.PictureW, l.scale.PictureH))
+		data, err := asJPEG(shrink(paint(img, hide, l.Scale), l.Scale.PictureW, l.Scale.PictureH))
 		if err != nil {
 			return mcp.Answer{}, errPicture
 		}
 		words := d.heading(p, l)
-		if l.tree == nil {
-			words += "\nIts elements cannot be read: " + l.why.Error() + "."
+		if l.Tree == nil {
+			words += "\nIts elements cannot be read: " + l.Why.Error() + "."
 		}
 		return mcp.Answer{Content: []mcp.Content{{Type: "text", Text: words}, {Type: "image", Data: data, MimeType: "image/jpeg"}}}, nil
 	})
@@ -487,43 +466,43 @@ func (d *Desk) screen(ctx context.Context, g given) mcp.Answer {
 // ── TOUCHING ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 func (d *Desk) tap(ctx context.Context, g given) mcp.Answer {
-	return d.act(ctx, g, needsElements, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
+	return d.act(ctx, g, NeedsElements, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
 		if err := d.aim(a, g.text("id"), g.number("x"), g.number("y")); err != nil {
-			return "", doing{}, err
+			return "", Act{}, err
 		}
 		d.stepOf(a, "tap")
-		return "Tapped " + a.named, tapAt(a.x, a.y), nil
+		return "Tapped " + a.named, Act{Deed: DeedTap, X: a.x, Y: a.y}, nil
 	})
 }
 
 func (d *Desk) longPress(ctx context.Context, g given) mcp.Answer {
-	return d.act(ctx, g, needsElements, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
+	return d.act(ctx, g, NeedsElements, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
 		if err := d.aim(a, g.text("id"), g.number("x"), g.number("y")); err != nil {
-			return "", doing{}, err
+			return "", Act{}, err
 		}
 		d.stepOf(a, "longpress")
-		return "Long-pressed " + a.named, longPressAt(a.x, a.y), nil
+		return "Long-pressed " + a.named, Act{Deed: DeedLongPress, X: a.x, Y: a.y}, nil
 	})
 }
 
 func (d *Desk) typeInto(ctx context.Context, g given) mcp.Answer {
 	text := g.text("text")
-	return d.act(ctx, g, needsElements, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
-		switch r := unTypable(text); {
+	return d.act(ctx, g, NeedsElements, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
+		switch r := d.Driver.Untypable(text); {
 		case text == "":
-			return "", doing{}, sayf("There is nothing to type: text is empty.")
+			return "", Act{}, sayf("There is nothing to type: text is empty.")
 		case len(text) > typeMost:
-			return "", doing{}, sayf("text is longer than %d characters. Type it in parts.", typeMost)
+			return "", Act{}, sayf("text is longer than %d characters. Type it in parts.", typeMost)
 		case r == '\n' || r == '\r' || r == '\t':
-			return "", doing{}, sayf("text holds a line break or a tab, so nothing was typed. Type one line at a time, with enter set.")
+			return "", Act{}, sayf("text holds a line break or a tab, so nothing was typed. Type one line at a time, with enter set.")
 		case r != 0 && g.yes("secret"):
-			return "", doing{}, sayf("text holds a character that cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Ask the person to type it on the phone.")
+			return "", Act{}, sayf("text holds a character that cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Ask the person to type it on the phone.")
 		case r != 0:
-			return "", doing{}, sayf("%q cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Use plain letters, or ask the person to type it on the phone.", r)
+			return "", Act{}, sayf("%q cannot be typed from a computer without installing a keyboard on the phone, so nothing was typed. Use plain letters, or ask the person to type it on the phone.", r)
 		}
 		field, err := d.focusFor(ctx, g, a)
 		if err != nil {
-			return "", doing{}, err
+			return "", Act{}, err
 		}
 		secret := g.yes("secret")
 		if field != nil && field.Password && !secret { // a password, whether or not the AI tool said so
@@ -535,27 +514,24 @@ func (d *Desk) typeInto(ctx context.Context, g given) mcp.Answer {
 		if field != nil {
 			a.x, a.y = field.Box.Center()
 			a.point, a.meant, a.node = true, field, field
-			l := a.before.tree.Describe(a.before.scale, "", d.mask)
+			l := a.before.Tree.Describe(a.before.Scale, "", d.mask)
 			if called := l.Name(field); called != "" {
 				into = called
 			}
 		}
 		d.typedOf(a, text, secret)
-		o := typing(text)
+		do := Act{Deed: DeedType, Text: text, Enter: g.yes("enter")}
 		if g.yes("clear") && field != nil {
-			if empty := clearing(field); empty != "" {
-				o.line, o.keys = empty+" && "+o.line, o.keys+len([]rune(field.Text))
-			}
+			do.Erase = len([]rune(field.Text))
 		}
 		did := "Typed a secret into " + into
 		if !secret {
 			did = `Typed "` + d.mask(clipped(text, 60)) + `" into ` + into
 		}
-		if g.yes("enter") {
+		if do.Enter {
 			did += " and pressed enter"
-			o.line += " && input keyevent 66"
 		}
-		return did, o, nil
+		return did, do, nil
 	})
 }
 
@@ -575,10 +551,10 @@ func (d *Desk) focusFor(ctx context.Context, g given, a *deed) (*screen.Node, er
 	name := a.p.Name()
 	id := g.text("id")
 	if id == "" {
-		if f := focusedField(a.before.tree); f != nil {
+		if f := focusedField(a.before.Tree); f != nil {
 			return f, nil
 		}
-		if d.keyboardOpen(ctx, a.p) { // an app that draws its own fields
+		if a.p.dev.KeyboardOpen(ctx) { // an app that draws its own fields
 			return nil, nil
 		}
 		return nil, sayf("No field on %s has the focus, so nothing was typed. Give the id of a field from elements.", name)
@@ -593,12 +569,12 @@ func (d *Desk) focusFor(ctx context.Context, g given, a *deed) (*screen.Node, er
 		return a.node, nil
 	}
 	list, was := a.p.list, a.p.list.Find(id)
-	now, _, err := d.look(ctx, a.p, tapAt(a.x, a.y), nil)
+	now, _, err := a.p.dev.Do(ctx, a.before, Act{Deed: DeedTap, X: a.x, Y: a.y}, true)
 	if err != nil {
 		return nil, err
 	}
-	if now.tree != nil {
-		if f := list.Still(was, now.tree); f != nil && f.Focused {
+	if now.Tree != nil {
+		if f := list.Still(was, now.Tree); f != nil && f.Focused {
 			a.before = now
 			return f, nil
 		}
@@ -607,36 +583,36 @@ func (d *Desk) focusFor(ctx context.Context, g given, a *deed) (*screen.Node, er
 }
 
 func (d *Desk) scroll(ctx context.Context, g given) mcp.Answer {
-	return d.act(ctx, g, needsElements, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
+	return d.act(ctx, g, NeedsElements, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
 		way := toward(g.text("direction"))
-		box := screen.Box{X1: 0, Y1: 0, X2: a.before.scale.Width, Y2: a.before.scale.Height}
+		box := screen.Box{X1: 0, Y1: 0, X2: a.before.Scale.Width, Y2: a.before.Scale.Height}
 		where := ""
 		var meant *screen.Node
 		if id := g.text("id"); id != "" {
 			if err := d.aimAt(a, id); err != nil {
-				return "", doing{}, err
+				return "", Act{}, err
 			}
 			meant, box, where = a.node, a.node.Box.Within(box), " in "+a.named
-		} else if n := mainScroller(a.before.tree, way, box); n != nil {
+		} else if n := mainScroller(a.before.Tree, way, box); n != nil {
 			meant, box = n, n.Box.Within(box)
 		}
 		if box.Empty() {
-			return "", doing{}, sayf("The size of %s's screen could not be read, so it was not scrolled. Try again.", p.Name())
+			return "", Act{}, sayf("The size of %s's screen could not be read, so it was not scrolled. Try again.", p.Name())
 		}
-		var o doing
-		a.x, a.y, o = scrollIn(box, way)
+		do := scrollIn(box, way)
+		a.x, a.y = do.X, do.Y
 		a.point = true
 		a.step = &sessionlog.Step{Kind: "scroll", Direction: way.finger()}
-		if a.before.tree != nil {
-			at := a.before.tree.ScrollerAt(a.x, a.y)
+		if a.before.Tree != nil {
+			at := a.before.Tree.ScrollerAt(a.x, a.y)
 			if meant != nil && meant.Scrolls() {
-				at = a.before.tree.ScrollerOf(meant)
+				at = a.before.Tree.ScrollerOf(meant)
 			}
 			a.step.ScrollContainer, a.step.Unique, a.step.Addressable = d.address(at)
 			a.node = at.Node
 		}
 		a.step.Instruction = d.scrolled(way, a.node, a.said)
-		return "Scrolled " + string(way) + where, o, nil
+		return "Scrolled " + string(way) + where, do, nil
 	})
 }
 
@@ -656,58 +632,42 @@ func mainScroller(t *screen.Tree, way toward, whole screen.Box) *screen.Node {
 	return best
 }
 
-// keys is each key a person would press on the phone itself, and Android's number for it.
-var keys = []struct {
-	name string
-	code int
-}{{"back", 4}, {"home", 3}, {"recents", 187}, {"enter", 66}, {"wake", 224}}
-
-func keyNames() []string {
-	names := make([]string, len(keys))
-	for i, k := range keys {
-		names[i] = k.name
-	}
-	return names
-}
+// keyNames is each key a person would press on the phone itself. wake is a tool of its own (Desk.wake).
+var keyNames = []string{"back", "home", "recents", "enter", "wake"}
 
 func (d *Desk) press(ctx context.Context, g given) mcp.Answer {
 	key := g.text("key")
 	if key == "wake" {
 		return d.wake(ctx, g)
 	}
-	return d.act(ctx, g, needsFacts, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
-		for _, k := range keys {
-			if k.name == key {
-				a.step = &sessionlog.Step{Kind: key, Instruction: "Press " + key}
-				if key == "back" {
-					a.step.Instruction = "Go back"
-				}
-				return "Pressed " + key, doing{line: fmt.Sprintf("input keyevent %d", k.code)}, nil
-			}
+	return d.act(ctx, g, NeedsFacts, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
+		a.step = &sessionlog.Step{Kind: key, Instruction: "Press " + key}
+		if key == "back" {
+			a.step.Instruction = "Go back"
 		}
-		return "", doing{}, sayf("There is no key %q.", key)
+		return "Pressed " + key, Act{Deed: DeedKey, Button: key}, nil
 	})
 }
 
 // wake turns the screen on, and lets a lock screen that needs no code go. It never tries a code.
 func (d *Desk) wake(ctx context.Context, g given) mcp.Answer {
-	return d.on(ctx, g, needsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		l, _, err := d.look(ctx, p, doing{line: "input keyevent 224; wm dismiss-keyguard"}, nil)
+	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+		l, _, err := p.dev.Do(ctx, nil, Act{Deed: DeedWake}, true)
 		if err != nil {
 			return mcp.Answer{}, err
 		}
 		a.after = l
 		switch {
-		case l.locked:
+		case l.Locked:
 			return mcp.Answer{}, locked(p.Name())
-		case l.off:
+		case l.Off:
 			return mcp.Answer{}, sayf("%s's screen did not turn on. Ask the person to wake it.", p.Name())
 		}
-		words := p.Name() + "'s screen is on. In front: " + l.app + "."
-		if front := d.front(l); front != "" {
+		words := p.Name() + "'s screen is on. In front: " + l.App + "."
+		if front := d.front(p, l); front != "" {
 			words = p.Name() + "'s screen is on. " + front
 		}
-		if g.yes("show_elements") && l.tree != nil {
+		if g.yes("show_elements") && l.Tree != nil {
 			words += "\n" + d.list(p, l, "")
 		}
 		return answer(words), nil
@@ -716,57 +676,30 @@ func (d *Desk) wake(ctx context.Context, g given) mcp.Answer {
 
 // ── APPS ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-// appsLine lists what has an icon, then what the person installed.
-const appsLine = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER; echo nth-installed; pm list packages -3"
-
-// appsOn is every app with an icon and the screen its icon opens, and which of them the person installed. installed holds those
-// without an icon too.
-func (d *Desk) appsOn(ctx context.Context, p *phone) (opens map[string]string, installed map[string]bool, err error) {
-	out, err := d.shell(ctx, p, "", appsLine)
-	if err != nil {
-		return nil, nil, d.adbTrouble(ctx, p, err)
-	}
-	icons, own, _ := strings.Cut(out, "nth-installed")
-	opens, installed = map[string]string{}, map[string]bool{}
-	for _, line := range strings.Fields(icons) {
-		if partShape.MatchString(line) {
-			app, _, _ := strings.Cut(line, "/")
-			if _, had := opens[app]; !had {
-				opens[app] = line
-			}
-		}
-	}
-	for _, line := range strings.Fields(own) {
-		if app, ok := strings.CutPrefix(line, "package:"); ok && appShape.MatchString(app) {
-			installed[app] = true
-		}
-	}
-	return opens, installed, nil
-}
-
 func (d *Desk) apps(ctx context.Context, g given) mcp.Answer {
-	return d.on(ctx, g, needsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		opens, installed, err := d.appsOn(ctx, p)
+	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+		apps, err := p.dev.Apps(ctx)
 		if err != nil {
 			return mcp.Answer{}, err
 		}
 		find := strings.ToLower(g.text("find"))
 		var names []string
 		own := 0
-		for app := range opens {
+		for _, app := range apps {
 			switch {
-			case find != "" && !strings.Contains(strings.ToLower(app), find):
-			case find == "" && !installed[app]:
+			case !app.Icon:
+			case find != "" && !strings.Contains(strings.ToLower(app.ID), find):
+			case find == "" && !app.Installed:
 				own++
 			default:
-				names = append(names, app)
+				names = append(names, app.ID)
 			}
 		}
 		sort.Strings(names)
 		words := fmt.Sprintf("On %s:\n%s", p.Name(), strings.Join(names, "\n"))
 		switch {
 		case len(names) == 0 && find != "":
-			return answer(fmt.Sprintf("No app on %s has %q in its package name.", p.Name(), d.mask(clipped(g.text("find"), 60)))), nil
+			return answer(fmt.Sprintf("No app on %s has %q in its %s.", p.Name(), d.mask(clipped(g.text("find"), 60)), d.Driver.Words().AppID)), nil
 		case len(names) == 0:
 			words = fmt.Sprintf("The person has installed no app on %s.", p.Name())
 		}
@@ -777,62 +710,48 @@ func (d *Desk) apps(ctx context.Context, g given) mcp.Answer {
 	})
 }
 
-// known is the app a call names, held to a package name's shape.
-func known(app string) error {
-	if !appShape.MatchString(app) {
-		return sayf("%q is not a package name, which looks like com.example.shop. Call apps to see them.", clipped(app, 60))
+// known is the app a call names, held to the shape its id has on this platform.
+func (d *Desk) known(app string) error {
+	if !d.Driver.IsApp(app) {
+		return sayf("%q is not a %s, which looks like com.example.shop. Call apps to see them.", clipped(app, 60), d.Driver.Words().AppID)
 	}
 	return nil
 }
 
-// icon is the screen the icon of an app opens, "" for an app without one. What each app opens is asked of a phone once.
-func (d *Desk) icon(ctx context.Context, p *phone, app string) (string, error) {
-	if p.opens[app] == "" {
-		opens, _, err := d.appsOn(ctx, p)
-		if err != nil {
-			return "", err
-		}
-		p.opens = opens
-	}
-	return p.opens[app], nil
-}
-
 func (d *Desk) openApp(ctx context.Context, g given) mcp.Answer {
 	app := g.text("app")
-	return d.act(ctx, g, needsFacts, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
-		if err := known(app); err != nil {
-			return "", doing{}, err
+	return d.act(ctx, g, NeedsFacts, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
+		if err := d.known(app); err != nil {
+			return "", Act{}, err
 		}
-		icon, err := d.icon(ctx, p, app)
+		icon, err := p.dev.HasIcon(ctx, app)
 		if err != nil {
-			return "", doing{}, err
+			return "", Act{}, err
 		}
-		if icon == "" {
-			return "", doing{}, sayf("%s has no app %s that can be opened. Call apps to see the ones it has.", p.Name(), app)
+		if !icon {
+			return "", Act{}, sayf("%s has no app %s that can be opened. Call apps to see the ones it has.", p.Name(), app)
 		}
 		a.app = app
 		a.step = &sessionlog.Step{Kind: "open_app", Value: app, Instruction: "Open " + app}
-		// ONLY WHAT THE APP'S OWN ICON DOES: its launcher screen, found on the phone, and no link, no other screen and no extra, which is
-		// what internal/allowed refuses a lease.
-		return "Opened " + app, doing{line: "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n '" + icon + "'"}, nil
+		return "Opened " + app, Act{Deed: DeedOpenApp, App: app}, nil
 	})
 }
 
 func (d *Desk) stopApp(ctx context.Context, g given) mcp.Answer {
 	app := g.text("app")
-	return d.act(ctx, g, needsFacts, func(ctx context.Context, p *phone, a *deed) (string, doing, error) {
-		if err := known(app); err != nil {
-			return "", doing{}, err
+	return d.act(ctx, g, NeedsFacts, func(ctx context.Context, p *phone, a *deed) (string, Act, error) {
+		if err := d.known(app); err != nil {
+			return "", Act{}, err
 		}
-		icon, err := d.icon(ctx, p, app)
+		icon, err := p.dev.HasIcon(ctx, app)
 		if err != nil {
-			return "", doing{}, err
+			return "", Act{}, err
 		}
-		if icon == "" {
-			return "", doing{}, sayf("%s has no app %s with an icon, and nothing else is stopped. Call apps to see the ones it has.", p.Name(), app)
+		if !icon {
+			return "", Act{}, sayf("%s has no app %s with an icon, and nothing else is stopped. Call apps to see the ones it has.", p.Name(), app)
 		}
 		a.step = &sessionlog.Step{Kind: "stop_app", Value: app, Instruction: "Stop " + app}
-		return "Stopped " + app, doing{line: "am force-stop " + app}, nil
+		return "Stopped " + app, Act{Deed: DeedStopApp, App: app}, nil
 	})
 }
 
@@ -850,21 +769,14 @@ func (d *Desk) logs(ctx context.Context, g given) mcp.Answer {
 	if n := g.number("lines"); n != nil {
 		most = min(max(int(*n), 1), logLinesMost)
 	}
-	return d.on(ctx, g, needsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		if err := known(app); err != nil {
+	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+		if err := d.known(app); err != nil {
 			return mcp.Answer{}, err
 		}
-		level := "V"
-		if g.yes("errors") {
-			level = "W"
-		}
-		line := fmt.Sprintf("p=$(pidof %s); if [ -n \"$p\" ]; then echo nth-running; logcat -d -v time -t %d --pid=${p%%%% *} '*:%s'; else echo nth-gone; logcat -b crash -d -v time -t 400; fi", app, logLinesMost*5, level)
-		out, err := d.Ask(ctx, android.Question{Args: []string{"-s", p.ID, "shell", line}, Max: 4 << 20})
+		lines, running, err := p.dev.Log(ctx, app, g.yes("errors"), logLinesMost)
 		if err != nil {
-			return mcp.Answer{}, d.adbTrouble(ctx, p, err)
+			return mcp.Answer{}, err
 		}
-		running := strings.Contains(string(out), "nth-running")
-		lines := logLinesOf(string(out), app, running)
 		words := fmt.Sprintf("%s on %s, newest last:", app, p.Name())
 		if !running {
 			words = fmt.Sprintf("%s is not running on %s. Its last crash:", app, p.Name())
@@ -886,97 +798,40 @@ func (d *Desk) logs(ctx context.Context, g given) mcp.Answer {
 	})
 }
 
-// logLinesOf is the log's lines without their date and process number; of a crash log, only the last crash of app.
-func logLinesOf(out, app string, running bool) []string {
-	var lines []string
-	mine := false
-	for _, raw := range strings.Split(out, "\n") {
-		raw = strings.TrimRight(raw, "\r ")
-		if raw == "" || strings.HasPrefix(raw, "nth-") || strings.HasPrefix(raw, "---------") {
-			continue
-		}
-		line := raw
-		// 12-18 23:05:12.345 E/AndroidRuntime( 1234): words  →  23:05:12 E/AndroidRuntime: words
-		if f := strings.SplitN(raw, " ", 3); len(f) == 3 && len(f[1]) >= 8 && strings.Count(f[1], ":") == 2 {
-			line = f[1][:8] + " " + f[2]
-			if open := strings.Index(line, "("); open > 0 {
-				if end := strings.Index(line[open:], ")"); end > 0 && strings.TrimSpace(strings.Trim(line[open:open+end], "( 0123456789")) == "" {
-					line = strings.TrimRight(line[:open], " ") + line[open+end+1:]
-				}
-			}
-		}
-		if !running {
-			if strings.Contains(line, "FATAL EXCEPTION") || strings.Contains(line, "*** ***") {
-				mine = false
-				lines = append(lines, line) // whose it is, the next lines say
-				continue
-			}
-			if strings.Contains(line, "Process: "+app+",") || strings.Contains(line, ">>> "+app) {
-				mine = true
-				if n := len(lines); n > 1 {
-					lines = lines[n-1:] // the last crash, from its first line
-				}
-			}
-			if strings.Contains(line, "Process: ") && !mine {
-				if n := len(lines); n > 0 {
-					lines = lines[:n-1]
-				}
-				continue
-			}
-			if !mine {
-				continue
-			}
-		}
-		lines = append(lines, line)
-	}
-	if !running && !slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, app) }) {
-		return nil
-	}
-	return lines
-}
-
 // ── CHANGING APPS, only with --allow-app-changes ─────────────────────────────────────────────────────────────────────
 
 func (d *Desk) uninstall(ctx context.Context, g given) mcp.Answer {
-	return d.change(ctx, g, "pm uninstall ", "Uninstalled ")
+	return d.change(ctx, g, Device.Uninstall, "Uninstalled ")
 }
 
 func (d *Desk) clearData(ctx context.Context, g given) mcp.Answer {
-	return d.change(ctx, g, "pm clear ", "Deleted all data of ")
+	return d.change(ctx, g, Device.ClearData, "Deleted all data of ")
 }
 
 // change does one thing to an app the person installed, and to no other.
-func (d *Desk) change(ctx context.Context, g given, line, did string) mcp.Answer {
+func (d *Desk) change(ctx context.Context, g given, do func(Device, context.Context, string) error, did string) mcp.Answer {
 	app := g.text("app")
-	return d.on(ctx, g, needsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		if err := known(app); err != nil {
+	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
+		if err := d.known(app); err != nil {
 			return mcp.Answer{}, err
 		}
-		_, installed, err := d.appsOn(ctx, p)
+		apps, err := p.dev.Apps(ctx)
 		if err != nil {
 			return mcp.Answer{}, err
 		}
-		if !installed[app] {
+		if !slices.ContainsFunc(apps, func(a App) bool { return a.ID == app && a.Installed }) {
 			return mcp.Answer{}, sayf("%s is not an app the person installed on %s, so nothing was changed. Call apps to see the ones that are.", app, p.Name())
 		}
 		d.forget(p) // the app may be one whose install nobody was told of, and asking for it again is then a new install
-		out, err := d.shell(ctx, p, "", line+app)
-		return d.came(ctx, p, out, err, did+app)
+		return changed(p, do(p.dev, ctx, app), did+app)
 	})
 }
 
-// came reads what Android's package manager said: Success, or Failure with its own word for why.
-func (d *Desk) came(ctx context.Context, p *phone, out string, err error, did string) (mcp.Answer, error) {
-	p.opens = nil // another app opens now, or one less
-	if err == nil && strings.Contains(out, "Success") {
-		return answer(did + " on " + p.Name() + "."), nil
+// changed is the answer of a tool that changed which apps there are, or tried to.
+func changed(p *phone, err error, did string) (mcp.Answer, error) {
+	p.dev.AppsChanged() // another app opens now, or one less
+	if err != nil {
+		return mcp.Answer{}, err
 	}
-	if err == nil {
-		last := strings.Fields(out)
-		if len(last) == 0 {
-			last = []string{"it", "gave", "no", "reason"}
-		}
-		err = errors.New(strings.Join(last, " "))
-	}
-	return mcp.Answer{}, d.adbTrouble(ctx, p, err)
+	return answer(did + " on " + p.Name() + "."), nil
 }

@@ -71,8 +71,9 @@ type LeftOut struct {
 // Test is what a session, or a part of it, is as a test.
 type Test struct {
 	App      string
-	From, To int  // the actions it was made from
-	Opened   bool // the app was opened before its first step, as every test opens it
+	Platform string // of the phone it was done on, as NthCase takes it
+	From, To int    // the actions it was made from
+	Opened   bool   // the app was opened before its first step, as every test opens it
 	Steps    []Step
 	LeftOut  []LeftOut
 
@@ -109,11 +110,12 @@ func Of(session []sessionlog.Entry, from, to int) Test {
 	t := Test{To: to}
 	phone := ""
 	if opening > 0 {
-		t.App, phone = session[opening-1].Step.Value, phoneOf(session[opening-1])
+		e := session[opening-1]
+		t.App, t.Platform, phone = e.Step.Value, platformOf(e), phoneOf(e)
 	} else {
 		for _, e := range session[:to] {
 			if app := appOf(e); e.OK && e.Step != nil && app != "" && !AsksPermission(app) {
-				t.App, phone = app, phoneOf(e)
+				t.App, t.Platform, phone = app, platformOf(e), phoneOf(e)
 			}
 		}
 	}
@@ -175,6 +177,13 @@ func phoneOf(e sessionlog.Entry) string {
 		return ""
 	}
 	return e.Device.ID
+}
+
+func platformOf(e sessionlog.Entry) string {
+	if e.Device == nil {
+		return ""
+	}
+	return e.Device.Platform
 }
 
 // appOf is the app an action was done in, or the one it opened or stopped. "" when the phone did not say.

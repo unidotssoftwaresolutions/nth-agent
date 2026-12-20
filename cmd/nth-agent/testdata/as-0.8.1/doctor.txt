@@ -1,0 +1,738 @@
+════ darwin: bare
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Mac from https://developer.android.com/tools/releases/platform-tools, open
+  the zip file, and move the platform-tools folder in it to your home folder.
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: no phone attached — needed only if you test Android phones
+· iPhone: no phone attached — needed only if you test iPhones
+Nobody has said which phones this computer is for. To say so (or iphone, or
+both): npx nthcase-agent@latest doctor --platforms android
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+exit 0
+
+════ darwin: bare, with a program that installs others
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, run this in a terminal:
+  → brew install --cask android-platform-tools
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: no phone attached — needed only if you test Android phones
+· iPhone: no phone attached — needed only if you test iPhones
+Nobody has said which phones this computer is for. To say so (or iphone, or
+both): npx nthcase-agent@latest doctor --platforms android
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+exit 0
+
+════ darwin: for an AI tool only
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+· Android: 5 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: no phone attached — needed only if you test iPhones
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → brew install node
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → brew install --cask android-studio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Library/Android/sdk"' >> ~/.zshrc
+   → echo 'export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"' >> ~/.zshrc
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! live view R5CT10ABCDE could not be read: this build has no way to check which
+  ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ darwin: for an AI tool only, no phone plugged in
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: no phone attached — needed only if you test Android phones
+· iPhone: no phone attached — needed only if you test iPhones
+Nobody has said which phones this computer is for. To say so (or iphone, or
+both): npx nthcase-agent@latest doctor --platforms android
+
+19 checks made, 2 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+exit 0
+
+════ darwin: for runs
+✗ Android: not ready — 3 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → brew install --cask android-studio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+2. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Library/Android/sdk"' >> ~/.zshrc
+   → echo 'export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"' >> ~/.zshrc
+   Then open a new terminal: it is the first one that has them.
+
+3. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! live view R5CT10ABCDE could not be read: this build has no way to check which
+  ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+
+19 checks made, 2 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ darwin: for runs, nothing on it yet
+✗ Android: not ready — 5 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+· AI tools: cannot drive a phone here yet: the Android tools are not installed
+  on this computer (adb was not found).
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Download the installer from https://nodejs.org/en/download and open it,
+     then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Library/Android/sdk"' >> ~/.zshrc
+   → echo 'export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"' >> ~/.zshrc
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ linux: bare
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Linux from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 6 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Open https://nodejs.org/en/download, choose Linux, and run the commands it
+     shows.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → Install a JDK, version 17 or newer, with your distribution's package
+     manager.
+
+5. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+6. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ linux: bare, with a program that installs others
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Linux from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder. Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 6 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Open https://nodejs.org/en/download, choose Linux, and run the commands it
+     shows.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → sudo apt-get install -y default-jdk
+
+5. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+6. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ linux: for an AI tool only
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+· Android: 6 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Open https://nodejs.org/en/download, choose Linux, and run the commands it
+     shows.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → sudo apt-get install -y default-jdk
+
+5. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+6. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! live view R5CT10ABCDE could not be read: this build has no way to check which
+  ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ linux: for an AI tool only, no phone plugged in
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 6 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Open https://nodejs.org/en/download, choose Linux, and run the commands it
+     shows.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → sudo apt-get install -y default-jdk
+
+5. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+6. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ linux: for runs
+✗ Android: not ready — 4 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+2. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → sudo apt-get install -y default-jdk
+
+3. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+4. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! live view R5CT10ABCDE could not be read: this build has no way to check which
+  ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+
+19 checks made, 2 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ linux: for runs, nothing on it yet
+✗ Android: not ready — 6 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+· AI tools: cannot drive a phone here yet: the Android tools are not installed
+  on this computer (adb was not found).
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → Open https://nodejs.org/en/download, choose Linux, and run the commands it
+     shows.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone.
+   → Download it from https://developer.android.com/studio, open it once and
+     finish its setup: that is what downloads the tools.
+
+4. Install Java
+   Appium signs its own helper app with it before it puts that app on the phone.
+   → Install a JDK, version 17 or newer, with your distribution's package
+     manager.
+
+5. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → echo 'export ANDROID_HOME="$HOME/Android/Sdk"' >> ~/.bashrc
+   → echo 'export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"' >> ~/.bashrc
+   Then open a new terminal: it is the first one that has them.
+
+6. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ windows: bare
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, download SDK Platform-Tools
+  for Windows from https://developer.android.com/tools/releases/platform-tools,
+  open the zip file, and move the platform-tools folder in it to your home
+  folder (C:\Users\ada). Then plug in the phone, turn on USB debugging on it,
+  and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 5 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → winget install OpenJS.NodeJS.LTS
+   Then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ windows: bare, with a program that installs others
+! AI tools: cannot use a phone here yet. adb, the program that talks to Android
+  phones, is not on this computer. To install it, run this in a terminal:
+  → winget install Google.PlatformTools
+  Then plug in the phone, turn on USB debugging on it, and ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 5 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → winget install OpenJS.NodeJS.LTS
+   Then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ windows: for an AI tool only
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+· Android: 5 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → winget install OpenJS.NodeJS.LTS
+   Then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! live view R5CT10ABCDE could not be read: this build has no way to check which
+  ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ windows: for an AI tool only, no phone plugged in
+! AI tools: cannot use a phone here yet. No Android phone was found. If none is
+  plugged in, plug one in with a USB cable. If one is, turn on USB debugging on
+  it: search the phone's Settings for “Build number” and tap it seven times,
+  then turn on USB debugging in Developer options. Then ask again.
+
+Only for NthCase test runs
+Skip this if you only want your AI tool to use the phone.
+· Android: 5 steps to go for NthCase test runs, which need Appium. Your AI tool
+  does not.
+· iPhone: needs a Mac
+This computer can test Android phones.
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → winget install OpenJS.NodeJS.LTS
+   Then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. After the steps, check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ windows: for runs
+✗ Android: not ready — 3 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+✓ AI tools: can drive the Android phone here. To connect yours:
+  npx nthcase-agent@latest mcp setup
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+2. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+3. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+! live view R5CT10ABCDE could not be read: this build has no way to check which
+  ports are free here
+  The agent could not tell whether this stops a run here.
+  → nothing to do before a run: the phone is driven either way — if its live
+    view does not open, watch the phone itself
+
+19 checks made, 2 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+
+════ windows: for runs, nothing on it yet
+✗ Android: not ready — 5 steps to go
+· iPhone: not set up on this computer — only needed for iPhones
+· AI tools: cannot drive a phone here yet: the Android tools are not installed
+  on this computer (adb was not found).
+This computer is set for Android phones. To change it:
+npx nthcase-agent@latest doctor --platforms both
+
+1. Install Node.js
+   Appium, the program that drives the phones, runs on it.
+   → winget install OpenJS.NodeJS.LTS
+   Then open a new terminal.
+
+2. Install Appium and its Android driver
+   Appium drives the phones; a driver teaches it one kind of phone.
+   → npm install -g appium
+   → appium driver install uiautomator2
+
+3. Install Android Studio
+   It brings the Android tools that talk to the phone, and Java.
+   → winget install Google.AndroidStudio
+   Then open it once and finish its setup: that is what downloads the tools.
+
+4. Tell Appium where the Android tools are
+   Appium reads this from the terminal it is started in.
+   → setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+   → setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"
+   Then open a new terminal: it is the first one that has them.
+
+5. Start Appium, and leave it running
+   It drives the phones for as long as tests run.
+   → appium --address 127.0.0.1 --log-level info
+   In a terminal of its own.
+
+19 checks made, 3 with no answer yet that need nothing from you now. All of
+them, and why: npx nthcase-agent@latest doctor --why
+
+Nothing is installed for you. Do the steps in order, then check again:
+  → npx nthcase-agent@latest doctor
+exit 1
+

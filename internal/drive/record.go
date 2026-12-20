@@ -50,15 +50,15 @@ func (d *Desk) elementOf(n *screen.Node) *sessionlog.Element {
 // stepOf is the action as the Recorder would keep it: the address of what it was on, and words for it that a person would use.
 func (d *Desk) stepOf(a *deed, kind string) {
 	a.step = &sessionlog.Step{Kind: kind}
-	if a.before != nil && a.before.tree != nil && a.point {
+	if a.before != nil && a.before.Tree != nil && a.point {
 		var at screen.Address
 		switch {
 		case kind == "type" && a.meant != nil:
-			at = a.before.tree.FieldAddress(a.meant)
+			at = a.before.Tree.FieldAddress(a.meant)
 		case a.meant != nil:
-			at = a.before.tree.AddressOf(a.meant, a.x, a.y)
+			at = a.before.Tree.AddressOf(a.meant, a.x, a.y)
 		default:
-			at = a.before.tree.AddressAt(a.x, a.y)
+			at = a.before.Tree.AddressAt(a.x, a.y)
 		}
 		a.step.Selector, a.step.Unique, a.step.Addressable = d.address(at)
 		a.node = at.Node
@@ -139,22 +139,24 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	if a == nil || a.p == nil {
 		return ans
 	}
+	device := d.Driver.Logged(a.p.Offerable)
+	device.Platform = d.Driver.Platform()
 	e := sessionlog.Entry{At: a.began.UTC(), TookMs: d.Now().Sub(a.began).Milliseconds(), Tool: a.tool, Arguments: d.keptArgs(a.args), OK: !ans.Failed,
-		Device: &sessionlog.Device{ID: a.p.ID, Name: a.p.Name(), Android: a.p.OsVersion, Emulator: a.p.Emulator}, Told: a.told}
+		Device: &device, Told: a.told}
 	if ans.Failed || e.Told == "" {
 		e.Told = told(ans)
 	}
 	if l := a.before; l != nil {
-		e.App, e.Activity = l.app, l.activity
-		if l.scale.Width > 0 {
-			e.Screen = &sessionlog.Size{Width: l.scale.Width, Height: l.scale.Height}
+		e.App, e.Activity = l.App, l.Activity
+		if l.Scale.Width > 0 {
+			e.Screen = &sessionlog.Size{Width: l.Scale.Width, Height: l.Scale.Height}
 		}
 	}
 	if a.point {
 		e.Point = &sessionlog.Point{X: a.x, Y: a.y}
 		e.Element = d.elementOf(a.node)
-		if a.before != nil && a.before.tree != nil {
-			e.InWebPage = a.node.InWebPage() || (a.tool != "scroll" && a.before.tree.TouchesWebPage(a.node, a.x, a.y))
+		if a.before != nil && a.before.Tree != nil {
+			e.InWebPage = a.node.InWebPage() || (a.tool != "scroll" && a.before.Tree.TouchesWebPage(a.node, a.x, a.y))
 		}
 	}
 	if a.step != nil && !ans.Failed {
@@ -165,14 +167,14 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 		e.ScreenChanged = &changed
 	}
 	if a.after != nil {
-		e.AppAfter = a.after.app
+		e.AppAfter = a.after.App
 	}
 	d.done = append(d.done, e)
 	if d.Log == nil {
 		return ans
 	}
 	if a.watch != nil {
-		e.Adb = a.watch.since(a.began)
+		e.Asked = a.watch.since(a.began)
 	}
 	if err := d.Log.Add(e); err != nil && !d.logSaid {
 		d.logSaid = true

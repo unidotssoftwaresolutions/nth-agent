@@ -17,8 +17,8 @@ import (
 func TestWithoutAdbTheFirstAnswerIsHowToInstallItAndTheNextLooksAgain(t *testing.T) {
 	inThePhonesTime(t, func(t *testing.T) {
 		d, _ := desk(t, fakephone.New())
-		looked, installed := d.Probe, false
-		d.Probe = func(ctx context.Context) inventory.Outcome {
+		looked, installed := theAndroid(d).Probe, false
+		theAndroid(d).Probe = func(ctx context.Context) inventory.Outcome {
 			if installed {
 				return looked(ctx)
 			}
@@ -28,7 +28,7 @@ func TestWithoutAdbTheFirstAnswerIsHowToInstallItAndTheNextLooksAgain(t *testing
 		}
 		linux := android.Where{System: "linux", Home: "/home/ada", Getenv: func(string) string { return "" }, IsFile: func(string) bool { return false },
 			LookPath: func(string) (string, error) { return "", errors.New("not on PATH") }}
-		d.Computer = func() android.Where { return linux }
+		theAndroid(d).Computer = func() android.Where { return linux }
 		for _, tool := range []string{"screen", "devices", "elements"} {
 			if said := refuses(t, d, tool, nil); said != android.NoAdbHere(linux) || strings.Contains(said, "doctor") {
 				t.Fatalf("%s: %s", tool, said)
