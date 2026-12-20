@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/account"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
@@ -25,10 +26,11 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
-// ── `nth-agent mcp` · `mcp setup` · `mcp log` ────────────────────────────────────────────────────────────────────────
+// ── `nth-agent mcp` · `mcp setup` · `mcp log` · `mcp unlink` ───────────────────────────────────────────────────────────
 //
 // The person's own AI tool drives the Android phone on their desk. The AI tool starts `mcp` and talks to it on its standard input and
-// output; there is no account, no port and no farm in it, and nothing leaves this computer but what the AI tool itself is answered.
+// output; there is no port and no farm in it, and nothing leaves this computer but what the AI tool itself is answered. THE ONE EXCEPTION is
+// save_test, which a person asks for: it links this computer to their NthCase workspace and sends the steps of a test there (internal/account).
 
 // The flags of mcp, spelled once.
 const (
@@ -46,11 +48,14 @@ func runMcp(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 	if inv.Bools["--json"] && inv.Subcommand != "log" {
 		return mistake("--json is for mcp log", "run "+command.Line("mcp log --json"))
 	}
-	if inv.Subcommand == "log" {
+	if word := inv.Subcommand; word == "log" || word == "unlink" {
 		for _, flag := range []string{flagReadOnly, flagAppChanges, flagDevice, inventory.OfferUncabledFlag} {
 			if inv.Bools[flag] || len(inv.Values[flag]) > 0 {
-				return mistake(flag+" does nothing with mcp log", "leave it off: "+command.Line("mcp log"))
+				return mistake(flag+" does nothing with mcp "+word, "leave it off: "+command.Line("mcp "+word))
 			}
+		}
+		if word == "unlink" {
+			return mcpUnlink(inv, stdout, stderr)
 		}
 		return mcpLog(inv, stdout, stderr)
 	}
@@ -95,6 +100,7 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 		Says:         stderr,
 		Now:          time.Now,
 		ReadAhead:    true,
+		Account:      &account.Account{Folder: stateFolder(), Version: version},
 	}
 	defer desk.LetGo()
 
@@ -187,6 +193,38 @@ func mcpLog(inv *invocation, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return exitOK
+}
+
+// mcpUnlink ends this computer's link to a workspace, which save_test made.
+func mcpUnlink(inv *invocation, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	done, err := (&account.Account{Folder: stateFolder(), Version: version}).Unlink(ctx)
+	if err != nil {
+		refuse(stderr, inv.Bools["--no-color"], ui.Problem{What: "the link could not be removed: " + err.Error(), Why: "This computer may still be able to save tests in NthCase.",
+			Do: "check that your account can delete " + account.FileName + " in " + stateFolder() + ", then run " + command.Line("mcp unlink") + " again"})
+		return 1
+	}
+	if _, err := io.WriteString(stdout, unlinkedText(done)); err != nil {
+		refuse(stderr, inv.Bools["--no-color"], reportNotWritten(err))
+		return 1
+	}
+	return exitOK
+}
+
+func unlinkedText(done account.Unlinked) string {
+	if !done.Was {
+		return "This computer is not linked to NthCase.\n"
+	}
+	workspace := done.Workspace
+	if workspace == "" {
+		workspace = "NthCase" // no test was saved, so the workspace was never named
+	}
+	text := "This computer is no longer linked to " + workspace + ".\n"
+	if !done.Told {
+		text += "NthCase could not be told, so it may still list this computer. To remove it there, open Settings > Connected apps on nthcase.com.\n"
+	}
+	return text
 }
 
 // clean is a name another program gave itself, fit for one line of a terminal and a log.

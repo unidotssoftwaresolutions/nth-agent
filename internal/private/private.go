@@ -12,5 +12,5 @@ package private
 
 import "errors"
 
-// ErrLocked is a lock another process holds (LockFile, on Windows).
+// ErrLocked is a lock another process holds (LockFile).
 var ErrLocked = errors.New("another process holds this lock")

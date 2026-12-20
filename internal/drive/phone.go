@@ -46,6 +46,7 @@ type Desk struct {
 	LetGoAfter   time.Duration        // a phone nobody used for this long is given back
 	ReadAhead    bool                 // read the screen while the AI tool thinks (glance.go)
 	Computer     func() android.Where // where adb's install step is read from; nil = this one. A TEST SEAM
+	Account      Account              // where save_test sends a test
 
 	mu      sync.Mutex
 	phones  map[string]*phone

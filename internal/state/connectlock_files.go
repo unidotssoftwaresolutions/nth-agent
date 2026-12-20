@@ -1,4 +1,4 @@
-//go:build windows
+//go:build darwin || linux || windows
 
 package state
 
@@ -8,8 +8,8 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/private"
 )
 
-// holdFile takes an exclusive lock on path's first byte (LockFileEx): the same one-connect-per-folder rule flock holds on
-// macOS and Linux (connectlock_unix.go). Windows releases it when the process ends.
+// holdFile takes private.LockFile's lock on path: an flock on macOS and Linux, an exclusive lock on the first byte on Windows. The system
+// releases it when the process ends.
 func holdFile(path string) (func(), error) {
 	unlock, err := private.LockFile(path)
 	if errors.Is(err, private.ErrLocked) {

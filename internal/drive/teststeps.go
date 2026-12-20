@@ -90,7 +90,7 @@ func testWords(t teststeps.Test) string {
 	for _, n := range numbers {
 		width = max(width, len(n))
 	}
-	lines := []string{fmt.Sprintf("A test of %s, %s:", t.App, counted(len(words), "step"))}
+	lines := []string{fmt.Sprintf("A test of %s, %s:", t.App, counted(len(t.Steps), "step"))} // as many as a save sends, and NthCase then says: a text and its Enter are two on one line
 	for i := range words {
 		lines = append(lines, fmt.Sprintf(" %*s  %s", width, numbers[i], words[i]))
 	}
@@ -108,12 +108,14 @@ func testWords(t teststeps.Test) string {
 	case len(holes) > 0:
 		lines = append(lines, checksNothing, holeWords(t, holes))
 	case !t.Opened:
-		lines = append(lines, checksNothing, "The app was not opened before these steps, and a test begins by opening it. Stop the app, open it, do the steps again, then ask again.")
+		lines = append(lines, checksNothing, notOpened)
 	default:
 		lines = append(lines, checksNothing+" Give save_test a text the screen should show.")
 	}
 	return strings.Join(lines, "\n")
 }
+
+const notOpened = "The app was not opened before these steps, and a test begins by opening it. Stop the app, open it, do the steps again, then ask again."
 
 // stepWords is a step's sentence with all of the text it types: what is shown is what a save would send.
 func stepWords(s teststeps.Step) string {

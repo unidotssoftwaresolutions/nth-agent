@@ -6,14 +6,19 @@ example: run it through `npx` with that name in front, the way the README shows.
 
 ## Unreleased
 
-- **Your AI tool can show what it just did as the steps of a test.** Ask it: *"Show the steps you did as a test."* It reads them from the
-  record of its own session with the new tool `test_steps`. Nothing is sent, and no test is saved.
+- **Your AI tool can save what it just did as a test in NthCase.** Ask it: *"Save this as a test."* The first time, the new tool
+  `save_test` gives you a link and a short code: open the link, check the code and press Connect. You need an NthCase account.
+- **You decide what is sent, and when.** Only `save_test` sends anything: the test's name, the app's package name, the steps with the text
+  that was typed, and your checks. No picture, and no password typed as a secret. If you never use it, `mcp` asks NthCase nothing.
+- **`mcp unlink` ends the link,** and so does Settings > Connected apps on nthcase.com.
+- **Your AI tool can show those steps first.** Ask it: *"Show the steps you did as a test."* It reads them from the
+  record of its own session with the new tool `test_steps`, which sends nothing.
 - **It says what is left out, and why:** what failed, what changed nothing, and what a test cannot do, such as pressing Home or
   touching a web page inside the app. When a left-out step moved the app, it says from where the rest would not work.
 - **A secret stays out.** A step that typed one says that the test needs a saved login there.
 - **`mcp log` numbers its lines,** and `test_steps` uses the same numbers. In `mcp log --json`, each entry gains `number`, and
   `inWebPage` when it was inside a web page.
-- **Nothing new with `--read-only`:** an AI tool that may only look has no steps, so it does not get this tool.
+- **Nothing new with `--read-only`:** an AI tool that may only look has no steps, so it does not get these tools.
 
 ## 0.7.2
 

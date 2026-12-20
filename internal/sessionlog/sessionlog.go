@@ -1,5 +1,5 @@
 // Package sessionlog keeps, on this computer alone, what an AI tool did to a phone through `nth-agent mcp`: one file a session,
-// one line an action. Nothing sends it anywhere.
+// one line an action. Nothing sends a file of it anywhere.
 //
 // WHAT IS BOUNDED: a file holds at most MaxBytes, the newest MaxSessions are kept, and none longer than MaxAge. A session's file
 // is made at its first action, so an AI tool that starts the agent and uses nothing leaves nothing.

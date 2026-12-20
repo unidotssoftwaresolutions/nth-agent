@@ -77,7 +77,7 @@ missing, the answer says what to do. Do it and ask again: you do not have to res
 - **To see what it did:** `npx {{PACKAGE}}@latest mcp log`. The record stays on this computer.
 - **To let it look and not touch:** add `--read-only` after `mcp setup`.
 - **It sees everything on the phone's screen while it uses it,** names, messages and notifications too, and sends what it
-  reads to its own provider. We get nothing. Password fields are painted over in the pictures, and left out of the text.
+  reads to its own provider. We get nothing, unless you ask it to save a test. Password fields are painted over in the pictures, and left out of the text.
 - **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
 - **It can type only what an English keyboard has.** Type other letters, such as ş or é, on the phone yourself.
 - **Added it with 0.7.0?** It was called `nthcase` then. Remove that one with `claude mcp remove nthcase` or
@@ -784,6 +784,7 @@ network capture — OFF until you turn it on here, set up each phone, and a scen
 ```text
 npx {{PACKAGE}}@latest mcp setup     what to give each AI tool; the options below, typed here, go into it
 npx {{PACKAGE}}@latest mcp log       what the last AI tool did, a line each (--json: every detail)
+npx {{PACKAGE}}@latest mcp unlink    unlink this computer from your NthCase workspace, which save_test linked it to
 npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you never type it
 
   --read-only           look, and not touch: the tools that touch are not in the AI tool's list at all
@@ -800,6 +801,19 @@ no link opener and no way to a setting but the phone's own screens.
 more, then show me the steps as a test."* It shows the steps a test would have, with the numbers `mcp log` has, and what is left out:
 what failed, what changed nothing, what is inside a web page, and what a test cannot do, such as pressing Home. A secret is never
 in it. It reads only its own session, sends nothing and saves no test. With `--read-only` it is not in the list.
+
+**Unreleased: `save_test`, save it in NthCase.** Coming with the next release. Ask your AI tool: *"Save this as a test."* This one needs
+an NthCase account. The first time, the answer gives a link and a short code: open the link, check that it shows the same code, press
+Connect, and ask again.
+
+- **What is sent:** the test's name, the app's package name, the steps `test_steps` shows with the text that was typed, and the checks
+  you asked for. No picture, nothing else that was on the screen, nothing about your phone. A password typed as a secret is never
+  sent: the test uses a login saved in your workspace.
+- **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
+- **The link** can save tests in the one workspace you chose, and read the names of its apps and saved logins. It cannot run a test
+  or see a result. It is kept in `account.json` in the agent's state folder, which only your account can open.
+- **To end it:** `mcp unlink`, or Settings > Connected apps on nthcase.com.
+- With `--read-only` this tool is not in the list.
 
 **Which phones:** the ones `connect` would offer, asked again before every action. One phone is used by one thing at a time:
 while `connect` offers it, an AI tool is told so and leaves it alone. An AI tool gives it back after five minutes without

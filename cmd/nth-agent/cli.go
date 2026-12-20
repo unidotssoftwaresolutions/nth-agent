@@ -142,11 +142,11 @@ var verbs = []verbSpec{
 		{Name: "disable"},
 	}},
 	// mcp on its own is what an AI tool starts: it speaks MCP on stdout and nothing else. setup is for the person, and prints what to give the
-	// AI tool; log is for the person too, and shows what the last one did (mcpcmd.go).
+	// AI tool; log is for the person too, and shows what the last one did; unlink ends the link save_test made (mcpcmd.go).
 	{Name: "mcp", Flags: []flagSpec{
 		{Name: "--read-only"}, {Name: "--allow-app-changes"}, {Name: "--device", TakesValue: true}, {Name: "--offer-uncabled-devices"},
 		{Name: "--json"}, {Name: "--no-color"},
-	}, Subcommands: []subcommandSpec{{Name: "setup"}, {Name: "log"}}, Bare: true},
+	}, Subcommands: []subcommandSpec{{Name: "setup"}, {Name: "log"}, {Name: "unlink"}}, Bare: true},
 	// notices prints THIRD_PARTY_NOTICES.txt, which this binary carries (the module root embeds it). The licences of the code
 	// inside the agent ask that their notices travel with every copy, and a copy can be one binary on its own.
 	{Name: "notices", Flags: []flagSpec{}},

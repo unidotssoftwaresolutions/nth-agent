@@ -50,17 +50,23 @@ func listOf(t *testing.T, d *Desk) string {
 	return out.String()
 }
 
-func TestTheToolListGainsTestStepsAloneAndNothingToLook(t *testing.T) {
+// The list is 0.7.2's with two tools more, test_steps and save_test, and one that only looks has neither.
+func TestTheToolListGainsTwoToolsAndNothingToLook(t *testing.T) {
 	for name, d := range map[string]*Desk{"list": {}, "list-read-only": {ReadOnly: true}, "list-app-changes": {AppChanges: true}} {
 		got := listOf(t, d)
 		want := as072(t, name+".json", got)
 		if !d.ReadOnly && !*update {
 			from := strings.Index(got, `{"annotations":{"destructiveHint":false,"openWorldHint":false,"readOnlyHint":true},"description":"The steps save_test`)
-			to := from + strings.Index(got[max(from, 0):], `"title":"See the steps as a test"}`) + len(`"title":"See the steps as a test"}`)
+			end := `"title":"Save the steps as a test"}`
+			to := from + strings.Index(got[max(from, 0):], end) + len(end)
 			if from < 1 || to <= from {
-				t.Fatalf("%s: test_steps is not in it: %s", name, got)
+				t.Fatalf("%s: the two are not in it: %s", name, got)
 			}
-			got = got[:from-1] + got[to:] // with the comma before it
+			two := got[from:to]
+			if strings.Count(two, `"annotations"`) != 2 || strings.Count(two, `"openWorldHint":true`) != 1 || strings.Count(got, `"openWorldHint":true`) != 1 {
+				t.Errorf("%s: save_test alone reaches out of this computer: %s", name, two)
+			}
+			got = got[:from-1] + got[to:] // with the comma before them
 		}
 		if got != want {
 			t.Errorf("%s is not what 0.7.2 listed:\n%s\nwant\n%s", name, got, want)
@@ -75,7 +81,12 @@ func TestSetupSaysWhat072Said(t *testing.T) {
 		b.WriteString(mcpsetup.Text(system, served, nil, "", ui.Mode{}) + "\n────\n")
 		b.WriteString(mcpsetup.Text(system, append(served[:4:4], "--read-only", "--device", fakephone.Serial), []string{"~/.cursor/mcp.json"}, "Get adb first.", ui.Mode{}) + "\n────\n")
 	}
-	if want := as072(t, "setup.txt", b.String()); b.String() != want {
+	// One line is new: how to undo what save_test does, for a person who uses it.
+	const unlink = "To unlink it from NthCase:     npx nthcase-agent@latest mcp unlink\n"
+	if n := strings.Count(b.String(), unlink); n != 6 && !*update {
+		t.Errorf("mcp unlink is named %d times", n)
+	}
+	if got, want := strings.ReplaceAll(b.String(), unlink, ""), as072(t, "setup.txt", b.String()); got != want {
 		t.Errorf("mcp setup is not what 0.7.2 said:\n%s", b.String())
 	}
 }

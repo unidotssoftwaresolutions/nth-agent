@@ -67,6 +67,7 @@ func Text(system string, served, old []string, first string, m ui.Mode) string {
 	say("\nIf it finds no phone:          " + command.Line("doctor"))
 	say("To see what it did:            " + command.Line("mcp log"))
 	say("To let it look and not touch:  " + command.Line("mcp setup --read-only"))
+	say("To unlink it from NthCase:     " + command.Line("mcp unlink"))
 	return b.String()
 }
 

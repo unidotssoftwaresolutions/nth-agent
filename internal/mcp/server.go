@@ -57,7 +57,9 @@ type Tool struct {
 	// Looks is a tool that touches nothing; Destroys is one whose work cannot be undone. An AI tool may ask its person first
 	// by these.
 	Looks, Destroys bool
-	Call            func(ctx context.Context, args map[string]any) Answer
+	// Reaches is a tool that sends something off this computer.
+	Reaches bool
+	Call    func(ctx context.Context, args map[string]any) Answer
 }
 
 // Caller is the AI tool on the other end, as it names itself.
@@ -275,7 +277,7 @@ func (s *Server) list() []map[string]any {
 	list := make([]map[string]any, 0, len(s.Tools))
 	for _, t := range s.Tools {
 		list = append(list, map[string]any{"name": t.Name, "title": t.Title, "description": t.Description, "inputSchema": t.Input,
-			"annotations": map[string]any{"readOnlyHint": t.Looks, "destructiveHint": t.Destroys, "openWorldHint": false}})
+			"annotations": map[string]any{"readOnlyHint": t.Looks, "destructiveHint": t.Destroys, "openWorldHint": t.Reaches}})
 	}
 	return list
 }

@@ -31,6 +31,7 @@ type arg struct {
 	name, kind, words string
 	oneOf             []string
 	needed            bool
+	of                []arg // of an array: what each thing in it has
 }
 
 // The arguments several tools share.
@@ -49,6 +50,7 @@ type tool struct {
 	looks, destroys    bool
 	changesApps        bool // only with --allow-app-changes
 	ofTouches          bool // it is about what was touched, so there is none of it with --read-only
+	reaches            bool // it sends something off this computer
 	do                 func(d *Desk, ctx context.Context, a given) mcp.Answer
 }
 
@@ -90,6 +92,17 @@ func tools() []tool {
 			words: "The steps save_test would save, and what is left out. Sends nothing. For a clean test: stop the app, open it, do the steps once, then call this.",
 			args: []arg{{name: "from", kind: "integer", words: "First step number. Left out: where the app was last opened."},
 				{name: "to", kind: "integer", words: "Last step number."}}},
+		{name: "save_test", title: "Save the steps as a test", ofTouches: true, reaches: true, do: (*Desk).saveTest,
+			words: "Save the steps as a test in the person's NthCase workspace. Ask them first: it sends the steps and the text typed, never a picture or a password. Needs an account; the answer gives the link.",
+			args: []arg{{name: "name", kind: "string", needed: true, words: "What the test is called."},
+				{name: "from", kind: "integer", words: "As in test_steps."}, {name: "to", kind: "integer"},
+				{name: "checks", kind: "array", words: "What to check, each with shows or check.", of: []arg{
+					{name: "after", kind: "integer", words: "Step number. Left out: the last step."},
+					{name: "shows", kind: "string", words: "Exact text the screen shows. Prefer this."},
+					{name: "check", kind: "string", words: "Anything else, in words."}}},
+				{name: "secrets", kind: "array", words: "Which saved login a step typed. Ask the person for its name, never for the password.", of: []arg{
+					{name: "step", kind: "integer", needed: true}, {name: "login", kind: "string", needed: true, words: "Such as Login.password."}}},
+				{name: "app", kind: "string", words: "Only when the answer asks which one."}}},
 		{name: "install", title: "Install an app", changesApps: true, destroys: true, do: (*Desk).install, words: "Install an .apk file from this computer, over an older one if there is one.",
 			args: []arg{{name: "path", kind: "string", needed: true, words: "Its full path."}, argStep, argDevice}},
 		{name: "uninstall", title: "Uninstall an app", changesApps: true, destroys: true, do: (*Desk).uninstall, words: "Remove an app the person installed, and its data.",
@@ -106,7 +119,7 @@ func (d *Desk) Tools() []mcp.Tool {
 		if (d.ReadOnly && (!t.looks || t.ofTouches)) || (t.changesApps && !d.AppChanges) {
 			continue
 		}
-		list = append(list, mcp.Tool{Name: t.name, Title: t.title, Description: t.words, Input: t.schema(), Looks: t.looks, Destroys: t.destroys,
+		list = append(list, mcp.Tool{Name: t.name, Title: t.title, Description: t.words, Input: t.schema(), Looks: t.looks, Destroys: t.destroys, Reaches: t.reaches,
 			Call: func(ctx context.Context, args map[string]any) mcp.Answer {
 				g, err := t.read(args)
 				if err != nil {
@@ -120,15 +133,20 @@ func (d *Desk) Tools() []mcp.Tool {
 	return list
 }
 
-func (t tool) schema() json.RawMessage {
-	props := make([]string, len(t.args))
+func (t tool) schema() json.RawMessage { return schemaOf(t.args) }
+
+func schemaOf(args []arg) json.RawMessage {
+	props := make([]string, len(args))
 	needed := []string{}
 	quote := func(s string) string { b, _ := json.Marshal(s); return string(b) }
-	for i, a := range t.args {
+	for i, a := range args {
 		p := quote(a.name) + `:{"type":` + quote(a.kind)
 		if len(a.oneOf) > 0 {
 			b, _ := json.Marshal(a.oneOf)
 			p += `,"enum":` + string(b)
+		}
+		if a.of != nil {
+			p += `,"items":` + string(schemaOf(a.of))
 		}
 		if a.words != "" {
 			p += `,"description":` + quote(a.words)
@@ -153,6 +171,10 @@ type given struct {
 
 func (g given) text(name string) string { s, _ := g.raw[name].(string); return s }
 func (g given) yes(name string) bool    { b, _ := g.raw[name].(bool); return b }
+func (g given) list(name string) []given {
+	l, _ := g.raw[name].([]given)
+	return l
+}
 func (g given) number(name string) *float64 {
 	if n, ok := g.raw[name].(float64); ok {
 		return &n
@@ -173,6 +195,23 @@ func (t tool) read(args map[string]any) (given, error) {
 		}
 		a, fits := t.args[i], false
 		switch v := v.(type) {
+		case []any:
+			if a.kind != "array" {
+				break
+			}
+			list := make([]given, len(v)) // each thing in it is held to its own list, as a call is
+			for i, one := range v {
+				fields, ok := one.(map[string]any)
+				if !ok {
+					return g, sayf("%s: each of %s must be an object.", t.name, name)
+				}
+				var err error
+				if list[i], err = (tool{name: t.name + ": " + name, args: a.of}).read(fields); err != nil {
+					return g, err
+				}
+			}
+			g.raw[name] = list
+			continue
 		case string:
 			fits = a.kind == "string" && (len(a.oneOf) == 0 || slices.Contains(a.oneOf, v))
 		case bool:
@@ -182,8 +221,11 @@ func (t tool) read(args map[string]any) (given, error) {
 		}
 		if !fits {
 			must := "a " + a.kind
-			if a.kind == "integer" {
+			switch a.kind {
+			case "integer":
 				must = "a whole number"
+			case "array":
+				must = "a list"
 			}
 			if len(a.oneOf) > 0 {
 				must = "one of " + strings.Join(a.oneOf, ", ")

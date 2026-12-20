@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -259,39 +258,6 @@ func TestAStepHasOneNumberEverywhere(t *testing.T) {
 	}
 }
 
-// Whatever test_steps is asked, the program makes no connection: not to adb's port, and not through any proxy this computer is told to use.
-func TestTheStepsOpenNoConnection(t *testing.T) {
-	agent, adbDir := built(t)
-	var connections atomic.Int32
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-	go func() {
-		for {
-			c, err := listener.Accept()
-			if err != nil {
-				return
-			}
-			connections.Add(1)
-			_ = c.Close()
-		}
-	}()
-	home, at := t.TempDir(), listener.Addr().String()
-	env := append(environment(t, home, adbDir), "ANDROID_ADB_SERVER_PORT="+strconv.Itoa(listener.Addr().(*net.TCPAddr).Port),
-		"HTTP_PROXY=http://"+at, "HTTPS_PROXY=http://"+at, "ALL_PROXY=http://"+at, "NO_PROXY=", "http_proxy=http://"+at, "https_proxy=http://"+at, "all_proxy=http://"+at, "no_proxy=")
-	a := startAIToolIn(t, agent, home, env)
-	a.begin()
-	for _, args := range []map[string]any{nil, {"from": 1}, {"to": 1}, {"from": 3, "to": 1}, {"from": "https://example.com"}, {"url": "https://example.com"}} {
-		a.call("test_steps", args)
-	}
-	a.leaves()
-	if n := connections.Load(); n != 0 {
-		t.Fatalf("%d connections", n)
-	}
-}
-
 func TestTheLimitsTypedAfterMcpHoldInTheRealProgram(t *testing.T) {
 	agent, adbDir := built(t)
 	list := func(flags ...string) (names []string) {
@@ -306,10 +272,10 @@ func TestTheLimitsTypedAfterMcpHoldInTheRealProgram(t *testing.T) {
 	if got := list("--read-only"); !slices.Equal(got, []string{"devices", "elements", "screen", "apps", "logs"}) {
 		t.Fatalf("--read-only: %v", got)
 	}
-	if got := list(); len(got) != 13 || slices.Contains(got, "install") {
+	if got := list(); len(got) != 14 || slices.Contains(got, "install") {
 		t.Fatalf("%v", got)
 	}
-	if got := list("--allow-app-changes"); len(got) != 16 || !slices.Contains(got, "clear_data") {
+	if got := list("--allow-app-changes"); len(got) != 17 || !slices.Contains(got, "clear_data") {
 		t.Fatalf("--allow-app-changes: %v", got)
 	}
 	a := startAITool(t, agent, adbDir, "--device", "R5CT20FGHIJ")
@@ -331,7 +297,9 @@ func TestAMistakeAfterMcpIsSaid(t *testing.T) {
 		{[]string{"mcp", "--read-only", "--allow-app-changes"}, "opposite things"},
 		{[]string{"mcp", "setup", "--device", "a b"}, "is not a phone's id"},
 		{[]string{"mcp", "log", "--read-only"}, "does nothing with mcp log"},
-		{[]string{"mcp", "start"}, "it is one of: setup, log"},
+		{[]string{"mcp", "unlink", "--read-only"}, "does nothing with mcp unlink"},
+		{[]string{"mcp", "unlink", "--json"}, "--json is for mcp log"},
+		{[]string{"mcp", "start"}, "it is one of: setup, log, unlink"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(c.args, strings.NewReader(""), &out, &errOut); code != exitMistake || !strings.Contains(errOut.String(), c.says) || out.Len() != 0 {

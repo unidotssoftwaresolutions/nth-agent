@@ -51,7 +51,7 @@ func aSessionIsShownAsATest(t *testing.T) {
 
 	before := ran(p)
 	steps(t, d, nil, `
-A test of com.example.shop, 5 steps:
+A test of com.example.shop, 6 steps:
    3, 5  Type ada@example.com into the Email field
       7  Type a secret into the Password field, then press Enter
  10, 11  Scroll down the list until Item 8 shows
@@ -62,7 +62,7 @@ Step 7 typed a secret, which is never saved: the test needs a saved login there.
 It checks nothing yet.
 Steps 15 and 17 were inside a web page, where these steps cannot find anything again. The steps after that would start on a screen the test never reaches. Record this part with NthCase's Recorder instead, or end before it: give to 14.`)
 	steps(t, d, map[string]any{"to": 14.0}, `
-A test of com.example.shop, 4 steps:
+A test of com.example.shop, 5 steps:
    3, 5  Type ada@example.com into the Email field
       7  Type a secret into the Password field, then press Enter
  10, 11  Scroll down the list until Item 8 shows
@@ -252,7 +252,7 @@ func TestWhatTheTwoKeptSessionsSay(t *testing.T) {
 		want     string
 	}{
 		{"shop", 0, 0, `
-A test of com.example.shop, 6 steps:
+A test of com.example.shop, 7 steps:
   3  Tap the Sign in button
   5  Type ada@example.com into the Email field
   7  Type a secret into the Password field, then press Enter
