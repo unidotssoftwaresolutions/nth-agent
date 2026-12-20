@@ -10,6 +10,7 @@ package teststeps
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -33,7 +34,11 @@ type Step struct {
 
 	Actions []int  `json:"-"` // the numbers of the actions it was made of
 	Into    string `json:"-"` // of typing: the field, in the words of Instruction
-	unique  bool   // Selector names one element without counting
+	// ByPlace: Selector counts the element's place among others named like it, which on another device may be another one's.
+	ByPlace bool `json:"-"`
+	unique  bool // Selector names one element without counting
+	// anchor is the text near the element that Selector finds it by, when others are named like it; anchorAt is that text's own address.
+	anchor, anchorAt string
 }
 
 // Reason is why an action is no step.
@@ -322,8 +327,10 @@ func (m *maker) add(n int, e sessionlog.Entry) {
 		}
 	case "tap", "longpress":
 		s.Selector, s.unique = e.Step.Selector, e.Step.Unique
+		s.anchored(e.Step)
 	case "type":
 		s.Selector, s.unique, s.Value = e.Step.Selector, e.Step.Unique, e.Step.Value
+		s.anchored(e.Step)
 		s.Into = intoOf(s.Instruction, s.Value)
 		s.typed(e.Step.Secret || strings.Contains(s.Value, sessionlog.Hidden))
 		if given, _ := e.Arguments["clear"].(bool); given || !m.joined(s) {
@@ -344,6 +351,14 @@ func (m *maker) add(n int, e sessionlog.Entry) {
 }
 
 const pressEnter = "Press Enter"
+
+// anchored keeps how the step's element is told from others named like it: by a text near it, or only by its place among them.
+func (s *Step) anchored(from *sessionlog.Step) {
+	s.ByPlace = from.ByPlace && !from.Unique
+	if from.Anchor != "" && from.AnchorSelector != "" {
+		s.anchor, s.anchorAt = from.Anchor, from.AnchorSelector
+	}
+}
 
 // typed sets the words of a step that types. A SECRET'S STEP HOLDS NO VALUE, and no name for it.
 func (s *Step) typed(secret bool) {
@@ -373,7 +388,8 @@ func (m *maker) joined(s Step) bool {
 
 // until makes one step of several scrolls the same way before a step on an element: scroll until that element shows. A phone with another
 // screen needs more of them, or fewer. ONLY UP AND DOWN, and only to an element that is known without counting: sideways, a run takes an element
-// for the thing to swipe, and the third of several alike is another one after each scroll.
+// for the thing to swipe, and the third of several alike is another one after each scroll. AN ELEMENT NAMED LIKE OTHERS AND FOUND BY THE TEXT
+// NEAR IT is scrolled to by that text: it shows when its text does, and a run reads where a scroll ends by the forms of an element's own handle.
 func (m *maker) until(s Step) {
 	at := len(m.Steps)
 	if s.Selector == "" || !s.unique || at == 0 {
@@ -392,6 +408,9 @@ func (m *maker) until(s Step) {
 		one.Actions = append(one.Actions, more.Actions...)
 	}
 	one.Selector = s.Selector
+	if s.anchorAt != "" {
+		one.Selector = s.anchorAt
+	}
 	one.Instruction = plain(one.Instruction + " until " + targetOf(s) + " shows")
 	m.Steps = append(m.Steps[:at], one)
 }
@@ -491,16 +510,19 @@ func remade(e sessionlog.Entry) string {
 	if s.Kind == "type" && s.Secret {
 		does = "Type a secret into "
 	}
-	name, noun := nameIn(s.Selector), n.Noun()
+	name, noun, of := nameIn(s.Selector), n.Noun(), ""
+	if s.Anchor != "" { // named like others, and found by the text near it: the words say which
+		of = " of " + TypedWords(s.Anchor)
+	}
 	switch {
 	case name != "" && noun == "":
-		return does + name
+		return does + name + of
 	case name != "":
-		return does + "the " + WithNoun(name, noun)
+		return does + "the " + WithNoun(name, noun) + of
 	case n.IDWords() != "":
-		return does + "the " + WithNoun(n.IDWords(), noun)
+		return does + "the " + WithNoun(n.IDWords(), noun) + of
 	case noun != "":
-		return does + "the " + noun
+		return does + "the " + noun + of
 	case e.Point != nil:
 		return fmt.Sprintf("%sthe screen at %d,%d", does, e.Point.X, e.Point.Y) // as the agent says what it cannot name
 	}
@@ -525,11 +547,26 @@ func nameIn(selector string) string {
 	if name := screen.NameInChain(selector); name != "" {
 		return TypedWords(name)
 	}
+	for _, by := range []*regexp.Regexp{ownInXPath, ownFromParent} { // found by the text near it: its own name is the last part
+		if m := by.FindStringSubmatch(selector); m != nil {
+			return TypedWords(strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(m[1] + m[2]))
+		}
+	}
 	return ""
 }
 
+// The own name of an element found by the text near it, as internal/screen writes such an address: the last step of an XPath by a name, a label,
+// a text or a description, or what UiAutomator's search from a parent looks for by its text or its description.
+var (
+	ownInXPath    = regexp.MustCompile(`^xpath=//\*\[@[\w-]+=(?:"[^"]*"|'[^']*')\](?:/\.\.)+//(?:\*|[\w.]+)\[@(?:name|label|text|content-desc)=(?:"([^"]*)"|'([^']*)')\]$`)
+	ownFromParent = regexp.MustCompile(`^uiautomator=new UiSelector\(\)\.(?:text|description)\("(?:\\.|[^"\\])*"\)\.fromParent\(new UiSelector\(\)\.(?:text|description)\("((?:\\.|[^"\\])*)"\)\)()$`)
+)
+
 // targetOf is what a step is on, in words.
 func targetOf(s Step) string {
+	if s.anchor != "" {
+		return TypedWords(s.anchor)
+	}
 	if name := nameIn(s.Selector); name != "" {
 		return name
 	}

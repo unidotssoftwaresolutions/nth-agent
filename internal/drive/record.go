@@ -61,6 +61,7 @@ func (d *Desk) stepOf(a *deed, kind string) {
 			at = a.before.Tree.AddressAt(a.x, a.y)
 		}
 		a.step.Selector, a.step.Unique, a.step.Addressable = d.address(at)
+		a.step.Anchor, a.step.AnchorSelector, a.step.ByPlace = d.mask(at.Anchor), d.mask(at.AnchorSelector), at.ByPlace
 		a.node = at.Node
 		if at.Node != nil { // the words name the element the address does
 			a.meant = at.Node
@@ -99,19 +100,23 @@ func (d *Desk) named(a *deed, does, noun string) (words string, taken bool) {
 		noun = kind
 	}
 	called, id := d.mask(n.Called()), d.mask(n.IDWords())
+	of := "" // named like others: the words say which, by the text its address finds it by
+	if a.step != nil && a.step.Anchor != "" {
+		of = " of " + clipped(strings.Join(strings.Fields(a.step.Anchor), " "), 60)
+	}
 	switch {
 	case called != "" && noun != "":
-		return does + " the " + teststeps.WithNoun(called, noun), false
+		return does + " the " + teststeps.WithNoun(called, noun) + of, false
 	case called != "":
-		return does + " " + called, false
+		return does + " " + called + of, false
 	case a.said != "":
 		return d.mask(clipped(a.said, 200)), true
 	case id != "":
-		return does + " the " + teststeps.WithNoun(id, noun), false
+		return does + " the " + teststeps.WithNoun(id, noun) + of, false
 	case noun == "field" && a.meant == nil:
 		return does + " the focused field", false
 	case noun != "":
-		return does + " the " + noun, false
+		return does + " the " + noun + of, false
 	}
 	return fmt.Sprintf("%s the screen at %d,%d", does, a.x, a.y), false
 }

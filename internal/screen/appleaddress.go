@@ -25,6 +25,7 @@ import (
 type appled struct {
 	kind, name, label, placeholder string
 	sized                          bool // it has a width and a height, in whole points, as the Recorder reads them
+	parent, end                    int  // the element it stands in (-1 for the first), and the place after the last element inside it
 }
 
 func rawApple(el xml.StartElement) appled {
@@ -141,7 +142,7 @@ func (t *Tree) appleMint(n *Node) Address {
 		if of <= 1 || place == 0 {
 			return Address{Selector: selector, Unique: true, Node: n}
 		}
-		return Address{Selector: selector + "[" + strconv.Itoa(place) + "]", Node: n}
+		return Address{Selector: selector + "[" + strconv.Itoa(place) + "]", Node: n, alike: of, like: func(i int) bool { return yes(t.apple[i]) }, self: n.raw}
 	}
 	switch {
 	case a.name != "":
@@ -149,7 +150,8 @@ func (t *Tree) appleMint(n *Node) Address {
 		if of <= 1 || place == 0 {
 			return Address{Selector: "accessibility-id=" + a.name, Unique: true, Node: n}
 		}
-		return Address{Selector: "classchain=**/*[`name == \"" + chainLiteral(a.name) + "\"`][" + strconv.Itoa(place) + "]", Node: n}
+		return Address{Selector: "classchain=**/*[`name == \"" + chainLiteral(a.name) + "\"`][" + strconv.Itoa(place) + "]", Node: n, alike: of,
+			like: func(i int) bool { return t.apple[i].name == a.name }, self: n.raw}
 	case a.label != "":
 		return numbered("classchain=**/"+a.kind+"[`label == \""+chainLiteral(a.label)+"\"`]", func(o appled) bool { return o.kind == a.kind && o.label == a.label })
 	case a.is(fieldKinds) && a.placeholder != "":
@@ -159,7 +161,7 @@ func (t *Tree) appleMint(n *Node) Address {
 	case a.is(fieldKinds) || a.is(controlKinds):
 		if s := t.appleByKind(n); s != "" {
 			_, of := t.rankOf(n, func(o appled) bool { return o.kind == a.kind })
-			return Address{Selector: s, Unique: of == 1, Node: n}
+			return Address{Selector: s, Unique: of == 1, Node: n, alike: alike(of), like: func(i int) bool { return t.apple[i].kind == a.kind }, self: n.raw}
 		}
 	}
 	return Address{Node: n}

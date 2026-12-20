@@ -103,6 +103,13 @@ type Step struct {
 	// Direction is the way the finger moved, as the Recorder has it. Instruction says which way the person looked, which is the other way.
 	Direction       Finger `json:"direction,omitempty"`
 	ScrollContainer string `json:"scrollContainer,omitempty"`
+	// Anchor: what was touched is named like other elements, and Selector finds it by this text near it, which no other element shows, never by
+	// its place among them. AnchorSelector is that text's own address: a scroll until the element shows scrolls until it shows.
+	Anchor         string `json:"anchor,omitempty"`
+	AnchorSelector string `json:"anchorSelector,omitempty"`
+	// ByPlace: what was touched is named like other elements and nothing near it shows a text of its own, so Selector counts its place among
+	// them, which on another device may be another element's.
+	ByPlace bool `json:"byPlace,omitempty"`
 }
 
 // Finger is the way a finger moves over the screen: up, down, left or right. A finger that moves up brings in what is further down.

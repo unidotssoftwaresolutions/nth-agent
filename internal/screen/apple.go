@@ -54,6 +54,7 @@ func ParseApple(text string, scale float64) (*Tree, error) {
 	var at *Node
 	var keyboards []Box
 	app, depth, skipped := "", 0, 0 // skipped is the depth of what is being left out, 0 when nothing is
+	var open []int                  // the elements not yet closed, as places in tree.apple
 	d := xml.NewDecoder(strings.NewReader(text[from:]))
 	for {
 		token, err := d.Token()
@@ -69,13 +70,18 @@ func ParseApple(text string, scale float64) (*Tree, error) {
 			if depth > maxDepth || len(tree.apple) > maxNodes {
 				return nil, errors.New("the screen holds more than this agent reads")
 			}
+			raw := rawApple(el)
+			raw.parent = -1
+			if len(open) > 0 {
+				raw.parent = open[len(open)-1]
+			}
+			open = append(open, len(tree.apple))
+			tree.apple = append(tree.apple, raw)
 			if skipped > 0 {
-				tree.apple = append(tree.apple, rawApple(el))
 				continue
 			}
 			n, size := readApple(el, scale)
-			n.raw = len(tree.apple)
-			tree.apple = append(tree.apple, rawApple(el))
+			n.raw = open[len(open)-1]
 			if at == nil {
 				app = attr(el, "bundleId")
 			}
@@ -95,6 +101,10 @@ func ParseApple(text string, scale float64) (*Tree, error) {
 			at = n
 		case xml.EndElement:
 			depth--
+			if len(open) > 0 {
+				tree.apple[open[len(open)-1]].end = len(tree.apple)
+				open = open[:len(open)-1]
+			}
 			if skipped > 0 {
 				if depth < skipped {
 					skipped = 0

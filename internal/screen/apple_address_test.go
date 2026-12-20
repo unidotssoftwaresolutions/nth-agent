@@ -25,8 +25,12 @@ func shopPage(t *testing.T, name string) *Tree {
 	return tree
 }
 
-// iosForm says whether an address is one an iPhone's run reads.
+// iosForm says whether an address is one an iPhone's run reads. An XPath reads Apple's attributes, never Android's.
 func iosForm(selector string) bool {
+	if strings.HasPrefix(selector, "xpath=") {
+		return !strings.Contains(selector, "@text=") && !strings.Contains(selector, "@content-desc=") && !strings.Contains(selector, "@resource-id=") &&
+			!strings.Contains(selector, "@class=")
+	}
 	for _, form := range []string{"accessibility-id=", "classchain=", "predicate="} {
 		if strings.HasPrefix(selector, form) {
 			return true
@@ -37,6 +41,8 @@ func iosForm(selector string) bool {
 
 // The five addresses of the design's session, each where it was touched on the screen it was touched on, are the design's to the letter: four
 // as NthCase's Recorder writes them, and a field with no name by what it says while empty.
+// AMENDED (M3 round 6c): the Add of page 6 is found by the text of its row, xpath=//*[@label="Tray 12"]/..//*[@name="Add"]. WAS
+// classchain=**/*[`name == "Add"`][2], its place among the screen's Adds.
 func TestTheRecordedSessionsAddressesAreApples(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("testdata", "ios-shop", "addresses.json"))
 	if err != nil {

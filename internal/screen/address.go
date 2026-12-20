@@ -31,6 +31,19 @@ type Address struct {
 	Selector string // "" when nothing under the action has an address
 	Unique   bool   // the handle named one element before an instance was added
 	Node     *Node  // the element it names
+
+	// Anchor is the text an element named like others is found by instead of its place among them: the one its nearest container shows and no
+	// other element does (anchor.go). AnchorSelector is that text's own address. Both "" for an element found by its own handle.
+	Anchor, AnchorSelector string
+	// ByPlace: others are named like it, nothing near it shows a text of its own, and so it is found by its place among them, which another
+	// screen may give another element.
+	ByPlace bool
+
+	alike int // how many elements share its handle, when its address counts its place among them; 0 when it does not
+	// like says whether the element at a place is one of those alike: on a screen of Apple's a place in Tree.apple, on Android in Tree.Nodes.
+	// self is the place of the one the address counted, which is the element's title when it takes its address from inside it.
+	like func(int) bool
+	self int
 }
 
 // counts is how many elements carry each value.
@@ -210,7 +223,8 @@ func (t *Tree) placed(n *Node, attr, value string) Address {
 	if of <= 1 || place < 0 {
 		return Address{Selector: attr + "=" + value, Unique: true, Node: n}
 	}
-	return Address{Selector: "uiautomator=new UiSelector()." + method + "(" + quoted(value) + ").instance(" + strconv.Itoa(place) + ")", Node: n}
+	return Address{Selector: "uiautomator=new UiSelector()." + method + "(" + quoted(value) + ").instance(" + strconv.Itoa(place) + ")", Node: n, alike: of,
+		like: func(i int) bool { return same(t.Nodes[i]) }, self: n.Index}
 }
 
 // mint is n's whole address: by its own handle, else by the name it takes from inside it, else by its class and its place.
@@ -226,8 +240,8 @@ func (t *Tree) mint(n *Node, c counts) Address {
 	}
 	switch attr, value, _ := strings.Cut(t.handle(n, c), "="); attr {
 	case "":
-	case "uiautomator":
-		return Address{Selector: attr + "=" + value, Unique: true, Node: n}
+	case "uiautomator": // a field by its class and its place, which handle gives only when others are of its class too
+		return t.ofClass(n, Address{Selector: attr + "=" + value, Unique: true, Node: n})
 	default:
 		return t.placed(n, attr, value)
 	}
@@ -236,9 +250,16 @@ func (t *Tree) mint(n *Node, c counts) Address {
 	}
 	if n.actionable() {
 		_, of := t.among(n, func(o *Node) bool { return o.Class == n.Class })
-		return Address{Selector: t.byClass(n), Unique: of == 1, Node: n}
+		return t.ofClass(n, Address{Selector: t.byClass(n), Unique: of == 1, Node: n})
 	}
 	return Address{Node: n}
+}
+
+// ofClass is a, an address by n's class and its place among that class.
+func (t *Tree) ofClass(n *Node, a Address) Address {
+	_, of := t.among(n, func(o *Node) bool { return o.Class == n.Class })
+	a.alike, a.like, a.self = alike(of), func(i int) bool { return t.Nodes[i].Class == n.Class }, n.Index
+	return a
 }
 
 // smallestFirst is every element under the point, the smallest first.
@@ -254,7 +275,7 @@ func (t *Tree) smallestFirst(x, y int) []*Node {
 }
 
 // AddressAt is what a tap at the point means, as the Recorder would keep it.
-func (t *Tree) AddressAt(x, y int) Address { return t.address(t.smallestFirst(x, y)) }
+func (t *Tree) AddressAt(x, y int) Address { return t.anchored(t.address(t.smallestFirst(x, y))) }
 
 // AddressOf is what a tap on n at the point means, for a caller that knows which element it meant: n, or a control inside it that stands
 // under the point and takes the tap. Only when n is nothing that can be touched is it what n stands in.
@@ -274,14 +295,14 @@ func (t *Tree) AddressOf(n *Node, x, y int) Address {
 	}
 	if n.actionable() {
 		if a := t.address(in); a.Selector != "" {
-			return a
+			return t.anchored(a)
 		}
 	}
-	return t.address(all)
+	return t.anchored(t.address(all))
 }
 
 // FieldAddress is the address of a field that was typed into: its own, and never that of something over or around it.
-func (t *Tree) FieldAddress(n *Node) Address { return t.mint(n, t.count()) }
+func (t *Tree) FieldAddress(n *Node) Address { return t.anchored(t.mint(n, t.count())) }
 
 // address is what a touch on these elements, the smallest first, is a touch on.
 func (t *Tree) address(under []*Node) Address {

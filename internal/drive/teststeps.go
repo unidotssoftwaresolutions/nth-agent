@@ -89,7 +89,7 @@ func testWords(t teststeps.Test) string {
 	}
 
 	var numbers, words []string
-	var logins []int
+	var logins, placed []int
 	for i, s := range t.Steps {
 		if i > 0 && s.Kind == "enter" && t.Steps[i-1].Kind == "type" && slices.Contains(t.Steps[i-1].Actions, s.Actions[0]) {
 			words[len(words)-1] += ", then press Enter" // typed and entered in one action, which has one number
@@ -97,6 +97,9 @@ func testWords(t teststeps.Test) string {
 		}
 		if s.NeedsLogin {
 			logins = append(logins, s.Actions...)
+		}
+		if s.ByPlace {
+			placed = append(placed, s.Actions...)
 		}
 		numbers, words = append(numbers, commas(s.Actions)), append(words, stepWords(s))
 	}
@@ -116,6 +119,9 @@ func testWords(t teststeps.Test) string {
 		step, _ := stepsWords(logins)
 		lines = append(lines, step+" typed a secret, which is never saved: the test needs a saved login there.")
 	}
+	if len(placed) > 0 {
+		lines = append(lines, byPlaceWords(placed, orElse(t.Noun, "phone")))
+	}
 	const checksNothing = "It checks nothing yet."
 	holes := t.Holes()
 	switch {
@@ -127,6 +133,17 @@ func testWords(t teststeps.Test) string {
 		lines = append(lines, checksNothing+" Give save_test a text the screen should show.")
 	}
 	return strings.Join(lines, "\n")
+}
+
+// byPlaceWords says which steps find what they touch only by its place among others named like it, and what makes such a step sure.
+func byPlaceWords(numbers []int, noun string) string {
+	step, _ := stepsWords(numbers)
+	if len(numbers) == 1 {
+		return step + " finds what it touches only by its place among others like it, so on another " + noun +
+			" it may touch another one: give that element a name of its own in the app."
+	}
+	return step + " find what they touch only by its place among others like it, so on another " + noun +
+		" they may touch other ones: give those elements names of their own in the app."
 }
 
 const notOpened = "The app was not opened before these steps, and a test begins by opening it. Stop the app, open it, do the steps again, then ask again."

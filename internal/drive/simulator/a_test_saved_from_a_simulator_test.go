@@ -107,19 +107,21 @@ func recordedSaying(t *testing.T, says func(call int) string) (*talk, *aMac, *sa
 // password is what the session typed as a secret.
 const password = "Tr0ub4dor&3-secret"
 
+// AMENDED (M3 round 6c): the Add is found as Tray 12's, by the text of its row, and the two scrolls before it are one, until Tray 12 shows.
+// WAS nine steps: two scrolls, then "Tap the Add button" at classchain=**/*[`name == "Add"`][2], the second "Add" of the screen, which on
+// another screen, or after scrolls that stop elsewhere, is another tray's.
 func TestTheRecordedSessionIsATestOfNineStepsInApplesForm(t *testing.T) {
 	timed(t, "", func(t *testing.T) {
 		ai, _, _ := recorded(t)
-		ai.is("test_steps", nil, `A test of com.example.shop-demo, 9 steps:
-  3  Tap the Tell me when it ships button
-  7  Type ayşe@example.com into the Email field
-  9  Tap the Gift card code field
- 11  Type a secret into the Password field
- 12  Press Enter
- 14  Scroll down the list
- 16  Scroll down the list
- 18  Tap the Add button
- 19  Go back
+		ai.is("test_steps", nil, `A test of com.example.shop-demo, 8 steps:
+      3  Tap the Tell me when it ships button
+      7  Type ayşe@example.com into the Email field
+      9  Tap the Gift card code field
+     11  Type a secret into the Password field
+     12  Press Enter
+ 14, 16  Scroll down the list until Tray 12 shows
+     18  Tap the Add button of Tray 12
+     19  Go back
 Left out: 5, a tap on a question of iOS's own, which a test is not asked; 20, Home.
 Step 11 typed a secret, which is never saved: the test needs a saved login there.
 It checks nothing yet. Give save_test a text the screen should show.`)
@@ -134,8 +136,9 @@ It checks nothing yet. Give save_test a text the screen should show.`)
 		if err := json.Unmarshal(b, &design); err != nil {
 			t.Fatal(err)
 		}
+		design.Steps = byItsRow(t, design.Steps)
 		got := teststeps.Of(ai.log, 0, 0)
-		if len(got.Steps) != 9 || len(design.Steps) != 9 {
+		if len(got.Steps) != 8 || len(design.Steps) != 8 {
 			t.Fatalf("%d steps, the design %d", len(got.Steps), len(design.Steps))
 		}
 		for i, g := range got.Steps {
@@ -154,7 +157,7 @@ It checks nothing yet. Give save_test a text the screen should show.`)
 				t.Errorf("step %d:\n%s\nthe design's\n%s", i+1, gj, dj)
 			}
 			for _, address := range []string{g.Selector, g.ScrollContainer} {
-				if address != "" && !slices.ContainsFunc([]string{"accessibility-id=", "classchain=", "predicate="}, func(form string) bool { return strings.HasPrefix(address, form) }) {
+				if address != "" && !slices.ContainsFunc([]string{"accessibility-id=", "classchain=", "predicate=", "xpath=//*[@label="}, func(form string) bool { return strings.HasPrefix(address, form) }) {
 					t.Errorf("step %d is addressed in Android's form: %s", i+1, address)
 				}
 			}
@@ -162,8 +165,28 @@ It checks nothing yet. Give save_test a text the screen should show.`)
 	})
 }
 
+// byItsRow is the design's nine steps as this agent makes them since M3 round 6c: the Add of a tray found by the text of its row, and the scrolls
+// before it one scroll until that text shows.
+func byItsRow(t *testing.T, design []teststeps.Step) []teststeps.Step {
+	t.Helper()
+	if len(design) != 9 || design[5].Kind != "scroll" || design[6].Kind != "scroll" || design[7].Selector != "classchain=**/*[`name == \"Add\"`][2]" {
+		t.Fatalf("the design's steps are not the nine they were: %+v", design)
+	}
+	until := design[5]
+	until.Instruction, until.Selector = "Scroll down the list until Tray 12 shows", "accessibility-id=Tray 12"
+	tap := design[7]
+	tap.Instruction, tap.Selector = "Tap the Add button of Tray 12", `xpath=//*[@label="Tray 12"]/..//*[@name="Add"]`
+	steps := append(append(slices.Clone(design[:5]), until, tap), design[8])
+	for i := range steps {
+		steps[i].Order = i + 1
+	}
+	return steps
+}
+
 // save_test sends what NthCase's save door takes of an iOS app: the platform "iOS", the bundle id as
 // the simulator gave it, hyphen and all, and the steps in Apple's form. The secret is a saved login's name.
+// AMENDED (M3 round 6c): 8 steps, the Add found by its row's text and scrolled to by it. WAS 9, with the Add at
+// classchain=**/*[`name == "Add"`][2].
 func TestASavedTestOfASimulatorIsAnIOSAppsTest(t *testing.T) {
 	timed(t, "", func(t *testing.T) {
 		ai, _, saves := recorded(t)
@@ -177,13 +200,15 @@ The build on this simulator stays on this Mac, and NthCase runs the test with on
 		ai.is("save_test", args, `Connected to Acme. Saved "Add a tray": 9 steps, 1 check. Open it to run it: https://nthcase.com/scenarios/1`)
 
 		sent := saves.sent[0]
-		if sent.Platform != "iOS" || sent.PackageID != "com.example.shop-demo" || sent.AppID != "" || len(sent.Steps) != 9 {
+		if sent.Platform != "iOS" || sent.PackageID != "com.example.shop-demo" || sent.AppID != "" || len(sent.Steps) != 8 {
 			t.Fatalf("sent %+v", sent)
 		}
 		body, _ := json.Marshal(sent)
 		for _, want := range []string{`"packageId":"com.example.shop-demo"`, `"platform":"iOS"`,
 			`"selector":"classchain=**/XCUIElementTypeTextField[` + "`" + `placeholderValue == \"Gift card code\"` + "`" + `]"`,
-			`"scrollContainer":"accessibility-id=shop_list"`, `"selector":"classchain=**/*[` + "`" + `name == \"Add\"` + "`" + `][2]"`,
+			`"scrollContainer":"accessibility-id=shop_list"`, `"selector":"accessibility-id=Tray 12"`,
+			`"instruction":"Scroll down the list until Tray 12 shows"`, `"selector":"xpath=//*[@label=\"Tray 12\"]/..//*[@name=\"Add\"]"`,
+			`"instruction":"Tap the Add button of Tray 12"`,
 			`"value":"{{secret:Login.password}}"`, `"instruction":"Type a saved login into the Password field"`} {
 			if !strings.Contains(string(body), want) {
 				t.Errorf("the save holds no %s:\n%s", want, body)
@@ -261,17 +286,17 @@ The build on this simulator stays on this Mac, and NthCase runs the test with on
 
 // AN AI TOOL THAT SAYS THE AGENT'S OWN SENTENCES, word for word, has the same test as one that says nothing, or other words: the Gift card code
 // field and back above all, which the live pass lost. Where the agent took the AI tool's words, its log says so.
+// AMENDED (M3 round 6c): the Add is Tray 12's and the scrolls are one, as in TestTheRecordedSessionIsATestOfNineStepsInApplesForm.
 func TestTheWordsAreTheSameWhateverTheAIToolSays(t *testing.T) {
-	const want = `A test of com.example.shop-demo, 9 steps:
-  3  Tap the Tell me when it ships button
-  7  Type ayşe@example.com into the Email field
-  9  Tap the Gift card code field
- 11  Type a secret into the Password field
- 12  Press Enter
- 14  Scroll down the list
- 16  Scroll down the list
- 18  Tap the Add button
- 19  Go back
+	const want = `A test of com.example.shop-demo, 8 steps:
+      3  Tap the Tell me when it ships button
+      7  Type ayşe@example.com into the Email field
+      9  Tap the Gift card code field
+     11  Type a secret into the Password field
+     12  Press Enter
+ 14, 16  Scroll down the list until Tray 12 shows
+     18  Tap the Add button of Tray 12
+     19  Go back
 Left out: 5, a tap on a question of iOS's own, which a test is not asked; 20, Home.
 Step 11 typed a secret, which is never saved: the test needs a saved login there.
 It checks nothing yet. Give save_test a text the screen should show.`

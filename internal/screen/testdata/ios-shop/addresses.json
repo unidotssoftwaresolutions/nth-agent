@@ -32,6 +32,6 @@
   "x": 342,
   "y": 193,
   "kind": "tap",
-  "selector": "classchain=**/*[`name == \"Add\"`][2]"
+  "selector": "xpath=//*[@label=\"Tray 12\"]/..//*[@name=\"Add\"]"
  }
 ]
