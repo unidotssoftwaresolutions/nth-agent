@@ -64,6 +64,10 @@ var licenceTexts = map[string]string{
 	"d01c6d371866b3c7a1a7e20994d88d2ce83f22974ec6d3596a6125b44495813d": "MIT",                                 // go.mozilla.org/pkcs7
 	"20d9b7d9372369484ecadae229d3e3efee8029b259e11c9a1b07d2e0a3c82e39": "BSD-2-Clause-Views and BSD-3-Clause", // howett.net/plist
 	"05c9cf1167d0584c9192f73a550a2089547e8366114da257f51279ec6a3fc568": "BSD-3-Clause",                        // software.sslmate.com/src/go-pkcs12
+	// WebDriverAgent 13.2.0 and two of the libraries inside it, carried as source in internal/simhelper/WebDriverAgent.
+	"d9910c6ba5e4c29ae415ee3ce875c9e18a60d8bc4d7fe2c2d104db2a718b1bb4": "BSD-3-Clause",
+	"b41d37dda88e5499f07552d9d7cd6fbd1cdc21f9def21cd8a94981eace2a1ecf": "BSD (Deusty)",
+	"776857c2e8ded00a7958a153d63083ec04b6d5294d67d993e13dac950165af56": "MIT",
 }
 
 // isLicenceFile: a file that carries a licence or a notice — LICENSE, LICENCE, COPYING, COPYRIGHT, NOTICE, PATENTS, with
@@ -308,7 +312,8 @@ func readLicence(t *testing.T, path, label string, unnamed *[]string) licenceFil
 	return licenceFile{label: label, text: text, licence: name}
 }
 
-// theCodeThatIsNotAModule is Go, with internal/zstd beside it, and mitmproxy's one function — each read from this tree, and
+// theCodeThatIsNotAModule is Go, with internal/zstd beside it, mitmproxy's one function, and WebDriverAgent's source, which is
+// in this repository whether or not a program links it yet — each read from this tree, and
 // each held to still being here: an entry for code that is no longer linked is a stale entry like any other.
 func theCodeThatIsNotAModule(t *testing.T, set linked, version string, unnamed *[]string) []entry {
 	t.Helper()
@@ -326,6 +331,7 @@ func theCodeThatIsNotAModule(t *testing.T, set linked, version string, unnamed *
 		t.Fatal("internal/netcap/decode.go no longer carries isMostlyBinary as mitmproxy's is_mostly_bin — the mitmproxy entry " +
 			"describes code that is not there; remove it, and internal/netcap/LICENSE.mitmproxy with it")
 	}
+	carried := filepath.Join("internal", "simhelper", "WebDriverAgent")
 	return []entry{
 		{
 			heading: "Go: the standard library and runtime (" + version + "), and internal/zstd",
@@ -344,6 +350,19 @@ func theCodeThatIsNotAModule(t *testing.T, set linked, version string, unnamed *
 				"mitmproxy's strutils.is_mostly_bin, and mitmproxy's licence travels with it.\n",
 			files: []licenceFile{
 				readLicence(t, filepath.Join("internal", "netcap", "LICENSE.mitmproxy"), "LICENSE", unnamed),
+			},
+		},
+		{
+			heading: "WebDriverAgent 13.2.0, as source, in internal/simhelper",
+			short:   "WebDriverAgent 13.2.0, as source, in internal/simhelper",
+			about: "The small helper app for iOS simulators is built from this source on the Mac that uses it, and is never shipped\n" +
+				"built. The source is https://github.com/appium/WebDriverAgent at v13.2.0, changed as the CHANGES.md beside it says.\n" +
+				"It carries CocoaHTTPServer and RoutingHTTPServer, whose licences follow its own, and CocoaAsyncSocket, which says at\n" +
+				"the top of each of its files that it is in the public domain (https://github.com/robbiehanson/CocoaAsyncSocket).\n",
+			files: []licenceFile{
+				readLicence(t, filepath.Join(carried, "LICENSE"), "LICENSE", unnamed),
+				readLicence(t, filepath.Join(carried, "WebDriverAgentLib", "Vendor", "CocoaHTTPServer", "LICENSE"), "CocoaHTTPServer/LICENSE", unnamed),
+				readLicence(t, filepath.Join(carried, "WebDriverAgentLib", "Vendor", "RoutingHTTPServer", "LICENSE"), "RoutingHTTPServer/LICENSE", unnamed),
 			},
 		},
 	}

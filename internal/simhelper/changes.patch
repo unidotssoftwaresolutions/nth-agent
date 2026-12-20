@@ -1,0 +1,107 @@
+diff --git a/WebDriverAgent.xcodeproj/xcshareddata/xcschemes/WebDriverAgentRunner.xcscheme b/WebDriverAgent.xcodeproj/xcshareddata/xcschemes/WebDriverAgentRunner.xcscheme
+index 1578297..da77fd5 100644
+--- a/WebDriverAgent.xcodeproj/xcshareddata/xcschemes/WebDriverAgentRunner.xcscheme
++++ b/WebDriverAgent.xcodeproj/xcshareddata/xcschemes/WebDriverAgentRunner.xcscheme
+@@ -5,24 +5,6 @@
+    <BuildAction
+       parallelizeBuildables = "YES"
+       buildImplicitDependencies = "YES">
+-      <PostActions>
+-         <ExecutionAction
+-            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+-            <ActionContent
+-               title = "Embed app icon into Runner.app"
+-               scriptText = "&quot;${SRCROOT}/Scripts/embed-runner-icon.sh&quot;&#10;">
+-               <EnvironmentBuildable>
+-                  <BuildableReference
+-                     BuildableIdentifier = "primary"
+-                     BlueprintIdentifier = "EEF988291C486603005CA669"
+-                     BuildableName = "WebDriverAgentRunner.xctest"
+-                     BlueprintName = "WebDriverAgentRunner"
+-                     ReferencedContainer = "container:WebDriverAgent.xcodeproj">
+-                  </BuildableReference>
+-               </EnvironmentBuildable>
+-            </ActionContent>
+-         </ExecutionAction>
+-      </PostActions>
+       <BuildActionEntries>
+          <BuildActionEntry
+             buildForTesting = "YES"
+diff --git a/WebDriverAgentLib/Routing/FBWebServer.m b/WebDriverAgentLib/Routing/FBWebServer.m
+index 29a2e16..921df12 100644
+--- a/WebDriverAgentLib/Routing/FBWebServer.m
++++ b/WebDriverAgentLib/Routing/FBWebServer.m
+@@ -8,8 +8,11 @@
+ 
+ #import "FBWebServer.h"
+ 
++#import <CommonCrypto/CommonDigest.h>
++
+ #import "RoutingConnection.h"
+ #import "RoutingHTTPServer.h"
++#import "HTTPMessage.h"
+ 
+ #import "FBCommandHandler.h"
+ #import "FBErrorBuilder.h"
+@@ -33,6 +36,22 @@ static NSString *const FBServerURLEndMarker = @"<-ServerURLHere";
+ 
+ @implementation FBHTTPConnection
+ 
++/** nth-agent: only a request that carries this start's key is answered; with none set, none is. iOS logs the environment, so it holds the key's SHA-256. */
++- (NSObject<HTTPResponse> *)httpResponseForMethod:(NSString *)method URI:(NSString *)path
++{
++  NSData *key = [[request headerField:@"X-Nth-Agent-Key"] dataUsingEncoding:NSUTF8StringEncoding];
++  unsigned char sum[CC_SHA256_DIGEST_LENGTH];
++  CC_SHA256(key.bytes, (CC_LONG)key.length, sum);
++  NSMutableString *given = [NSMutableString string];
++  for (NSUInteger i = 0; i < sizeof(sum); i++) {
++    [given appendFormat:@"%02x", sum[i]];
++  }
++  if (key.length == 0 || ![given isEqualToString:NSProcessInfo.processInfo.environment[@"NTH_AGENT_KEY_SHA256"] ?: @""]) {
++    return nil;
++  }
++  return [super httpResponseForMethod:method URI:path];
++}
++
+ - (void)handleResourceNotFound
+ {
+   [FBLogger logFmt:@"Received request for %@ which we do not handle", self.requestURI];
+@@ -77,7 +96,7 @@ static NSString *const FBServerURLEndMarker = @"<-ServerURLHere";
+   [FBLogger logFmt:@"Built at %s %s", __DATE__, __TIME__];
+   self.exceptionHandler = [FBExceptionHandler new];
+   [self startHTTPServer];
+-  [self initScreenshotsBroadcaster];
++  // nth-agent: the picture stream is never started; it listens on every network interface and asks for no key
+ 
+   self.keepAlive = YES;
+   NSRunLoop *runLoop = [NSRunLoop mainRunLoop];
+@@ -90,15 +109,14 @@ static NSString *const FBServerURLEndMarker = @"<-ServerURLHere";
+   self.server = [[RoutingHTTPServer alloc] init];
+   [self.server setRouteQueue:dispatch_get_main_queue()];
+   [self.server setDefaultHeader:@"Server" value:@"WebDriverAgent/1.0"];
+-  [self.server setDefaultHeader:@"Access-Control-Allow-Origin" value:@"*"];
+-  [self.server setDefaultHeader:@"Access-Control-Allow-Headers" value:@"Content-Type, X-Requested-With"];
++  // nth-agent: no Access-Control header, so a browser lets no web page read an answer
+   [self.server setConnectionClass:[FBHTTPConnection self]];
+ 
+   [self registerRouteHandlers:[self.class collectCommandHandlerClasses]];
+   [self registerServerKeyRouteHandlers];
+ 
+   NSRange serverPortRange = FBConfiguration.bindingPortRange;
+-  NSString *bindingIP = FBConfiguration.bindingIPAddress;
++  NSString *bindingIP = @"127.0.0.1"; // nth-agent: this device alone, whatever USE_IP says
+   if (bindingIP != nil) {
+     [self.server setInterface:bindingIP];
+     [FBLogger logFmt:@"Using custom binding IP address: %@", bindingIP];
+@@ -268,7 +286,10 @@ static NSString *const FBServerURLEndMarker = @"<-ServerURLHere";
+       return;
+     }
+     [response respondWithString:@"Shutting down"];
+-    [strongSelf.delegate webServerDidRequestShutdown:strongSelf];
++    // nth-agent: the answer is still being written on another queue, which uses the server this frees; stopping at once crashed
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
++      [strongSelf.delegate webServerDidRequestShutdown:strongSelf];
++    });
+   }];
+ 
+   [self registerRouteHandlers:@[FBUnknownCommands.class]];

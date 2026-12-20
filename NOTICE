@@ -9,6 +9,11 @@ It includes software developed by others, under their own licences:
     patent grant.
   - is_mostly_bin, ported from mitmproxy 12.2.3 into internal/netcap,
     Copyright (c) 2013, Aldo Cortesi — MIT.
+  - WebDriverAgent 13.2.0, as source, in internal/simhelper,
+    Copyright (c) 2015-present, Facebook, Inc. — BSD-3-Clause, with
+    CocoaHTTPServer, Copyright (c) 2011, Deusty, LLC — BSD, RoutingHTTPServer,
+    Copyright (c) 2011 Matt Stevens — MIT, and CocoaAsyncSocket, which is in the
+    public domain.
   - The Go modules listed in THIRD_PARTY_NOTICES.txt, whose full licence texts
     are reproduced there and printed by the agent's `notices` command.
 

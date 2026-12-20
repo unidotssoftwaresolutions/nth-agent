@@ -42,6 +42,11 @@ var (
 	inventedHomes  = map[string]bool{"ada": true, "x": true}
 	inventedTemp   = "/var/folders/zz/zyxwvutsrqponmlkjihgfedcb0000gn"
 	inventedPerson = "Ada"
+	// An example path in a comment of CocoaHTTPServer, by its author. The file is upstream's, byte for byte, and is held to
+	// that (internal/simhelper), so the name stays in that one file and is allowed in no other.
+	upstreamsHomes = map[string]string{
+		"internal/simhelper/WebDriverAgent/WebDriverAgentLib/Vendor/CocoaHTTPServer/HTTPConnection.m": "robbie",
+	}
 )
 
 var (
@@ -129,7 +134,7 @@ func TestNoPersonalOrCustomerValueComesBack(t *testing.T) {
 		}
 		shape(emailShape, func(m []string) bool { return exampleDomains.MatchString(m[1]) },
 			"an e-mail address outside the domains reserved for examples and the company's own")
-		shape(homeShape, func(m []string) bool { return inventedHomes[m[1]] }, "a home directory with a real-looking account name")
+		shape(homeShape, func(m []string) bool { return inventedHomes[m[1]] || upstreamsHomes[f.path] == m[1] }, "a home directory with a real-looking account name")
 		shape(tempShape, func(m []string) bool { return m[0] == inventedTemp }, "a machine's own temporary directory")
 		shape(udidShape, func(m []string) bool { return inventedUdids[strings.ToLower(m[0])] },
 			"an iPhone UDID that is not one of the invented ones named in this seal")
@@ -172,7 +177,7 @@ var hashesWithAReason = map[string]struct {
 	why   string
 }{
 	"a_tree_anyone_can_read_test.go":                  {1, "the sum of the Apache License 2.0 as the ASF publishes it"},
-	"notices_test.go":                                 {15, "the sum of each published licence text the notices are made from"},
+	"notices_test.go":                                 {18, "the sum of each published licence text the notices are made from"},
 	"internal/wda/testdata/wda-ports.tsv":             {1, "the sum of the invented rows printed under it, in the same file"},
 	"internal/allowed/a_build_it_has_counted_test.go": {1, "an invented build key, the same in each fixture that needs one"},
 	"internal/builds/fetch_test.go":                   {2, "an invented build key, the same in each fixture that needs one"},
@@ -210,8 +215,8 @@ func TestNoFileHoldsTheHashOfAValue(t *testing.T) {
 var reportName = regexp.MustCompile(`\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+){2,}\b`)
 
 // notAReport are names of that shape that are not documents: environment variables and build settings, which a reader
-// sets or reads; and the name Android 12 and 13 print for a phone's status bar, which internal/drive looks for.
-var notAReport = regexp.MustCompile(`^(?:NTH_AGENT_[A-Z_]+|THIRD_PARTY_NOTICES|ANDROID_[A-Z_]+|ADB_[A-Z_]+|APPIUM_[A-Z_]+|GITHUB_[A-Z_]+|NODE_AUTH_TOKEN|NPM_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_IDENTITY|DEVELOPMENT_TEAM|ACTIONS_[A-Z_]+|RUNNER_[A-Z_]+|ITYPE_STATUS_BAR)$`)
+// sets or reads, those of Xcode and simctl among them; and the name Android 12 and 13 print for a phone's status bar, which internal/drive looks for.
+var notAReport = regexp.MustCompile(`^(?:NTH_AGENT_[A-Z_]+|THIRD_PARTY_NOTICES|ANDROID_[A-Z_]+|ADB_[A-Z_]+|APPIUM_[A-Z_]+|GITHUB_[A-Z_]+|NODE_AUTH_TOKEN|NPM_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_IDENTITY|DEVELOPMENT_TEAM|ACTIONS_[A-Z_]+|RUNNER_[A-Z_]+|ITYPE_STATUS_BAR|CODE_SIGNING_ALLOWED|IPHONEOS_DEPLOYMENT_TARGET|RUN_CLANG_STATIC_ANALYZER|COMPILER_INDEX_STORE_ENABLE|SIMCTL_CHILD_[A-Z0-9_]+)$`)
 
 var pointerRules = []struct {
 	rx   *regexp.Regexp
