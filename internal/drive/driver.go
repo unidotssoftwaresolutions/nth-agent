@@ -63,6 +63,9 @@ type Words struct {
 	// Late is what is said of a device that answered too late, with %s for its name; Held, of one another program holds, with %s for its
 	// name and then for the command that may hold it. "" keeps the sentences every platform had first.
 	Late, Held string
+	// Saved is said once, after the first test of an app on this platform's device is saved: what NthCase needs to run it that this agent does
+	// not send. "" says nothing.
+	Saved string
 	Kind
 }
 
@@ -152,6 +155,9 @@ type Look struct {
 	App      string // the app in front
 	Activity string // which of its screens, when the platform names them
 	Owner    string // the app the window in front belongs to, which the elements may say otherwise
+	// Question is a question of the system's own that stands in front of the app, as the platform tells it: by the process that owns such
+	// questions, never by its words. A platform whose questions are told by their own app (teststeps.AsksPermission) leaves it false.
+	Question bool
 	Tree     *screen.Tree
 	Why      error // why there is no Tree, when it was asked for and could not be read
 

@@ -60,7 +60,21 @@ func (d *Desk) test(from, to int) teststeps.Test {
 		}
 		session[i].Step = &s
 	}
-	return teststeps.Of(session, from, to)
+	t := teststeps.Of(session, from, to)
+	if on := d.driverOf(t.Platform); on != nil {
+		t.Noun = on.Words().Noun
+	}
+	return t
+}
+
+// driverOf is the platform of that name, the Desk's own when none has it.
+func (d *Desk) driverOf(platform string) Driver {
+	for _, one := range append([]Driver{d.Driver}, d.Also...) {
+		if one != nil && one.Platform() == platform {
+			return one
+		}
+	}
+	return d.Driver
 }
 
 // testWords is a test in words: its steps under their numbers, what is left out, and one thing to do next.
@@ -144,7 +158,7 @@ func leftOutWords(t teststeps.Test) []string {
 	numbers := map[string][]int{}
 	several := map[string]string{}
 	for _, l := range left {
-		one, more := leftWords(l, t.Platform)
+		one, more := leftWords(l, t.Platform, orElse(t.Noun, "phone"))
 		if numbers[one] == nil {
 			order = append(order, one)
 		}
@@ -165,7 +179,7 @@ func leftOutWords(t teststeps.Test) []string {
 }
 
 // leftWords is why an action is no step, said of one and of several.
-func leftWords(l teststeps.LeftOut, platform string) (one, several string) {
+func leftWords(l teststeps.LeftOut, platform, noun string) (one, several string) {
 	deed := deeds[l.Tool]
 	if deed[0] == "" {
 		deed = [2]string{"a call of " + l.Tool, "calls of " + l.Tool}
@@ -180,7 +194,7 @@ func leftWords(l teststeps.LeftOut, platform string) (one, several string) {
 	case teststeps.DeadEnter:
 		return same("Enter, which changed nothing")
 	case teststeps.OtherPhone:
-		return of("on another phone")
+		return of("on another " + noun)
 	case teststeps.OtherApp:
 		return of("in " + l.App)
 	case teststeps.OpenedOther:
@@ -195,6 +209,8 @@ func leftWords(l teststeps.LeftOut, platform string) (one, several string) {
 		return same("Recents")
 	case teststeps.Permission:
 		return of("on " + orElse(platform, "the phone") + "'s question for a permission, which a test is not asked")
+	case teststeps.Question:
+		return of("on a question of " + orElse(platform, "the system") + "'s own, which a test is not asked")
 	case teststeps.WebPage:
 		return of("inside a web page")
 	case teststeps.NoName:
@@ -203,7 +219,7 @@ func leftWords(l teststeps.LeftOut, platform string) (one, several string) {
 		return of("that came before from")
 	}
 	if l.Tool == "press" {
-		return same("waking the phone")
+		return same("waking the " + noun)
 	}
 	return deed[0], deed[1]
 }

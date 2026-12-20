@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/teststeps"
 )
 
 // ── LINKING: A LINK AND A SHORT CODE ─────────────────────────────────────────────────────────────────────────────────
@@ -35,7 +37,7 @@ var (
 )
 
 // begin asks for a code, and says the words with it and the link in them. The link carries the app behind a #, which a browser keeps to itself
-// until the person presses Connect.
+// until the person presses Connect. app is what follows the #: appOf's.
 func (a *Account) begin(ctx context.Context, app string, say func(code, page string) string) error {
 	a.asking, a.news = nil, ""
 	got, t, err := a.form(ctx, "/oauth/device_authorization", url.Values{"scope": {"tests.save"}})
@@ -50,7 +52,20 @@ func (a *Account) begin(ctx context.Context, app string, say func(code, page str
 	if a.asking.every == 0 {
 		a.asking.every = 5 * time.Second
 	}
-	return trouble{words: say(t.UserCode, t.VerificationURI+"#app="+url.QueryEscape(app)), waits: true}
+	return trouble{words: say(t.UserCode, t.VerificationURI+"#"+app), waits: true}
+}
+
+// unnamed is the platform a link means when it names none, as every link of an agent before it could name one does.
+const unnamed = "Android"
+
+// appOf is what a link says of the test's app after its #: the app's id, and its platform unless that is the one a link means without it.
+// NthCase's page refuses an empty or unknown platform, so one is never sent empty.
+func appOf(test teststeps.Save) string {
+	words := "app=" + url.QueryEscape(test.PackageID)
+	if p := strings.ToLower(strings.TrimSpace(test.Platform)); p != "" && !strings.EqualFold(p, unnamed) {
+		words += "&platform=" + url.QueryEscape(p)
+	}
+	return words
 }
 
 // The sentences with a link in them.

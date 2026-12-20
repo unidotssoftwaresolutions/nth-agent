@@ -1,0 +1,62 @@
+{
+ "app": "com.example.shop-demo",
+ "steps": [
+  {
+   "order": 1,
+   "instruction": "Tap the Tell me when it ships button",
+   "kind": "tap",
+   "selector": "accessibility-id=Tell me when it ships"
+  },
+  {
+   "order": 2,
+   "instruction": "Type ayşe@example.com into the Email field",
+   "kind": "type",
+   "selector": "accessibility-id=signin_email",
+   "value": "ayşe@example.com"
+  },
+  {
+   "order": 3,
+   "instruction": "Tap the Gift card code field",
+   "kind": "tap",
+   "selector": "classchain=**/XCUIElementTypeTextField[`placeholderValue == \"Gift card code\"`]"
+  },
+  {
+   "order": 4,
+   "instruction": "Type a secret into the Password field",
+   "kind": "type",
+   "selector": "accessibility-id=signin_password",
+   "value": "{{secret:Login.password}}",
+   "needsLogin": true
+  },
+  {
+   "order": 5,
+   "instruction": "Press Enter",
+   "kind": "enter"
+  },
+  {
+   "order": 6,
+   "instruction": "Scroll down the list",
+   "kind": "scroll",
+   "direction": "down",
+   "scrollContainer": "accessibility-id=shop_list"
+  },
+  {
+   "order": 7,
+   "instruction": "Scroll down the list",
+   "kind": "scroll",
+   "direction": "down",
+   "scrollContainer": "accessibility-id=shop_list"
+  },
+  {
+   "order": 8,
+   "instruction": "Tap the Add button",
+   "kind": "tap",
+   "selector": "classchain=**/*[`name == \"Add\"`][2]"
+  },
+  {
+   "order": 9,
+   "instruction": "Press Back",
+   "kind": "back"
+  }
+ ]
+}

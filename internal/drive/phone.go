@@ -50,6 +50,8 @@ type Desk struct {
 	logSaid  bool
 	installs []*installing      // installs under way, and those that ended and nobody was told of (install.go)
 	done     []sessionlog.Entry // what was done in this session, as the log has it: an action's number is its place here, from 1
+	// toldSaved is the apps whose platform's Words.Saved was said already
+	toldSaved map[string]bool
 }
 
 // letGoAfter is LetGoAfter's default: long enough for an AI tool to think, short enough that `connect` gets the phone back.
@@ -254,15 +256,26 @@ func (d *Desk) keep(p *phone) {
 		p.idle.Stop()
 	}
 	var timer *time.Timer
-	timer = time.AfterFunc(after, func() {
-		d.mu.Lock()
+	var ended func()
+	ended = func() {
+		// THE TIMER NEVER WAITS FOR A CALL. One that holds the Desk may wait a long while, for an install say, and a timer that waited on it
+		// would be a goroutine that nothing can count as asleep (a test's clock then stands still). So it looks again a little later: a call
+		// that used p began its idle time again meanwhile, and this finds a new one; after any other, p is given back as it would have been.
+		if !d.mu.TryLock() {
+			time.AfterFunc(busyAgain, ended)
+			return
+		}
 		defer d.mu.Unlock()
 		if d.phones[p.ID] == p && p.idle == timer {
 			d.letGo(p)
 		}
-	})
+	}
+	timer = time.AfterFunc(after, ended)
 	p.idle = timer
 }
+
+// busyAgain is how soon an idle time that ended during a call looks again.
+const busyAgain = time.Second
 
 func (d *Desk) letGo(p *phone) {
 	if p.idle != nil {

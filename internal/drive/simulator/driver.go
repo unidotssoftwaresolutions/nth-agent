@@ -76,13 +76,16 @@ const (
 	// late and held are shorter than the sentences Android keeps word for word: one fact, and one step.
 	late = "%s took too long to answer, and may have done what was asked. Call screen to see before doing it again."
 	held = "%s is in use by %s or another AI tool. Use another simulator, or ask the person to close that one."
+	// onlyHere is said once a test of an app on a simulator is saved: the moment the person can run it, and the first moment it matters.
+	onlyHere = "The build on this simulator stays on this Mac, and NthCase runs the test with one of its own. " +
+		"If the app in NthCase has none yet, upload the .app folder Xcode built, zipped, before you run it."
 )
 
 func (d *Driver) Platform() string { return "iOS" }
 
 func (d *Driver) Words() drive.Words {
 	return drive.Words{AppID: "bundle id", Program: "Xcode", NoDevice: simhelper.ErrNoneOpen.Error(),
-		NotFound: "Ask the person to open it in the Simulator app, then ask again.", Late: late, Held: held,
+		NotFound: "Ask the person to open it in the Simulator app, then ask again.", Late: late, Held: held, Saved: onlyHere,
 		Kind: drive.Kind{Noun: "simulator", Emulated: "simulator", Here: "open", List: "devices with platform ios",
 			Unheard: "Ask the person to " + restart, Back: "open it again", Restart: restart}}
 }

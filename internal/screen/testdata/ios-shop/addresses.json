@@ -1,0 +1,37 @@
+[
+ {
+  "page": "page-1.xml",
+  "x": 201,
+  "y": 402,
+  "kind": "tap",
+  "selector": "accessibility-id=Tell me when it ships"
+ },
+ {
+  "page": "page-3.xml",
+  "x": 201,
+  "y": 194,
+  "kind": "type",
+  "selector": "accessibility-id=signin_email"
+ },
+ {
+  "page": "page-4.xml",
+  "x": 201,
+  "y": 298,
+  "kind": "tap",
+  "selector": "classchain=**/XCUIElementTypeTextField[`placeholderValue == \"Gift card code\"`]"
+ },
+ {
+  "page": "page-5.xml",
+  "x": 201,
+  "y": 246,
+  "kind": "type",
+  "selector": "accessibility-id=signin_password"
+ },
+ {
+  "page": "page-6.xml",
+  "x": 342,
+  "y": 193,
+  "kind": "tap",
+  "selector": "classchain=**/*[`name == \"Add\"`][2]"
+ }
+]

@@ -147,7 +147,7 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 		e.Told = told(ans)
 	}
 	if l := a.before; l != nil {
-		e.App, e.Activity = l.App, l.Activity
+		e.App, e.Activity, e.Question = l.App, l.Activity, l.Question
 		if l.Scale.Width > 0 {
 			e.Screen = &sessionlog.Size{Width: l.Scale.Width, Height: l.Scale.Height}
 		}

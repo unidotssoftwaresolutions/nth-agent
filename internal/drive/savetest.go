@@ -17,9 +17,9 @@ import (
 // here, and Account, which has the network this package has not, sends the rest.
 
 // Account saves a test in the workspace this computer is linked to (internal/account), or says what has to happen first. which is the app the
-// person chose, "" when nobody asked. Its words are shown as they are.
+// person chose, "" when nobody asked. Its words are shown as they are; saved says that NthCase took the test.
 type Account interface {
-	Save(ctx context.Context, test teststeps.Save, which string) (words string, failed bool)
+	SaveTest(ctx context.Context, test teststeps.Save, which string) (words string, failed, saved bool)
 }
 
 // saveTest is the tool save_test.
@@ -28,7 +28,15 @@ func (d *Desk) saveTest(ctx context.Context, g given) mcp.Answer {
 	if err != nil {
 		return failed(err)
 	}
-	words, no := d.Account.Save(ctx, test, g.text("app"))
+	words, no, saved := d.Account.SaveTest(ctx, test, g.text("app"))
+	if on := d.driverOf(test.Platform); saved && on != nil && on.Words().Saved != "" && !d.toldSaved[test.PackageID] {
+		// ONCE AN APP'S TEST IS SAVED, AND ONCE ONLY: it is then that the person can run it, and every later save would say it again.
+		if d.toldSaved == nil {
+			d.toldSaved = map[string]bool{}
+		}
+		d.toldSaved[test.PackageID] = true
+		words += "\n" + on.Words().Saved
+	}
 	a := answer(words)
 	a.Failed = no
 	return a

@@ -51,6 +51,7 @@ const (
 	Home        Reason = "home"
 	Recents     Reason = "recents"
 	Permission  Reason = "permission" // it answered Android's question for a permission, which a run of a test is never asked
+	Question    Reason = "question"   // it answered a question the system itself put in front of the app, which a run of a test is never asked either
 	WebPage     Reason = "web page"   // it was done inside a web page
 	NoName      Reason = "no name"    // what it was on has no address
 	Prepared    Reason = "prepared"   // it woke the phone, or changed which apps are on it
@@ -72,6 +73,7 @@ type LeftOut struct {
 type Test struct {
 	App      string
 	Platform string // of the phone it was done on, as NthCase takes it
+	Noun     string // what that platform's devices are called in words, "phone" when nobody said
 	From, To int    // the actions it was made from
 	Opened   bool   // the app was opened before its first step, as every test opens it
 	Steps    []Step
@@ -114,7 +116,7 @@ func Of(session []sessionlog.Entry, from, to int) Test {
 		t.App, t.Platform, phone = e.Step.Value, platformOf(e), phoneOf(e)
 	} else {
 		for _, e := range session[:to] {
-			if app := appOf(e); e.OK && e.Step != nil && app != "" && !AsksPermission(app) {
+			if app := appOf(e); e.OK && e.Step != nil && app != "" && !AsksPermission(app) && !e.Question {
 				t.App, t.Platform, phone = app, platformOf(e), phoneOf(e)
 			}
 		}
@@ -254,6 +256,8 @@ func (m *maker) leaves(e sessionlog.Entry) (why Reason, moved bool) {
 	switch {
 	case AsksPermission(app):
 		return Permission, false // the test is never asked, so its next step begins where this one's did
+	case e.Question:
+		return Question, false // as a permission: its process is the system's, so it is not another app
 	case app != "" && app != m.App:
 		return OtherApp, moved
 	case changed(e) == no && e.Step.Kind != "type": // a field may have held that text already

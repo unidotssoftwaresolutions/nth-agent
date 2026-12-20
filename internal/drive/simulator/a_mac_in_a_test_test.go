@@ -344,6 +344,7 @@ type talk struct {
 	log    entries
 	took   time.Duration // the last call
 	images [][]byte
+	heard  []string // what the AI tool was answered, where a test keeps it
 }
 
 type entries []sessionlog.Entry

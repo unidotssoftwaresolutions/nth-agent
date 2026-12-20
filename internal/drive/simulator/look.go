@@ -226,7 +226,7 @@ func (h *hand) look(ctx context.Context, run Helper, need drive.Need, still *pho
 		return l, nil
 	}
 	l.App = l.Tree.Package()
-	l.Owner = l.App
+	l.Owner, l.Question = l.App, asking(l)
 	unseen(l.Tree)
 	if whole := l.Tree.Nodes[0].Box; l.Scale.Width == 0 && fills(whole, s) {
 		l.Scale = screen.ScaleOf(whole.Width(), whole.Height())
@@ -317,15 +317,26 @@ const springboard = "com.apple.springboard"
 
 // InFront: a question of iOS's own stands on the springboard, and an app's own alert on the app.
 func (h *hand) InFront(l *drive.Look) (what, title string) {
+	if alert := alertOf(l); alert != nil {
+		return "iOS is asking the person something", alert.OwnName()
+	}
+	return "", ""
+}
+
+// asking says whether a question of iOS's own stands in front of the app: an alert whose process is the springboard, which owns them. Its
+// words, in the simulator's language, are never read for it.
+func asking(l *drive.Look) bool { return alertOf(l) != nil }
+
+func alertOf(l *drive.Look) *screen.Node {
 	if l.Tree == nil || l.App != springboard {
-		return "", ""
+		return nil
 	}
 	for _, n := range l.Tree.Nodes {
 		if n.Class == "XCUIElementTypeAlert" {
-			return "iOS is asking the person something", n.OwnName()
+			return n
 		}
 	}
-	return "", ""
+	return nil
 }
 
 // KeyboardOpen is asked when a picture could show a password nothing could be painted over, which the helper's pictures never show; and when

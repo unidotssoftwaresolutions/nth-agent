@@ -35,6 +35,12 @@ const notReady = "notReady"
 // Save saves the test, or says what has to happen first. which is the person's answer to which of several apps it is, "" when nobody asked.
 // The words are for the person, and failed is whether the AI tool should take them as a refusal.
 func (a *Account) Save(ctx context.Context, test teststeps.Save, which string) (words string, failed bool) {
+	words, failed, _ = a.SaveTest(ctx, test, which)
+	return words, failed
+}
+
+// SaveTest is Save, and says whether NthCase took the test: saved is true once it is in the workspace, whatever is still to happen to it there.
+func (a *Account) SaveTest(ctx context.Context, test teststeps.Save, which string) (words string, failed, saved bool) {
 	words, err := a.save(ctx, test, which)
 	news := a.news
 	if ctx.Err() == nil { // an answer to a call that was taken back is heard by nobody
@@ -43,15 +49,15 @@ func (a *Account) Save(ctx context.Context, test teststeps.Save, which string) (
 	var t trouble
 	switch {
 	case err == nil:
-		return words, false // NthCase's own sentence, which names the workspace
+		return words, false, true // NthCase's own sentence, which names the workspace
 	case errors.As(err, &t):
-		return strings.TrimSpace(news + " " + t.words), !t.waits
+		return strings.TrimSpace(news + " " + t.words), !t.waits, false
 	}
-	return "The save was stopped before it was done. Ask again: it will not be saved twice.", true // the call was taken back
+	return "The save was stopped before it was done. Ask again: it will not be saved twice.", true, false // the call was taken back
 }
 
 func (a *Account) save(ctx context.Context, test teststeps.Save, which string) (string, error) {
-	app := test.PackageID
+	app := appOf(test)
 	var l link
 	err := a.locked(ctx, func() (err error) { l, err = a.read(); return err })
 	switch {

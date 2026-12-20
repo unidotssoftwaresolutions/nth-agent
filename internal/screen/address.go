@@ -54,8 +54,14 @@ func (t *Tree) count() counts {
 
 func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
-// handle is n's best handle that is not its bare class, or "".
+// handle is n's best handle that is not its bare class, or "". On a screen of Apple's it is its address in Apple's form (appleaddress.go).
 func (t *Tree) handle(n *Node, c counts) string {
+	if t.IsApple() {
+		if !t.appleHandle(n) {
+			return ""
+		}
+		return t.appleMint(n).Selector
+	}
 	desc, id, text := n.Desc, n.ResourceID, n.Text
 	if blank(desc) {
 		desc = ""
@@ -146,6 +152,10 @@ func (t *Tree) lent(n *Node, c counts) (a Address, ok bool) {
 		text = ""
 	}
 	switch {
+	case t.IsApple():
+		if a = t.appleMint(in); a.Selector == "" || !t.appleHandle(in) {
+			return Address{}, false
+		}
 	case desc != "" && (c.desc[desc] == 1 || text == "" || c.text[text] > 1):
 		a = t.placed(in, "accessibility-id", desc)
 	case text != "":
@@ -205,6 +215,15 @@ func (t *Tree) placed(n *Node, attr, value string) Address {
 
 // mint is n's whole address: by its own handle, else by the name it takes from inside it, else by its class and its place.
 func (t *Tree) mint(n *Node, c counts) Address {
+	if t.IsApple() {
+		if t.appleHandle(n) {
+			return t.appleMint(n)
+		}
+		if a, ok := t.lent(n, c); ok {
+			return a
+		}
+		return t.appleMint(n)
+	}
 	switch attr, value, _ := strings.Cut(t.handle(n, c), "="); attr {
 	case "":
 	case "uiautomator":
@@ -316,6 +335,12 @@ func (t *Tree) ScrollerAt(x, y int) Address {
 // ScrollerOf is n as a scroll's container, for a caller that knows which element it meant: a list can stand under a row of its own
 // that scrolls the other way, and the row is what is under the finger.
 func (t *Tree) ScrollerOf(n *Node) Address {
+	if t.IsApple() { // a list is no control, and is told by its kind and place when it has no name
+		if a := t.appleMint(n); a.Selector != "" {
+			return a
+		}
+		return Address{Selector: t.appleByKind(n), Node: n}
+	}
 	c := t.count()
 	if t.handle(n, c) != "" {
 		return t.mint(n, c)

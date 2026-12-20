@@ -55,12 +55,18 @@ type Node struct {
 	Box      Box
 	Parent   *Node
 	Children []*Node
+
+	raw int // of a screen of Apple's: its place among every element the screen was described with (Tree.apple)
 }
 
 // Tree is one screen: every element, in document order.
 type Tree struct {
 	Nodes    []*Node
 	Rotation int // quarter turns, as the phone said it
+
+	// apple is every element of a screen of Apple's as it was described, in document order, those this package leaves out included (the
+	// keyboard, the status bar): what an address of Apple's form counts among (appleaddress.go). nil for Android's.
+	apple []appled
 }
 
 // Bounds on what one screen may hold: a deeper or a larger tree is not read. A busy screen is a few hundred elements, thirty deep.

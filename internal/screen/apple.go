@@ -66,13 +66,16 @@ func ParseApple(text string, scale float64) (*Tree, error) {
 		switch el := token.(type) {
 		case xml.StartElement:
 			depth++
-			if depth > maxDepth || len(tree.Nodes) > maxNodes {
+			if depth > maxDepth || len(tree.apple) > maxNodes {
 				return nil, errors.New("the screen holds more than this agent reads")
 			}
 			if skipped > 0 {
+				tree.apple = append(tree.apple, rawApple(el))
 				continue
 			}
 			n, size := readApple(el, scale)
+			n.raw = len(tree.apple)
+			tree.apple = append(tree.apple, rawApple(el))
 			if at == nil {
 				app = attr(el, "bundleId")
 			}

@@ -26,9 +26,9 @@ import (
 // account is where a test is saved to here: it keeps what it was sent.
 type account struct{ sent []teststeps.Save }
 
-func (a *account) Save(_ context.Context, test teststeps.Save, _ string) (string, bool) {
+func (a *account) SaveTest(_ context.Context, test teststeps.Save, _ string) (string, bool, bool) {
 	a.sent = append(a.sent, test)
-	return "Saved.", false
+	return "Saved.", false, true
 }
 
 type log struct{ entries []sessionlog.Entry }

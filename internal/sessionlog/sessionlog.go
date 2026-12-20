@@ -127,6 +127,10 @@ type Entry struct {
 	OK            bool           `json:"ok"`
 	Told          string         `json:"told"`          // what the AI tool was answered, in a line or two
 	Asked         []Asked        `json:"adb,omitempty"` // what the phone was asked
+
+	// Question: a question of the system's own stood in front of the app, told by the process that owns it (drive.Look.Question). Android's
+	// are told by their app instead, and never set it.
+	Question bool `json:"systemQuestion,omitempty"`
 }
 
 // Asked is one question asked of adb in an action, or several of a kind that were asked side by side. At is when the first was asked, in

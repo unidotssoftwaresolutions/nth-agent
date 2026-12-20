@@ -438,8 +438,15 @@ func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
 			return refuse(400, "save_refused", "The steps are not numbered 1, 2, 3 in order, so this save can't be read. Update the NthCase agent.")
 		}
 	}
+	// AS NTHCASE TAKES A PLATFORM (M3 round 5): none is Android's, as every agent before it named one; Android or iOS in any casing; any other is
+	// refused in words. The app's id is compared letter by letter, its platform in any casing.
+	platform := map[string]string{"": "Android", "android": "Android", "ios": "iOS"}[strings.ToLower(strings.TrimSpace(b.Platform))]
+	if platform == "" {
+		return refuse(400, "save_refused", "This save names the platform \"%s\". The NthCase agent saves tests of Android and iOS apps.", b.Platform)
+	}
+	sameID := slices.DeleteFunc(slices.Clone(s.Apps), func(a App) bool { return a.PackageID != b.PackageID })
 	found := slices.DeleteFunc(slices.Clone(s.Apps), func(a App) bool {
-		return (b.AppID != "" && a.ID != b.AppID) || (b.PackageID != "" && (a.PackageID != b.PackageID || a.Platform != b.Platform))
+		return (b.AppID != "" && a.ID != b.AppID) || (b.PackageID != "" && (a.PackageID != b.PackageID || (b.Platform != "" && !strings.EqualFold(a.Platform, platform))))
 	})
 	names, choices := []string{}, []fields{}
 	for _, a := range found {
@@ -449,7 +456,15 @@ func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
 	case len(found) == 0 && b.AppID != "":
 		return refuse(404, "app_not_found", "That app is not in %s.", s.Workspace)
 	case len(found) == 0:
-		return refuse(404, "app_not_found", "%s is not in %s yet. Add it here, then ask again: https://nthcase.com/add-app?workspace=33333333-3333-4333-8333-333333333333#app=%s", b.PackageID, s.Workspace, b.PackageID)
+		forWhich, link := "", ""
+		if len(sameID) > 0 {
+			forWhich = " for " + platform
+		}
+		if platform == "iOS" {
+			link = "&platform=ios"
+		}
+		return refuse(404, "app_not_found", "%s%s is not in %s yet. Add it here, then ask again: https://nthcase.com/add-app?workspace=33333333-3333-4333-8333-333333333333#app=%s%s",
+			b.PackageID, forWhich, s.Workspace, b.PackageID, link)
 	case len(found) > 1:
 		status, answer := refuse(409, "app_ambiguous", "%s has %d apps for %s: %s. Which one?", s.Workspace, len(found), b.PackageID, strings.Join(names, " and "))
 		if !s.Older {
