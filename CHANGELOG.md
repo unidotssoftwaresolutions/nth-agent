@@ -4,6 +4,28 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## Unreleased
+
+- **Your AI tool can use an iOS simulator on your Mac.** You need Xcode and a simulator that is open. Ask it: *"What is on my
+  iPhone's screen?"* The first time, a small helper app is built with your Xcode and put on the simulator, which takes about a
+  minute, once. When you close your AI tool, the helper app is taken off again. Real iPhones come later.
+- **It does there what it does on an Android phone:** read the screen, see it, tap, type, scroll, open and stop an app, and read
+  its log. iOS has no recents key and no wake, and cannot clear one app's data: your AI tool is told so, with what to do instead.
+- **On a simulator it types any letter,** ş or é too. On an Android phone it still types only what an English keyboard has.
+- **It can save what it did on a simulator as a test,** as on Android. After the first save of an app, it says once that NthCase
+  runs the test with a build of its own: upload the `.app` folder Xcode built, zipped, to the app in NthCase before you run it.
+- **Apple's own log on your Mac keeps what is typed on a simulator, passwords too.** Nothing can turn that off. The agent's
+  answers, pictures and record still never show a password, but use a test account on a simulator.
+- **A saved step keeps its words.** When your AI tool happened to say a step exactly as the agent says it, such as "Go back",
+  the saved step could read "the element" instead. This was on Android too.
+- **A button among alike ones is found by its row.** An "Add" in each row of a list was saved by its place, so on another
+  device the test could touch another row's. It is now found by its row's text, on Android too, and `test_steps` says when a
+  step can only be found by its place.
+- **One of our own tests could hang on Windows,** when a phone's five idle minutes ended while an install on another phone
+  waited for a tap. The agent no longer waits for that, and still gives a phone back after five minutes without use.
+- **For scripts:** `doctor --json` gains `aiToolsOnIOS` on a Mac. In `mcp log --json`, a simulator's `device` has `ios` where a
+  phone has `android`, a step may carry `saidTaken`, `anchor`, `anchorSelector` and `byPlace`, and an entry `systemQuestion`.
+
 ## 0.8.1
 
 - **`devices` says in two lines that an app install may wait for a tap on the phone.** It took eleven. `doctor --why` has the rest.

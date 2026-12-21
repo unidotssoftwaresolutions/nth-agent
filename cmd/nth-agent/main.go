@@ -55,7 +55,7 @@ Usage: {{RUN}} COMMAND
   doctor      is this computer ready for your tests, and what to do if it is not
   connect     offer this computer's phones to your workspace, until you stop it
   devices     which phones are attached, and which can be used
-  mcp         let your own AI tool drive the Android phone here: mcp setup
+  mcp         let your own AI tool use the phone or simulator here: mcp setup
   setup-ios   build the app that drives a real iPhone, once (on a Mac)
   upload      put a build on your BrowserStack account
   capture     network capture on this computer: enable, setup [SERIAL], disable

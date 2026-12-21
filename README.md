@@ -25,7 +25,7 @@ npx {{PACKAGE}}@latest setup-ios    # the one-time WebDriverAgent build a real i
 npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
 npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
 npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
-npx {{PACKAGE}}@latest mcp          # let your own AI tool drive the Android phone here (see "Use it from your AI tool")
+npx {{PACKAGE}}@latest mcp          # let your own AI tool use the phone or simulator here (see "Use it from your AI tool")
 npx {{PACKAGE}}@latest notices      # the third-party licences this program carries (see "Third-party notices")
 ```
 
@@ -53,17 +53,25 @@ The platform is a **field on a device**, never a verb: there is no `ios-devices`
 
 ## Use it from your AI tool
 
-Claude Code, Claude Desktop, Cursor, VS Code with Copilot and Codex can look at the Android phone or emulator on this
-computer, and use it for you. No account, no Appium, and nothing is installed on the phone. You need three things:
+Claude Code, Claude Desktop, Cursor, VS Code with Copilot and Codex can look at the Android phone on your desk, or the iOS
+Simulator on your Mac, and use it for you. No account and no Appium. You need **Node 18 or newer,** which `npx` comes with,
+and one of these two.
 
-1. **Node 18 or newer,** which `npx` comes with.
-2. **adb, the program that talks to Android phones.** To install it:
+**An Android phone or emulator.** Nothing is installed on it.
+
+1. **adb, the program that talks to Android phones.** To install it:
    - on a Mac with Homebrew, run this in a terminal: `brew install --cask android-platform-tools`
    - on Windows, run this in a terminal: `winget install Google.PlatformTools`
    - anywhere else, download SDK Platform-Tools from https://developer.android.com/tools/releases/platform-tools, open the
      zip file, and move the platform-tools folder in it to your home folder.
-3. **A phone with USB debugging on,** plugged in with a USB cable. Search the phone's Settings for "Build number" and tap it
+2. **A phone with USB debugging on,** plugged in with a USB cable. Search the phone's Settings for "Build number" and tap it
    seven times, then turn on USB debugging in Developer options. Tap Allow when the phone asks.
+
+**An iOS Simulator.** Unreleased: coming with the next release. Real iPhones come later.
+
+1. **A Mac with Xcode,** Apple's free program that runs the iOS Simulator. Install it from the App Store and open it once.
+2. **A simulator that is open.** Run this in a terminal, and wait for its Home Screen:
+   `open -a Simulator 2>/dev/null || open -a "Device Hub"`. It opens the app your Xcode has for its simulators.
 
 Then connect your tool:
 
@@ -71,15 +79,20 @@ Then connect your tool:
 npx {{PACKAGE}}@latest mcp setup
 ```
 
-It prints the line or the file for each tool. Add yours, then ask it: *"What is on my phone's screen?"* If something is still
-missing, the answer says what to do. Do it and ask again: you do not have to restart your AI tool.
+It prints the line or the file for each tool. Add yours, then ask it: *"What is on my phone's screen?"*, or on a simulator,
+*"What is on my iPhone's screen?"* If something is still missing, the answer says what to do. Do it and ask again: you do not
+have to restart your AI tool.
 
 - **To see what it did:** `npx {{PACKAGE}}@latest mcp log`. The record stays on this computer.
 - **To let it look and not touch:** add `--read-only` after `mcp setup`.
-- **It sees everything on the phone's screen while it uses it,** names, messages and notifications too, and sends what it
+- **It sees everything on the screen while it uses it,** names, messages and notifications too, and sends what it
   reads to its own provider. We get nothing, unless you ask it to save a test. Password fields are painted over in the pictures, and left out of the text.
+- **On a simulator, Apple's own log on your Mac keeps what is typed, passwords too.** Nothing can turn that off: use a test account.
 - **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
-- **It can type only what an English keyboard has.** Type other letters, such as ş or é, on the phone yourself.
+- **On a simulator, a small helper app is added the first time,** which takes about a minute, once. It is taken off when your AI
+  tool lets the simulator go.
+- **On an Android phone, it can type only what an English keyboard has.** Type other letters, such as ş or é, on the phone
+  yourself. On a simulator it types any letter.
 - **Added it with 0.7.0?** It was called `nthcase` then. Remove that one with `claude mcp remove nthcase` or
   `codex mcp remove nthcase`, or take the `nthcase` part out of your tool's file.
 
@@ -714,6 +727,8 @@ iOS real devices — THE SIGNATURE BELONGS TO THIS MACHINE:
   profile that build needs is in place.
 ```
 
+An AI tool cannot use a real iPhone yet: these options are for `connect`, `doctor` and `setup-ios`.
+
 ### `setup-ios`, its options
 
 ```text
@@ -797,6 +812,11 @@ npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you neve
 `type`, `scroll`, `press` (back, home, recents, enter, wake), `apps`, `open_app`, `stop_app` and `logs`. There is no shell,
 no link opener and no way to a setting but the phone's own screens.
 
+**On an iOS simulator** (Unreleased: coming with the next release) the tools are the same. `devices` takes `platform: ios`
+and lists the simulators that are open; the AI tool is told to ask for them when you mean an iPhone. `type` takes any letter,
+and `install` the `.app` folder Xcode builds for a simulator. iOS has no recents key and no wake, and cannot clear one app's
+data: the AI tool is told so, with what to do instead.
+
 **`test_steps`, what it did as a test.** Ask your AI tool: *"Stop the app, open it, do it once
 more, then show me the steps as a test."* It shows the steps a test would have, with the numbers `mcp log` has, and what is left out:
 what failed, what changed nothing, what is inside a web page, and what a test cannot do, such as pressing Home. A secret is never
@@ -806,10 +826,13 @@ in it. It reads only its own session, sends nothing and saves no test. With `--r
 an NthCase account. The first time, the answer gives a link and a short code: open the link, check that it shows the same code, press
 Connect, and ask again.
 
-- **What is sent:** the test's name, the app's package name, the steps `test_steps` shows with the text that was typed, and the checks
+- **What is sent:** the test's name, the app's package name or bundle id, the steps `test_steps` shows with the text that was typed, and the checks
   you asked for. No picture, nothing else that was on the screen, nothing about your phone. A password typed as a secret is never
   sent: the test uses a login saved in your workspace.
 - **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
+- **A test saved from a simulator** (Unreleased: coming with the next release) runs on NthCase's own build of the app, not on
+  the one on your Mac. If the app in NthCase has none yet, upload the `.app` folder Xcode built, zipped. The answer says so once,
+  after the first save.
 - **The link** can save tests in the one workspace you chose, and read the names of its apps and saved logins. It cannot run a test
   or see a result. It is kept in `account.json` in the agent's state folder, which only your account can open.
 - **To end it:** `mcp unlink`, or Settings > Connected apps on nthcase.com.
@@ -825,13 +848,14 @@ itself, is the same to the last pixel as when it was last read, the status bar a
 
 **Passwords.** What is typed into a password field, or typed as a secret, is never sent back to the AI tool, never written
 to the record, and never an argument of a program on this computer. It does go to your AI tool first, since it is the one
-that types it: use a test account, or type it on the phone yourself. A phone locked behind its code is never unlocked.
+that types it: use a test account, or type it on the phone yourself. On a simulator, Apple's own log on your Mac keeps what is
+typed, passwords too. A phone locked behind its code is never unlocked.
 
 **The record** is in the folder `mcp-sessions` of the agent's state folder: one file a session, readable by your account
 alone, 5 MB each at most, the newest 20, for 30 days. It holds what was touched, on which screen, and what you were told; what
 was typed into a plain field is in it, a secret is not.
 
-**Plain adb has limits.** Only the characters of an English keyboard can be typed: Android's own command for typing does
+**On Android, plain adb has limits.** Only the characters of an English keyboard can be typed: Android's own command for typing does
 not cover the others, and nothing is installed on the phone to get round it. A screen that never stops moving cannot be read as text; the AI
 tool then uses the picture. What is inside a web page is seen as far as Android itself describes it.
 
