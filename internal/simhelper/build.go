@@ -39,6 +39,11 @@ type xcode struct {
 	lowestIOS string // the lowest iOS version its simulator SDK builds for
 }
 
+// lowestOnPhone is the lowest iOS version its SDK for iPhones builds for, "" when it has none.
+func (x xcode) lowestOnPhone() string {
+	return wda.LowestIOS(filepath.Join(x.developer, "Platforms", "iPhoneOS.platform", "Developer", "SDKs", "iPhoneOS.sdk"), "iphoneos")
+}
+
 func (x xcode) simulatorPlatform() string {
 	return filepath.Join(x.developer, "Platforms", "iPhoneSimulator.platform")
 }
@@ -64,8 +69,8 @@ func (h *Helper) Built(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	home, err := h.home(xcode)
-	return err == nil && whole(home), err
+	home, err := h.home(xcode, "", recipe(xcode, h.on.arch))
+	return err == nil && whole(home, BundleID), err
 }
 
 // Build makes the helper if it is not there. It takes no simulator, and may take a minute.
@@ -81,32 +86,48 @@ func (h *Helper) build(ctx context.Context) (app string, x xcode, err error) {
 	if x, err = h.on.xcode(ctx); err != nil {
 		return "", x, err
 	}
-	home, err := h.home(x)
+	home, err := h.home(x, "", recipe(x, h.on.arch))
 	if err != nil {
 		return "", x, err
 	}
 	app = filepath.Join(home, appName)
-	if whole(home) {
-		now := time.Now()
-		_ = os.Chtimes(home, now, now) // used today: keptUnused counts from here
+	if whole(home, BundleID) {
+		used(home)
 		return app, x, nil
 	}
-	h.one.Lock()
-	defer h.one.Unlock()
-	if err := private.Folder(h.folder); err != nil {
-		return "", x, err
-	}
-	unlock, err := h.alone(ctx)
+	release, err := h.toBuild(ctx)
 	if err != nil {
 		return "", x, err
 	}
-	defer unlock()
-	if whole(home) { // somebody else built it while this one waited
+	defer release()
+	if whole(home, BundleID) { // somebody else built it while this one waited
 		return app, x, nil
 	}
-	err = h.buildInto(ctx, x, home)
+	err = h.buildInto(ctx, build{home: home, id: BundleID, recipe: recipe(x, h.on.arch), products: "Debug-iphonesimulator",
+		run: func(ctx context.Context, args ...string) ([]byte, error) {
+			return h.on.run(ctx, x.environment(), "/usr/bin/xcodebuild", args...)
+		}})
 	h.keepFailure(err)
 	return app, x, err
+}
+
+// used says that a built helper was used today: keptUnused counts from here.
+func used(home string) {
+	now := time.Now()
+	_ = os.Chtimes(home, now, now)
+}
+
+// toBuild waits until nobody else of this account builds, in this process or in another.
+func (h *Helper) toBuild(ctx context.Context) (release func(), err error) {
+	h.one.Lock()
+	if err = private.Folder(h.folder); err == nil {
+		var unlock func()
+		if unlock, err = h.alone(ctx); err == nil {
+			return func() { unlock(); h.one.Unlock() }, nil
+		}
+	}
+	h.one.Unlock()
+	return nil, err
 }
 
 // alone waits for the lock every agent of this account builds under.
@@ -126,7 +147,16 @@ func (h *Helper) alone(ctx context.Context) (unlock func(), err error) {
 
 const underWay = "building-"
 
-func (h *Helper) buildInto(ctx context.Context, x xcode, home string) error {
+// build is one build of the helper: how, for what, and where it is kept.
+type build struct {
+	home     string // the folder it is kept in, in place of one that was there
+	id       string // the bundle id the app must come out with
+	recipe   []string
+	products string // Xcode's name for the folder it puts the app in
+	run      func(ctx context.Context, args ...string) ([]byte, error)
+}
+
+func (h *Helper) buildInto(ctx context.Context, b build) error {
 	h.clearOut()
 	work, err := os.MkdirTemp(h.folder, underWay)
 	if err != nil {
@@ -138,16 +168,15 @@ func (h *Helper) buildInto(ctx context.Context, x xcode, home string) error {
 		return err
 	}
 	products := filepath.Join(work, "derived")
-	said, err := h.on.run(ctx, x.environment(), "/usr/bin/xcodebuild", append([]string{
-		"-project", filepath.Join(source, project), "-derivedDataPath", products}, recipe(x, h.on.arch)...)...)
+	said, err := b.run(ctx, append([]string{"-project", filepath.Join(source, project), "-derivedDataPath", products}, b.recipe...)...)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {
 		return &BuildFailed{Reason: complaint(said, err)}
 	}
-	made := filepath.Join(products, "Build", "Products", "Debug-iphonesimulator", appName)
-	if id := bundleIDOf(made); id != BundleID {
+	made := filepath.Join(products, "Build", "Products", b.products, appName)
+	if id := bundleIDOf(made); id != b.id {
 		return &BuildFailed{Reason: "Xcode said it was done, and the app it made is not the helper"}
 	}
 	ready := filepath.Join(work, "ready")
@@ -157,7 +186,10 @@ func (h *Helper) buildInto(ctx context.Context, x xcode, home string) error {
 	if err := os.Rename(made, filepath.Join(ready, appName)); err != nil {
 		return err
 	}
-	return os.Rename(ready, home)
+	if err := os.RemoveAll(b.home); err != nil { // one that is good no more
+		return err
+	}
+	return os.Rename(ready, b.home)
 }
 
 // recipe is how the helper is built: for a simulator and this Mac's own processor, signed by nobody, and with no option that
@@ -170,10 +202,10 @@ func recipe(x xcode, arch string) []string {
 
 var notInAName = regexp.MustCompile(`[^A-Za-z0-9.]+`)
 
-// home is the folder this Xcode's and this agent's helper is kept in.
-func (h *Helper) home(x xcode) (string, error) {
+// home is the folder this Xcode's and this agent's helper is kept in, built by this recipe. kind begins its name.
+func (h *Helper) home(x xcode, kind string, recipe []string) (string, error) {
 	sum := sha256.New()
-	_, _ = sum.Write([]byte(strings.Join(recipe(x, h.on.arch), "\x00")))
+	_, _ = sum.Write([]byte(strings.Join(recipe, "\x00")))
 	err := fs.WalkDir(h.on.source, ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -185,10 +217,10 @@ func (h *Helper) home(x xcode) (string, error) {
 		return err
 	})
 	name := func(s string) string { return notInAName.ReplaceAllString(s, "_") }
-	return filepath.Join(h.folder, name(x.build)+"-"+name(h.version)+"-"+hex.EncodeToString(sum.Sum(nil))[:12]), err
+	return filepath.Join(h.folder, kind+name(x.build)+"-"+name(h.version)+"-"+hex.EncodeToString(sum.Sum(nil))[:12]), err
 }
 
-func whole(home string) bool { return bundleIDOf(filepath.Join(home, appName)) == BundleID }
+func whole(home, id string) bool { return bundleIDOf(filepath.Join(home, appName)) == id }
 
 func bundleIDOf(app string) string {
 	var info struct {

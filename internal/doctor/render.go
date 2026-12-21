@@ -70,6 +70,7 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 	if r.RunsUnasked {
 		writeAITools(say, m, r.AITools, true, width)
 		writeSimulators(say, m, r.AIToolsOnIOS, width)
+		writeIPhones(say, m, r.AIToolsOnIPhone, width)
 		say("")
 	}
 	switch {
@@ -132,6 +133,7 @@ func everyCheck(w io.Writer, r Report, opts Options) error {
 		say("")
 		writeAITools(say, m, r.AITools, false, width)
 		writeSimulators(say, m, r.AIToolsOnIOS, width)
+		writeIPhones(say, m, r.AIToolsOnIPhone, width)
 	}
 	writeCapture(say, r.Capture, width)
 	if r.Workspace.Decision().Decided() {
@@ -354,7 +356,7 @@ func fitForTerminal(r Report) Report {
 		checks[i] = c
 	}
 	r.Checks = checks
-	for _, line := range []**AITools{&r.AITools, &r.AIToolsOnIOS} {
+	for _, line := range []**AITools{&r.AITools, &r.AIToolsOnIOS, &r.AIToolsOnIPhone} {
 		if *line == nil {
 			continue
 		}

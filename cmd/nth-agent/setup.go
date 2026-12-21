@@ -39,6 +39,15 @@ var setupSystem = runtime.GOOS
 var setupAsks wda.Runner = wda.Exec
 
 func runSetupIos(inv *invocation, stdin io.Reader, stdout, stderr io.Writer, build wda.Runner) int {
+	teamID := firstNonEmpty(inv.first("--ios-team-id"), os.Getenv("NTH_AGENT_IOS_TEAM_ID"))
+	bundleID := firstNonEmpty(inv.first("--ios-wda-bundle-id"), os.Getenv("NTH_AGENT_IOS_WDA_BUNDLE_ID"))
+	switch {
+	case inv.Bools["--remove"] && hasAny(inv, theOldBuildsOwn):
+		fmt.Fprintln(stderr, "setup-ios --remove takes the AI tool's helper app off an iPhone, and only --udid goes with it.")
+		return exitMistake
+	case inv.Bools["--remove"] || !asksForTheOldBuild(inv, teamID, bundleID):
+		return runSetupPhone(inv, stdin, stdout, stderr) // for an AI tool (setup_phone.go). All that follows is as it was before that
+	}
 	// iPhones need a Mac (AN_AGENT_THAT_DRIVES_ANDROID_ON_ANY_MACHINE): said plainly, before anything is looked for.
 	if setupSystem != "darwin" { // WAS "windows" alone: on Linux it looked for Xcode first
 		refuse(stderr, false, ui.Problem{What: "setup-ios builds WebDriverAgent with Xcode, and this computer is not a Mac",
@@ -46,8 +55,6 @@ func runSetupIos(inv *invocation, stdin io.Reader, stdout, stderr io.Writer, bui
 			Do:  "run setup-ios on a Mac — this machine serves Android phones and emulators: " + command.Line("doctor")})
 		return 1
 	}
-	teamID := firstNonEmpty(inv.first("--ios-team-id"), os.Getenv("NTH_AGENT_IOS_TEAM_ID"))
-	bundleID := firstNonEmpty(inv.first("--ios-wda-bundle-id"), os.Getenv("NTH_AGENT_IOS_WDA_BUNDLE_ID"))
 	signingID := firstNonEmpty(inv.first("--ios-signing-id"), os.Getenv("NTH_AGENT_IOS_SIGNING_ID"), "Apple Development")
 
 	if teamID == "" || bundleID == "" {

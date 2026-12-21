@@ -38,6 +38,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/netcap"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/render"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/tunnel"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
@@ -266,6 +267,9 @@ func runDoctor(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	report.ForAITools(env, outcomes)
 	report.ForSimulators(ctx, runtime.GOOS, decision, simulatorHelper())
+	if simhelper.ToolsUsePhones { // held back until they can: no line here sends anybody to set up what nothing uses yet
+		report.ForIPhones(ctx, runtime.GOOS, decision, simulatorHelper(), setupForAITools())
+	}
 
 	if inv.Bools["--json"] {
 		// UNAFFECTED BY THE DRESSING, deliberately: --json is the machine's answer and it already carries every

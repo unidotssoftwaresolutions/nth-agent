@@ -11,6 +11,9 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
 // system is what the helper asks of the computer. THE TEST SEAM: a test gives a stand-in, so none needs a simulator.
@@ -24,11 +27,20 @@ type system struct {
 	// read is run for an answer that is read: without the remarks a tool makes beside it.
 	read  func(ctx context.Context, env []string, program string, args ...string) ([]byte, error)
 	alive func(pid int) bool
+
+	// What a real iPhone needs besides (phone.go).
+	iPhones func(ctx context.Context) []ios.Device // those on this Mac's cable
+	tool    func(env []string) wda.Runner          // a tool of Apple's, whose children end with it
+	teams   func(ctx context.Context) ([]ios.Team, error)
+	profile func(ctx context.Context, file string) (ios.Profile, error)
+	forward func(udid string, port uint16) (base string, stop func(), err error)
+	now     func() time.Time
 }
 
 func thisComputer() system {
 	return system{goos: runtime.GOOS, arch: processor(), source: source(), patience: startPatience,
-		xcode: xcodeHere, run: run, read: read, alive: alive}
+		xcode: xcodeHere, run: run, read: read, alive: alive,
+		iPhones: iPhonesHere, tool: wda.ExecWith, teams: ios.Teams, profile: ios.ReadProfile, forward: ios.HoldForward, now: time.Now}
 }
 
 // run runs one of Apple's tools with env alone, and answers all it printed. A tool that fails is named by its last words.

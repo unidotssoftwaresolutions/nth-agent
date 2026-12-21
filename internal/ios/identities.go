@@ -42,6 +42,8 @@ type Identity struct {
 	// EMPTY = COULD NOT BE READ, never "no team". A caller may not treat an unread OU as a mismatch: absence of
 	// an answer is not a negative answer, which is the discipline every check in this agent keeps.
 	TeamID string
+	// Organization is that team's name, from the same subject; empty when it could not be read.
+	Organization string
 }
 
 // identityLine matches one line of `security find-identity -v -p codesigning` output: an index, a SHA-1, then the
@@ -74,7 +76,8 @@ func Identities(ctx context.Context) ([]Identity, error) {
 		if name == "" {
 			continue
 		}
-		id := Identity{Name: name, TeamID: certificateTeam(ctx, name)}
+		id := Identity{Name: name}
+		id.TeamID, id.Organization = certificateTeam(ctx, name)
 		if code := certCode.FindStringSubmatch(name); code != nil {
 			id.CertCode = code[1]
 		}
@@ -104,17 +107,17 @@ func CertCodeMatches(identities []Identity, declared string) bool {
 //
 // Nothing is installed and nothing is parsed by hand — `security find-certificate -p` prints the PEM the keychain
 // already holds and Go's own x509 reads the subject. The CN is passed as an argument, never through a shell.
-func certificateTeam(ctx context.Context, commonName string) string {
+func certificateTeam(ctx context.Context, commonName string) (team, organization string) {
 	out, err := exec.CommandContext(ctx, "security", "find-certificate", "-c", commonName, "-p").Output()
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	rest := out
 	for {
 		var block *pem.Block
 		block, rest = pem.Decode(rest)
 		if block == nil {
-			return ""
+			return "", ""
 		}
 		if block.Type != "CERTIFICATE" {
 			continue
@@ -126,7 +129,10 @@ func certificateTeam(ctx context.Context, commonName string) string {
 		if cert.Subject.CommonName != commonName || len(cert.Subject.OrganizationalUnit) == 0 {
 			continue
 		}
-		return strings.TrimSpace(cert.Subject.OrganizationalUnit[0])
+		if len(cert.Subject.Organization) > 0 {
+			organization = cert.Subject.Organization[0]
+		}
+		return strings.TrimSpace(cert.Subject.OrganizationalUnit[0]), organization
 	}
 }
 

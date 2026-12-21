@@ -70,6 +70,15 @@ func runnerApp(declared string) string {
 
 // processOf is the one process that runs app's program on the phone.
 func processOf(ctx context.Context, udid, app string, run Runner) (int, error) {
+	folder, err := folderOf(ctx, udid, app, run)
+	if err != nil {
+		return 0, err
+	}
+	return processIn(ctx, udid, folder, run)
+}
+
+// folderOf is the folder of the one app on the phone whose bundle id is exactly app.
+func folderOf(ctx context.Context, udid, app string, run Runner) (string, error) {
 	var installed struct {
 		Result struct {
 			Apps []struct {
@@ -79,10 +88,10 @@ func processOf(ctx context.Context, udid, app string, run Runner) (int, error) {
 		} `json:"result"`
 	}
 	if err := devicectlAnswer(ctx, run, udid, "apps", &installed); err != nil {
-		return 0, err
+		return "", err
 	}
 	if installed.Result.Apps == nil {
-		return 0, errors.New("devicectl named no list of apps")
+		return "", errors.New("devicectl named no list of apps")
 	}
 	folder := ""
 	for _, one := range installed.Result.Apps {
@@ -91,8 +100,13 @@ func processOf(ctx context.Context, udid, app string, run Runner) (int, error) {
 		}
 	}
 	if !strings.HasSuffix(folder, ".app") {
-		return 0, errNotFound
+		return "", errNotFound
 	}
+	return folder, nil
+}
+
+// processIn is the one process whose program lies in an app's folder.
+func processIn(ctx context.Context, udid, folder string, run Runner) (int, error) {
 	var running struct {
 		Result struct {
 			Processes []struct {
@@ -136,24 +150,37 @@ func onThePhone(address string) string {
 
 // devicectlAnswer reads one list of the phone's. devicectl's words are for people; its answer for programs goes to a file.
 func devicectlAnswer(ctx context.Context, run Runner, udid, list string, into any) error {
+	_, err := answerIn(into, func(file string) (string, error) {
+		return devicectl(ctx, run, udid, "info", list, "--json-output", file)
+	})
+	return err
+}
+
+// answerIn gives ask a file for devicectl's answer, and reads it from there. A command that failed says why in the same file.
+func answerIn(into any, ask func(file string) (string, error)) (string, error) {
 	folder, err := os.MkdirTemp("", "nth-agent-")
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer os.RemoveAll(folder)
 	file := filepath.Join(folder, "answer.json")
-	if _, err := devicectl(ctx, run, udid, "info", list, "--json-output", file); err != nil {
-		return err
-	}
+	said, asked := ask(file)
 	data, err := os.ReadFile(file)
-	if err != nil {
-		return err
+	if err == nil {
+		err = json.Unmarshal(data, into)
 	}
-	return json.Unmarshal(data, into)
+	if asked != nil {
+		err = asked
+	}
+	return said, err
 }
 
 func devicectl(ctx context.Context, run Runner, udid, group, command string, args ...string) (string, error) {
-	said, code, err := run(ctx, "xcrun", append([]string{"devicectl", "device", group, command, "--device", udid}, args...)...)
+	return devicectlRun(ctx, run, append([]string{"device", group, command, "--device", udid}, args...)...)
+}
+
+func devicectlRun(ctx context.Context, run Runner, args ...string) (string, error) {
+	said, code, err := run(ctx, "xcrun", append([]string{"devicectl"}, args...)...)
 	if err == nil && code != 0 {
 		err = fmt.Errorf("devicectl ended with %d", code)
 	}

@@ -80,6 +80,8 @@ var verbs = []verbSpec{
 		// --yes answers the question in advance, for a person scripting their own machine. It is NOT a default and
 		// there is no way to make it one: without it the plan is printed and stdin is read.
 		{Name: "--yes"},
+		// --remove takes the AI tool's helper app off the iPhone again (setup_phone.go). It has nothing to do with the old build.
+		{Name: "--remove"},
 	}},
 	// upload puts a build on the customer's own BrowserStack account and prints the id connect needs. It is a
 	// verb rather than a flag on connect because it is a thing a person DOES once per build, with their attention

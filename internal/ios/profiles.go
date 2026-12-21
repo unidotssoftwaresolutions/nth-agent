@@ -88,27 +88,36 @@ func Profiles(ctx context.Context, dirs []string) ([]Profile, error) {
 			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".mobileprovision") {
 				continue
 			}
-			out, err := exec.CommandContext(ctx, "security", "cms", "-D", "-i", filepath.Join(dir, entry.Name())).Output()
+			profile, err := ReadProfile(ctx, filepath.Join(dir, entry.Name()))
 			if err != nil {
 				if firstErr == nil {
 					firstErr = err
 				}
 				continue
 			}
-			text := string(out)
-			found = append(found, Profile{
-				Name:               first(profileName, text),
-				AppID:              first(appIdentifier, text),
-				TeamID:             first(teamIdentifer, text),
-				Expires:            first(expiration, text),
-				ProvisionedDevices: devices(text),
-			})
+			found = append(found, profile)
 		}
 	}
 	if len(found) == 0 && firstErr != nil {
 		return nil, firstErr
 	}
 	return found, nil
+}
+
+// ReadProfile decodes one profile: a file of those folders, or the one inside a signed app.
+func ReadProfile(ctx context.Context, file string) (Profile, error) {
+	out, err := exec.CommandContext(ctx, "security", "cms", "-D", "-i", file).Output()
+	if err != nil {
+		return Profile{}, err
+	}
+	text := string(out)
+	return Profile{
+		Name:               first(profileName, text),
+		AppID:              first(appIdentifier, text),
+		TeamID:             first(teamIdentifer, text),
+		Expires:            first(expiration, text),
+		ProvisionedDevices: devices(text),
+	}, nil
 }
 
 // WdaRunnerBundleID is the bundle id an XCUITest session actually needs a profile for. NOT the bundle id a person

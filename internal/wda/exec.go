@@ -3,6 +3,7 @@ package wda
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os/exec"
 	"time"
 )
@@ -18,4 +19,24 @@ func Exec(ctx context.Context, name string, args ...string) (string, int, error)
 	cmd.Stdout, cmd.Stderr = &said, &said
 	err := cmd.Run()
 	return said.String(), cmd.ProcessState.ExitCode(), err
+}
+
+// ExecWith is Exec for a longer piece of work, with env as all the environment the program is given. A program whose time is over is asked
+// to end first, as xcodebuild wants to be, and three seconds later it is ended, with every program it started.
+func ExecWith(env []string) Runner {
+	return func(ctx context.Context, name string, args ...string) (string, int, error) {
+		cmd := exec.CommandContext(ctx, name, args...)
+		cmd.Env = env
+		endAfterAsking := askTogether(cmd)
+		cmd.WaitDelay = 3 * time.Second
+		var said bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &said, &said
+		err := cmd.Run()
+		if ctx.Err() != nil {
+			endAfterAsking()
+		} else if errors.Is(err, exec.ErrWaitDelay) {
+			err = nil // it did its work, and a program it left running still holds its output
+		}
+		return said.String(), cmd.ProcessState.ExitCode(), err
+	}
 }

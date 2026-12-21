@@ -216,7 +216,7 @@ var reportName = regexp.MustCompile(`\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+){2,}\b`)
 
 // notAReport are names of that shape that are not documents: environment variables and build settings, which a reader
 // sets or reads, those of Xcode and simctl among them; and the name Android 12 and 13 print for a phone's status bar, which internal/drive looks for.
-var notAReport = regexp.MustCompile(`^(?:NTH_AGENT_[A-Z_]+|THIRD_PARTY_NOTICES|ANDROID_[A-Z_]+|ADB_[A-Z_]+|APPIUM_[A-Z_]+|GITHUB_[A-Z_]+|NODE_AUTH_TOKEN|NPM_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_IDENTITY|DEVELOPMENT_TEAM|ACTIONS_[A-Z_]+|RUNNER_[A-Z_]+|ITYPE_STATUS_BAR|CODE_SIGNING_ALLOWED|IPHONEOS_DEPLOYMENT_TARGET|RUN_CLANG_STATIC_ANALYZER|COMPILER_INDEX_STORE_ENABLE|SIMCTL_CHILD_[A-Z0-9_]+)$`)
+var notAReport = regexp.MustCompile(`^(?:NTH_AGENT_[A-Z_]+|NTH_AGENT_KEY_SHA256|THIRD_PARTY_NOTICES|ANDROID_[A-Z_]+|ADB_[A-Z_]+|APPIUM_[A-Z_]+|GITHUB_[A-Z_]+|NODE_AUTH_TOKEN|NPM_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_IDENTITY|DEVELOPMENT_TEAM|ACTIONS_[A-Z_]+|RUNNER_[A-Z_]+|ITYPE_STATUS_BAR|CODE_SIGNING_ALLOWED|CODE_SIGN_STYLE|IPHONEOS_DEPLOYMENT_TARGET|RUN_CLANG_STATIC_ANALYZER|COMPILER_INDEX_STORE_ENABLE|SIMCTL_CHILD_[A-Z0-9_]+)$`)
 
 var pointerRules = []struct {
 	rx   *regexp.Regexp

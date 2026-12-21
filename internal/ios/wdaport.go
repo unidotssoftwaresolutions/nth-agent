@@ -53,6 +53,21 @@ func WithWdaPort(udid string, devicePort uint16, do func(baseURL string) error) 
 	return do(baseURL)
 }
 
+// HoldForward forwards a port of 127.0.0.1 to one of the phone's until stop is called, by the same listener as WithWdaPort. THE PHONE IS
+// LOOKED FOR AT EACH CONNECTION, since usbmuxd gives it another number when its cable was out and is in again; and only its cable is used.
+// go-ios would also reach a phone over the network.
+func HoldForward(udid string, devicePort uint16) (baseURL string, stop func(), err error) {
+	_, baseURL, stop, err = startWdaForward(func(c net.Conn) {
+		device, err := deviceOnTheCable(udid)
+		if err != nil || !IsCabled(device.Properties.ConnectionType) {
+			_ = c.Close()
+			return
+		}
+		_ = forward.StartNewProxyConnection(context.TODO(), c, device.DeviceID, devicePort)
+	}, nil)
+	return baseURL, stop, err
+}
+
 // deviceOnTheCable is usbmuxd's entry for udid, the USB one when there are two.
 func deviceOnTheCable(udid string) (goios.DeviceEntry, error) {
 	list, err := goios.ListDevices()
@@ -109,7 +124,12 @@ func startWdaForward(forwardTo func(net.Conn), owner netcap.PeerOwner) (net.Addr
 			}
 			open[c] = struct{}{}
 			mu.Unlock()
-			go forwardTo(c)
+			go func() {
+				forwardTo(c)
+				mu.Lock()
+				defer mu.Unlock()
+				delete(open, c) // over: a forward that is held for hours keeps nothing of it
+			}()
 		}
 	}()
 	stop := func() {

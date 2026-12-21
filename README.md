@@ -198,6 +198,23 @@ where it looked. The signing identity is `--ios-signing-id`; unset, it is **`App
 name a free Personal Team's certificate carries, and Appium's own default. The build lands under your
 user config directory unless `--derived-data-path` says otherwise.
 
+**Without a team and a bundle id,** here or in the environment, it sets up an iPhone for your AI tool instead:
+
+```
+npx {{PACKAGE}}@latest setup-ios
+```
+
+It puts a small helper app on the iPhone, which needs iOS 17 or later. The app is built on your Mac with your Xcode, from
+source this package carries, and signed by your own Apple team. If something is missing, it says what to do, one step at a
+time. Before it builds anything it says what it will do and waits for your yes. A free Apple account works; the app then lasts
+7 days, and you run this again. The app stays on the iPhone and runs only while it is used. To take it off:
+
+```
+npx {{PACKAGE}}@latest setup-ios --remove
+```
+
+AI tools cannot use a real iPhone yet, so today this only prepares it.
+
 ### `upload` — put a build where BrowserStack can run it
 
 ```sh
@@ -615,6 +632,7 @@ they name and ask who runs it; one that points adb off this machine's `127.0.0.1
 | `--wda-project PATH` | — (the search honours `APPIUM_HOME`) | setup-ios | the `WebDriverAgent.xcodeproj` to build, instead of searching Appium's home |
 | `--derived-data-path PATH` | — | setup-ios | where the build lands; unset, a directory under your user config dir |
 | `--yes` | — | setup-ios | answer the plan's question in advance |
+| `--remove` | — | setup-ios | take the AI tool's helper app off the iPhone |
 | `--farm URL` | `NTH_AGENT_FARM` | connect | optional: the farm's base URL, `https://farm.nthcase.com` when neither is given — `https://` required unless exactly `localhost` or a loopback address |
 | `--token TOKEN` | `NTH_AGENT_TOKEN` — **or let `connect` ask** | connect | the workspace agent token; the flag puts it in `ps`, an inline `export` puts it in your history file — see `connect` above |
 | `--keep-wda-warm` | — | connect | leave WebDriverAgent running after a run instead of stopping it when idle |
@@ -747,6 +765,13 @@ setup-ios — the one-time build, so you do not have to assemble it from a log:
   --wda-project PATH       a WebDriverAgent.xcodeproj elsewhere than Appium's default location
   --derived-data-path PATH where to build (default: beside this agent's own state)
   --yes                    answer the question in advance; without it you are asked
+
+setup-ios without a team and a bundle id — the helper app for your AI tool, on one iPhone:
+  npx {{PACKAGE}}@latest setup-ios [--udid UDID] [--yes]
+  npx {{PACKAGE}}@latest setup-ios --remove [--udid UDID]
+
+  With more than one iPhone or Apple team it asks which; the team is remembered. NTH_AGENT_IOS_TEAM_ID or
+  NTH_AGENT_IOS_WDA_BUNDLE_ID in the environment means the build above, so unset them for this one.
 ```
 
 ### `upload`, its options

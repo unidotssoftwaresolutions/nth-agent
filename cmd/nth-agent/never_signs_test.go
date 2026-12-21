@@ -62,6 +62,13 @@ const captureCAFile = "internal/netcap/ca.go"
 
 var captureCAMayMint = []string{"x509.CreateCertificate", "rsa.GenerateKey", "ecdsa.GenerateKey"}
 
+// helperProfileFile is the ONE file that may name the profile inside a signed app. It READS there, in the helper app that Xcode built and signed on
+// this Mac, which iPhones it runs on and until when, and writes nothing (AN AI TOOL ON A REAL IPHONE, 2026-12-22).
+const (
+	helperProfileFile = "internal/simhelper/phone_build.go"
+	helperMayRead     = "embedded.mobileprovision"
+)
+
 func nonTestGoFiles(t *testing.T) (root string, files []string) {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -94,7 +101,7 @@ func nonTestGoFiles(t *testing.T) (root string, files []string) {
 
 func TestTheAgentNeverSignsAnApp(t *testing.T) {
 	root, files := nonTestGoFiles(t)
-	excused := 0
+	excused, read := 0, 0
 	for _, path := range files {
 		source, err := os.ReadFile(path)
 		if err != nil {
@@ -111,6 +118,10 @@ func TestTheAgentNeverSignsAnApp(t *testing.T) {
 					excused++
 					continue
 				}
+				if rel == helperProfileFile && said == helperMayRead {
+					read++
+					continue
+				}
 				line := 1 + strings.Count(string(source[:loc[0]]), "\n")
 				t.Errorf("%s:%d says %q — this agent never signs or re-signs an app, never touches a signing identity, and creates a certificate or a key only in %s (network capture's CA); a build that must be re-signed belongs on the platform's rack", rel, line, said, captureCAFile)
 			}
@@ -120,6 +131,9 @@ func TestTheAgentNeverSignsAnApp(t *testing.T) {
 	// this excuse is excusing nothing, and the line above it is the one to delete.
 	if excused == 0 {
 		t.Fatalf("%s is excused for %v and says none of them — the excuse outlived its file; remove it", captureCAFile, captureCAMayMint)
+	}
+	if read != 1 {
+		t.Fatalf("%s names the profile in a signed app %d times, and is excused for the one place it is read", helperProfileFile, read)
 	}
 }
 

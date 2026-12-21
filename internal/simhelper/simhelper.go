@@ -1,5 +1,6 @@
-// Package simhelper is the small helper app an AI tool drives an iOS simulator through: WebDriverAgent, which reads the
-// screen and touches it. Apple's own tools do neither.
+// Package simhelper is the small helper app an AI tool drives an iOS simulator or a real iPhone through: WebDriverAgent, which
+// reads the screen and touches it. Apple's own tools do neither. It began with simulators, which its name still says; what is
+// different on a real iPhone is in the files that begin with phone.
 //
 // THE SOURCE IS CARRIED, NEVER THE APP. The helper holds Apple's test runner, which is not ours to give away, and it has to
 // match the Xcode it runs beside. So the agent carries WebDriverAgent's source (WebDriverAgent/, clean, at the version and
@@ -9,8 +10,8 @@
 //   - it answers on 127.0.0.1 alone, and only a request that carries the key made for that one start;
 //   - a launch is never believed: it has started when it has answered, and its process is watched until then and after;
 //   - a start that dies, or answers nothing in 90 seconds, is ended and tried once more, and then it says so (StoppedTwice);
-//   - it is stopped from outside, by simctl, never through its own stop address;
-//   - it is taken off the simulator when the agent lets the simulator go (LetGo).
+//   - it is stopped from outside, by simctl or devicectl, never through its own stop address;
+//   - it is taken off a simulator when the agent lets the simulator go (LetGo). On a real iPhone it stays, stopped.
 //
 // ONLY ON A MAC. Elsewhere every call answers ErrNeedsAMac, and the source is not in the program (source_other.go).
 package simhelper
@@ -144,14 +145,9 @@ func (h *Helper) launch(ctx context.Context, xcode xcode, sim Simulator) (*Runni
 		return nil, err
 	}
 	key := rand.Text()
-	running := &Running{
-		helper: h, xcode: xcode, sim: sim, died: make(chan struct{}),
-		base:   "http://127.0.0.1:" + strconv.Itoa(port),
-		admit:  func(r *http.Request) { r.Header.Set(keyHeader, key) },
-		client: &http.Client{Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-	}
-	err = running.begin(ctx, port, key)
-	if err != nil {
+	running := answering("http://127.0.0.1:"+strconv.Itoa(port), key)
+	running.helper, running.xcode, running.sim, running.on = h, xcode, sim, onSimulator{h, xcode, sim}
+	if err = running.begin(ctx, port, key); err != nil {
 		tidy, done := tidying(ctx)
 		defer done()
 		_ = running.end(tidy)
@@ -161,9 +157,18 @@ func (h *Helper) launch(ctx context.Context, xcode xcode, sim Simulator) (*Runni
 	return running, nil
 }
 
+// answering is a helper that is to answer at base, to key alone.
+func answering(base, key string) *Running {
+	return &Running{
+		died: make(chan struct{}), base: base,
+		admit:  func(r *http.Request) { r.Header.Set(keyHeader, key) },
+		client: &http.Client{Transport: &http.Transport{Proxy: nil}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	}
+}
+
 func (r *Running) begin(ctx context.Context, port int, key string) error {
 	on := r.helper.on
-	ctx, done := context.WithTimeoutCause(ctx, on.patience, errors.New("it answered nothing in "+on.patience.String()))
+	ctx, done := within(ctx, on.patience)
 	defer done()
 	// simctl gives the app what is named SIMCTL_CHILD_, and iOS writes all of it to the simulator's log. So the helper is
 	// given the key's sum, which tells nobody a key of 130 random bits.
@@ -184,8 +189,18 @@ func (r *Running) begin(ctx context.Context, port int, key string) error {
 	if r.pid, err = launchedAs(said); err != nil {
 		return err
 	}
+	return r.settles(ctx)
+}
+
+// within is the time one start has, and what is said when it is over.
+func within(ctx context.Context, patience time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, patience, errors.New("it answered nothing in "+patience.String()))
+}
+
+// settles waits until a helper that was launched has answered, with its process alive.
+func (r *Running) settles(ctx context.Context) error {
 	for {
-		if !on.alive(r.pid) {
+		if !r.on.alive(ctx, r) {
 			return errors.New("its process ended as it was starting")
 		}
 		if r.answers(ctx) {
@@ -245,6 +260,22 @@ type Running struct {
 	client *http.Client
 	pid    int
 	died   chan struct{} // closed when the process is gone, however it went
+	on     device
+}
+
+// device is what a helper runs on, asked and told from outside.
+type device interface {
+	alive(ctx context.Context, r *Running) bool // its process is there; also when that could not be asked
+	watch(r *Running)                           // lasts as long as the process does
+	end(ctx context.Context, r *Running) error  // ends the process, and waits until it is gone
+	letGo(ctx context.Context) error            // takes the helper off, where it does not stay
+}
+
+// onSimulator is a simulator: its apps are processes of this Mac.
+type onSimulator struct {
+	helper *Helper
+	xcode  xcode
+	sim    Simulator
 }
 
 // Ask sends one request with this start's key. The helper's own stop address is refused: it is stopped with Stop.
@@ -266,15 +297,20 @@ func (r *Running) Ask(ctx context.Context, method, path string, body io.Reader) 
 // Died is closed when the helper's process is gone.
 func (r *Running) Died() <-chan struct{} { return r.died }
 
-// watch lasts as long as the process does.
 func (r *Running) watch() {
-	for r.helper.on.alive(r.pid) {
-		time.Sleep(watchEvery)
-	}
+	r.on.watch(r)
 	close(r.died)
 }
 
-// Stop ends the helper and leaves it on the simulator.
+func (s onSimulator) alive(_ context.Context, r *Running) bool { return s.helper.on.alive(r.pid) }
+
+func (s onSimulator) watch(r *Running) {
+	for s.helper.on.alive(r.pid) {
+		time.Sleep(watchEvery)
+	}
+}
+
+// Stop ends the helper and leaves it where it is.
 func (r *Running) Stop(ctx context.Context) error {
 	select {
 	case <-r.died: // it is gone already, and its process id may be somebody else's by now
@@ -286,23 +322,29 @@ func (r *Running) Stop(ctx context.Context) error {
 	return r.end(tidy)
 }
 
-// LetGo ends the helper and takes it off the simulator: what the agent does when it lets the simulator go.
+// LetGo ends the helper, and takes it off a simulator: what the agent does when it lets a device go.
 func (r *Running) LetGo(ctx context.Context) error {
 	stopped := r.Stop(ctx)
 	tidy, done := tidying(ctx)
 	defer done()
-	return errors.Join(stopped, r.helper.remove(tidy, r.xcode, r.sim))
+	return errors.Join(stopped, r.on.letGo(tidy))
 }
+
+func (r *Running) end(ctx context.Context) error {
+	r.client.CloseIdleConnections()
+	return r.on.end(ctx, r)
+}
+
+func (s onSimulator) letGo(ctx context.Context) error { return s.helper.remove(ctx, s.xcode, s.sim) }
 
 // end terminates the helper from outside and waits until its process is gone. simctl refuses to terminate an app that is
 // not running, so its refusal counts only while the process is there.
-func (r *Running) end(ctx context.Context) error {
-	r.client.CloseIdleConnections()
-	_, err := r.helper.simctl(ctx, r.xcode, nil, "terminate", r.sim.UDID, BundleID)
-	for r.pid > 0 && r.helper.on.alive(r.pid) {
+func (s onSimulator) end(ctx context.Context, r *Running) error {
+	_, err := s.helper.simctl(ctx, s.xcode, nil, "terminate", s.sim.UDID, BundleID)
+	for r.pid > 0 && s.helper.on.alive(r.pid) {
 		select {
 		case <-ctx.Done():
-			return errors.Join(errors.New("the helper app is still running on "+r.sim.Name), err)
+			return errors.Join(errors.New("the helper app is still running on "+s.sim.Name), err)
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
