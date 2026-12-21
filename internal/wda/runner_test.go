@@ -105,8 +105,8 @@ func TestAnUnreadableAnswerIsUnknownAndNeverIdle(t *testing.T) {
 	}
 }
 
-// THE STOP IS A REQUEST TO WDA, NOT A KILL — and a connection that drops while it is shutting itself down is the
-// success case as often as the failure case, so it is never reported as a failure.
+// THE STOP WITHOUT DEVICECTL IS A REQUEST TO WDA — and a real iPhone's crashes while it answers, so the connection drops. That
+// is not reported as a failure to stop: the next probe says whether it is gone.
 func TestShutdownAsksWdaAndDoesNotClaimMoreThanItDid(t *testing.T) {
 	var asked string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +124,6 @@ func TestShutdownAsksWdaAndDoesNotClaimMoreThanItDid(t *testing.T) {
 
 	server.Close()
 	if err := wda.Shutdown(context.Background(), &http.Client{Timeout: time.Second}, server.URL); err != nil {
-		t.Fatalf("a dropped connection during its own shutdown is not a failure to report: %v", err)
+		t.Fatalf("a dropped connection during its own shutdown does not say it still runs: %v", err)
 	}
 }

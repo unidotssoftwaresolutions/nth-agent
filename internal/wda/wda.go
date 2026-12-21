@@ -40,6 +40,7 @@ type Plan struct {
 	BundleID        string // the WebDriverAgent bundle id registered to that team
 	SigningID       string // "Apple Development" for a free Personal Team
 	DerivedDataPath string // where the build's products land; the ONLY path this package writes to
+	BuiltForIOS     string // the lowest iOS version to build for; "" = what the project asks for (DeploymentTarget)
 }
 
 // ProjectSearchPaths are where Appium's WebDriverAgent copy lives, in the order they are tried. APPIUM_HOME wins
@@ -94,8 +95,10 @@ func DefaultDerivedDataPath(configDir string) string {
 //	DEVELOPMENT_TEAM=<team>                 on the COMMAND LINE, which applies to EVERY target. Setting it in Xcode
 //	                                        on one target leaves the others on whatever the project shipped with,
 //	                                        and the library target is where that bites.
+//	IPHONEOS_DEPLOYMENT_TARGET=<version>    only when the project asks for an iOS version this Mac's Xcode no longer
+//	                                        builds for: xcodebuild then refuses the whole build (DeploymentTarget).
 func (p Plan) Command() (string, []string) {
-	return "xcodebuild", []string{
+	args := []string{
 		"build-for-testing",
 		"-project", p.ProjectPath,
 		"-scheme", Scheme,
@@ -108,6 +111,10 @@ func (p Plan) Command() (string, []string) {
 		"PRODUCT_BUNDLE_IDENTIFIER=" + p.BundleID,
 		"CODE_SIGN_IDENTITY=" + p.SigningID,
 	}
+	if p.BuiltForIOS != "" {
+		args = append(args, "IPHONEOS_DEPLOYMENT_TARGET="+p.BuiltForIOS)
+	}
+	return "xcodebuild", args
 }
 
 // Shell renders the command as a person would paste it. Quoting is deliberately simple and only where needed:
@@ -140,6 +147,9 @@ func (p Plan) Describe() string {
 	fmt.Fprintf(&b, "  phone     %s\n", phone)
 	fmt.Fprintf(&b, "  team      %s, signing as %q\n", p.TeamID, p.SigningID)
 	fmt.Fprintf(&b, "  bundle id %s\n", p.BundleID)
+	if p.BuiltForIOS != "" {
+		fmt.Fprintf(&b, "  iOS       %s and later (the project asks for an older one, which this Mac's Xcode no longer builds for)\n", p.BuiltForIOS)
+	}
 	fmt.Fprintf(&b, "  output    %s  (the only path this writes to)\n", p.DerivedDataPath)
 	fmt.Fprintln(&b)
 	fmt.Fprintln(&b, "  APPLE WILL REGISTER THIS PHONE against your developer account, and may create a")

@@ -2,6 +2,7 @@ package connect
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -38,7 +39,7 @@ type WdaIdleDecision int
 const (
 	// WdaLeaveAlone: do nothing. The default answer, and the answer to every question that was not established.
 	WdaLeaveAlone WdaIdleDecision = iota
-	// WdaStop: it has been idle for the whole window — ask it to end itself.
+	// WdaStop: it has been idle for the whole window — end it, if it still is when it is looked at again (wda.EndIdle).
 	WdaStop
 )
 
@@ -97,7 +98,7 @@ func (t *WdaIdleTracker) Decide(udid string, state wda.RunnerState, now time.Tim
 		if now.Sub(since) < t.after() {
 			return WdaLeaveAlone
 		}
-		// STOP — and restart the clock rather than forgetting it, so a shutdown that did not take is retried a
+		// STOP — and restart the clock rather than forgetting it, so a stop that did not take is retried a
 		// window later instead of every tick. A cleanup that hammers is a cleanup nobody leaves switched on.
 		t.idleSince[udid] = now
 		return WdaStop
@@ -166,6 +167,9 @@ func itoa(n int) string {
 // the answer. It touches nothing else — the report is built from the probe outcomes exactly as before, and this
 // runs beside it rather than inside it.
 //
+// ONE STOP A TICK. A stop may take seconds, and this tick's heartbeat waits for it; phones that became idle together are
+// stopped in the ticks that follow, their clocks untouched.
+//
 // It is skipped whole when the build cannot ask (WdaProbe nil), which is what keeps a machine with no way to reach
 // a phone byte-for-byte what it was.
 func tidyWda(ctx context.Context, cfg Config, narrator *narrator, tracker *WdaIdleTracker, outcomes []inventory.Outcome) {
@@ -203,17 +207,22 @@ func tidyWda(ctx context.Context, cfg Config, narrator *narrator, tracker *WdaId
 			if tracker.Decide(device.ID, status.State, now()) != WdaStop || cfg.WdaStop == nil {
 				continue
 			}
-			if err := cfg.WdaStop(ctx, device.ID, port); err != nil {
+			err := cfg.WdaStop(ctx, device.ID, port)
+			if errors.Is(err, wda.ErrNotIdle) {
+				return // a session began in between, or it could not be asked: nothing was done to it, so nothing is said
+			}
+			if err != nil {
 				narrator.problem(ui.Problem{Level: ui.LevelLook,
 					What: fmt.Sprintf("could not stop WebDriverAgent on %s — it is still running there", device.ID),
 					Why:  "Your phone keeps showing \"Automation Running\" until it stops.",
 					Do:   "unplug the phone, or stop the agent (Ctrl-C)",
 					Raw:  farm.OneLineForTerminal(err.Error())})
-				continue
+				return
 			}
 			narrator.say("nothing has used WebDriverAgent on %s for %s, so it was asked to stop — your phone should "+
 				"drop the \"Automation Running\" banner. The next run there starts cold (about five seconds more).",
 				device.ID, humaniseIdle(tracker.after()))
+			return
 		}
 	}
 }

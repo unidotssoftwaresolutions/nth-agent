@@ -2,11 +2,14 @@ package connect_test
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/connect"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
@@ -198,5 +201,65 @@ func TestWithoutTheFlagEveryOfferableIphoneIsAskedExactlyOncePerTick(t *testing.
 		if udid != "00008030-HEALTHY" {
 			t.Fatalf("only an OFFERABLE iPhone is asked — never the Android, never the unusable one: %v", asked)
 		}
+	}
+}
+
+// ── ENDED FROM OUTSIDE (0.9.1): what the loop does with each answer of a stop ────────────────────────────────
+
+// idleTicks runs the loop over phones that are idle at every tick, a minute apart, with a one-minute window.
+func idleTicks(t *testing.T, ticks int, stop error, udids ...string) (stopped []string, transcript string) {
+	t.Helper()
+	_, server := newStubFarm(t)
+	var out strings.Builder
+	cfg := config(server, &out, ticks)
+	tick := 0
+	cfg.Probes = func(context.Context) []inventory.Outcome {
+		tick++
+		var phones []inventory.Offerable
+		for _, id := range udids {
+			phones = append(phones, inventory.Offerable{ID: id})
+		}
+		return []inventory.Outcome{inventory.Answered(inventory.IOS, phones, nil)}
+	}
+	cfg.Now = func() time.Time { return at(tick) }
+	cfg.WdaIdleAfter = time.Minute
+	gone := map[string]bool{}
+	cfg.WdaProbe = func(_ context.Context, udid string, _ uint16) wda.RunnerStatus {
+		if gone[udid] {
+			return wda.RunnerStatus{State: wda.RunnerNotListening}
+		}
+		return wda.RunnerStatus{State: wda.RunnerIdle}
+	}
+	first := 0
+	cfg.WdaStop = func(_ context.Context, udid string, _ uint16) error {
+		if first == 0 {
+			first = tick
+		}
+		stopped = append(stopped, udid+" "+strconv.Itoa(tick-first))
+		gone[udid] = stop == nil
+		return stop
+	}
+	if err := connect.Run(t.Context(), cfg); err != nil {
+		t.Fatal(err)
+	}
+	return stopped, out.String()
+}
+
+// A session that began while the agent was about to stop its helper is somebody at work: nothing is said, and nothing was done.
+func TestAHelperThatIsInUseAgainIsNotCalledStopped(t *testing.T) {
+	stopped, said := idleTicks(t, 2, wda.ErrNotIdle, udid)
+	if len(stopped) != 1 || strings.Contains(said, "nothing has used WebDriverAgent") || strings.Contains(said, "could not stop") {
+		t.Errorf("stops %v, said:\n%s", stopped, said)
+	}
+	if _, said := idleTicks(t, 2, nil, udid); !strings.Contains(said, "nothing has used WebDriverAgent") {
+		t.Errorf("a stop that worked is said:\n%s", said)
+	}
+}
+
+// A stop may take seconds, and the farm waits for the heartbeat after it: phones that are idle together are stopped one a tick.
+func TestPhonesThatAreIdleTogetherAreStoppedOneATick(t *testing.T) {
+	stopped, _ := idleTicks(t, 4, nil, "PHONE-A", "PHONE-B")
+	if want := []string{"PHONE-A 0", "PHONE-B 1"}; !slices.Equal(stopped, want) {
+		t.Errorf("stopped %v, want %v", stopped, want)
 	}
 }

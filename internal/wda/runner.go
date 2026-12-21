@@ -32,8 +32,10 @@ import (
 // `GET /status` is served `.withoutSession` (FBSessionCommands.m:48) and every WDA response carries
 // `sessionId = [FBSession activeSession].identifier ?: NSNull.null` (FBResponsePayload.m:94). So a null sessionId is
 // WebDriverAgent saying, about itself, that nothing is driving it — which is the question, asked of the thing that
-// knows, rather than the easiest thing to code. `GET /wda/shutdown` (FBWebServer.m:265) is its own stop: we ask it
-// to end itself rather than killing a process on somebody's phone.
+// knows, rather than the easiest thing to code.
+//
+// ENDING IT IS ANOTHER MATTER. `GET /wda/shutdown` (FBWebServer.m:265) is its own stop, and on a real iPhone it crashes in it
+// (Shutdown). So an idle one is ended from outside, by its declared bundle id (EndIdle), and asked only where that cannot be.
 
 // AppiumDefaultAgentPort is the port WebDriverAgent listens on when NOBODY SAYS OTHERWISE — Appium's
 // `WDA_AGENT_PORT` (lib/webdriveragent.ts:34).
@@ -129,8 +131,9 @@ func ReadStatus(ctx context.Context, client *http.Client, baseURL string) Runner
 	return RunnerStatus{State: RunnerIdle}
 }
 
-// Shutdown asks WebDriverAgent to end itself — its own route, not a process kill. We stop the thing we did not
-// start by asking it, which is the only way to do it without touching anything else on somebody's machine.
+// Shutdown asks WebDriverAgent to end itself, by its own route. IT ENDS, AND IT CRASHES AS IT DOES: five of five on a real
+// iPhone (2026-12-21, EXC_BAD_ACCESS in -[RoutingConnection setHeadersForResponse:isError:]), each with a crash report on
+// the phone. So it is the way for a phone Apple's devicectl cannot reach, and EndIdle is the first one.
 func Shutdown(ctx context.Context, client *http.Client, baseURL string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/wda/shutdown", nil)
 	if err != nil {
@@ -138,8 +141,9 @@ func Shutdown(ctx context.Context, client *http.Client, baseURL string) error {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		// WDA tears its own server down while answering, so a dropped connection here is the SUCCESS case as often
-		// as it is a failure. The caller's next probe is what settles it — this never claims more than it did.
+		// A DROPPED CONNECTION IS WHAT THE CRASH LOOKS LIKE FROM HERE, and what a cable that came out looks like too.
+		// It says nothing about how WebDriverAgent ended, or whether it did: the caller's next probe settles that, so
+		// this is not reported as a failure and is no proof of a clean stop either.
 		return nil
 	}
 	defer resp.Body.Close()

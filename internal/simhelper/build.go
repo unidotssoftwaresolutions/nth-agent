@@ -15,6 +15,7 @@ import (
 	"howett.net/plist"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/private"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
 // ── BUILT ONCE FOR EACH XCODE AND EACH VERSION OF THE AGENT ──────────────────────────────────────────────────────────
@@ -244,16 +245,11 @@ func findXcode(selected string, installed []string) (xcode, error) {
 		var version struct {
 			Build string `plist:"ProductBuildVersion"`
 		}
-		var sdk struct {
-			Targets map[string]struct {
-				Lowest string `plist:"MinimumDeploymentTarget"`
-			} `plist:"SupportedTargets"`
-		}
-		if readPlist(filepath.Join(developer, "..", "version.plist"), &version) != nil ||
-			readPlist(filepath.Join(x.simulatorPlatform(), "Developer", "SDKs", "iPhoneSimulator.sdk", "SDKSettings.plist"), &sdk) != nil {
+		if readPlist(filepath.Join(developer, "..", "version.plist"), &version) != nil {
 			continue
 		}
-		x.build, x.lowestIOS = version.Build, sdk.Targets["iphonesimulator"].Lowest
+		x.build = version.Build
+		x.lowestIOS = wda.LowestIOS(filepath.Join(x.simulatorPlatform(), "Developer", "SDKs", "iPhoneSimulator.sdk"), "iphonesimulator")
 		if x.build != "" && x.lowestIOS != "" {
 			return x, nil
 		}

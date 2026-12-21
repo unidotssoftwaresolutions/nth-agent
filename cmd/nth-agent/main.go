@@ -571,9 +571,10 @@ func runConnect(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int 
 	}
 
 	// PUTTING THE PHONE BACK THE WAY WE FOUND IT. The probe and the stop are wired here, where the real device is
-	// reachable; the loop holds only the decision. Both talk to WebDriverAgent's own HTTP API over a usbmuxd
+	// reachable; the loop holds only the decision. The probe talks to WebDriverAgent's own HTTP API over a usbmuxd
 	// forward that lives exactly as long as the call — see internal/ios.WithWdaPort for why that, and not the
-	// CoreDevice tunnel or a reconfigured Appium.
+	// CoreDevice tunnel or a reconfigured Appium. The stop ends the declared WebDriverAgent from outside, with Apple's
+	// devicectl, and asks over the same forward only where devicectl cannot (wda.EndIdle).
 	wdaClient := &http.Client{Timeout: wda.ProbeTimeout}
 	// ONE CHOOSER, TWO READERS: it decides the number this machine DECLARES for each phone, and both the
 	// registration and the idle probe ask it. A second derivation anywhere is a second chance to be wrong about
@@ -595,7 +596,11 @@ func runConnect(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int 
 		return status
 	}
 	stopWda := func(ctx context.Context, udid string, port uint16) error {
-		return ios.WithWdaPort(udid, port, func(baseURL string) error { return wda.Shutdown(ctx, wdaClient, baseURL) })
+		return wda.EndIdle(ctx, udid, iosWdaBundleID, wda.Exec,
+			func() wda.RunnerState { return probeWda(ctx, udid, port).State },
+			func() error {
+				return ios.WithWdaPort(udid, port, func(baseURL string) error { return wda.Shutdown(ctx, wdaClient, baseURL) })
+			})
 	}
 
 	idleAfter := connect.DefaultWdaIdleAfter

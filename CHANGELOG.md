@@ -4,6 +4,16 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.9.1
+
+- **`setup-ios` works with Xcode 27.2.** It failed after a few seconds there: Appium's WebDriverAgent project asks for an iOS
+  version that this Xcode no longer builds for. It is now built for the lowest version your Xcode has. The plan names that version
+  before you say yes, and so does the command you can copy.
+- **`connect` no longer crashes WebDriverAgent when it stops it.** After five minutes without use, WebDriverAgent was asked to end
+  itself, crashed as it did, and left a crash report on your iPhone each time. Now Apple's `devicectl`, which comes with Xcode,
+  ends it, and only when it is still idle. Nothing else on the phone is ended.
+- **On iOS 16 and earlier it is stopped as before,** and may still leave a crash report: `devicectl` needs iOS 17.
+
 ## 0.9.0
 
 - **Your AI tool can use an iOS simulator on your Mac.** You need Xcode and a simulator that is open. Ask it: *"What is on my

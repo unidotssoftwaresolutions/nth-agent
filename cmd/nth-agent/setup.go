@@ -35,6 +35,9 @@ const buildTimeout = 10 * time.Minute
 // setupSystem is the system setup-ios runs on (runtime.GOOS) — A TEST SEAM.
 var setupSystem = runtime.GOOS
 
+// setupAsks runs the one question setup-ios has for Xcode before the plan is printed (wda.DeploymentTarget) — A TEST SEAM.
+var setupAsks wda.Runner = wda.Exec
+
 func runSetupIos(inv *invocation, stdin io.Reader, stdout, stderr io.Writer, build wda.Runner) int {
 	// iPhones need a Mac (AN_AGENT_THAT_DRIVES_ANDROID_ON_ANY_MACHINE): said plainly, before anything is looked for.
 	if setupSystem != "darwin" { // WAS "windows" alone: on Linux it looked for Xcode first
@@ -90,6 +93,7 @@ func runSetupIos(inv *invocation, stdin io.Reader, stdout, stderr io.Writer, bui
 	plan := wda.Plan{
 		ProjectPath: project, UDID: udid, TeamID: teamID, BundleID: bundleID,
 		SigningID: signingID, DerivedDataPath: derived,
+		BuiltForIOS: wda.DeploymentTarget(context.Background(), project, setupAsks),
 	}
 
 	fmt.Fprint(stdout, plan.Describe())

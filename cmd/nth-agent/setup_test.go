@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -142,6 +145,42 @@ func TestAFailedBuildShowsXcodebuildsOwnErrorNotACode(t *testing.T) {
 	// The code may be shown — it just may never be the ONLY thing shown.
 	if strings.TrimSpace(said) == "65" {
 		t.Fatal("an exit code alone is the defect this verb exists to remove")
+	}
+}
+
+// THE VERSION THE BUILD IS FOR IS IN THE PLAN BEFORE THE YES, in the command a person can copy, and in the build itself.
+func TestTheSetupBuildsForAVersionThisXcodeHas(t *testing.T) {
+	folder := t.TempDir()
+	project := filepath.Join(folder, "WebDriverAgent.xcodeproj")
+	for path, text := range map[string]string{
+		filepath.Join(project, "project.pbxproj"): "IPHONEOS_DEPLOYMENT_TARGET = 13.0;\n",
+		filepath.Join(folder, "sdk", "SDKSettings.plist"): `<plist version="1.0"><dict><key>SupportedTargets</key><dict><key>iphoneos</key><dict>` +
+			`<key>MinimumDeploymentTarget</key><string>16.1</string></dict></dict></dict></plist>`,
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asks := setupAsks
+	t.Cleanup(func() { setupAsks = asks })
+	setupAsks = func(context.Context, string, ...string) (string, int, error) {
+		return filepath.Join(folder, "sdk") + "\n", 0, nil
+	}
+	inv := setupInvocation()
+	inv.Values["--wda-project"] = []string{project}
+
+	var out, errOut strings.Builder
+	refused := &recordingBuild{}
+	runSetupIos(inv, strings.NewReader("no\n"), &out, &errOut, refused.run)
+	if refused.ran || strings.Count(out.String(), "IPHONEOS_DEPLOYMENT_TARGET=16.1") != 1 {
+		t.Errorf("before the yes: ran %v, said\n%s", refused.ran, out.String())
+	}
+	build := &recordingBuild{output: "** TEST BUILD SUCCEEDED **"}
+	if code := runSetupIos(inv, strings.NewReader("yes\n"), &out, &errOut, build.run); code != exitOK || !slices.Contains(build.args, "IPHONEOS_DEPLOYMENT_TARGET=16.1") {
+		t.Errorf("the build: %d %v %s", code, build.args, errOut.String())
 	}
 }
 

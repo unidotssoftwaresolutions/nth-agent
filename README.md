@@ -549,9 +549,11 @@ the next run starts in about a fifth of the time (measured: 6702 ms cold, 1693 m
 your phone shows **Automation Running** after the test finishes.
 
 By default `connect` **stops it once nothing has used it for five minutes**, and never while a session is
-attached. It asks WebDriverAgent to end itself through its own `/wda/shutdown` route over a temporary USB
-port forward; it installs nothing, starts no daemon, and kills no process. It says at startup which of
-the two it will do, so nothing it does later is news.
+attached: right before it stops it, it asks once more. Apple's `devicectl`, which comes with Xcode 15 and
+later, ends that one app, the WebDriverAgent whose bundle id you declared, and nothing else on the phone.
+On iOS 16 and earlier, or without `devicectl`, WebDriverAgent is asked to end itself, and may leave a crash
+report on the phone. The agent installs nothing for this. It says at startup which of the two it will do,
+so nothing it does later is news.
 
 - `--keep-wda-warm` — leave it running. The banner stays; the next run stays fast.
 - `--wda-idle-after 30s` — change the window.
