@@ -67,7 +67,7 @@ and one of these two.
 2. **A phone with USB debugging on,** plugged in with a USB cable. Search the phone's Settings for "Build number" and tap it
    seven times, then turn on USB debugging in Developer options. Tap Allow when the phone asks.
 
-**An iOS Simulator.** Unreleased: coming with the next release. Real iPhones come later.
+**An iOS Simulator.** Real iPhones come later.
 
 1. **A Mac with Xcode,** Apple's free program that runs the iOS Simulator. Install it from the App Store and open it once.
 2. **A simulator that is open.** Run this in a terminal, and wait for its Home Screen:
@@ -812,7 +812,7 @@ npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you neve
 `type`, `scroll`, `press` (back, home, recents, enter, wake), `apps`, `open_app`, `stop_app` and `logs`. There is no shell,
 no link opener and no way to a setting but the phone's own screens.
 
-**On an iOS simulator** (Unreleased: coming with the next release) the tools are the same. `devices` takes `platform: ios`
+**On an iOS simulator** the tools are the same. `devices` takes `platform: ios`
 and lists the simulators that are open; the AI tool is told to ask for them when you mean an iPhone. `type` takes any letter,
 and `install` the `.app` folder Xcode builds for a simulator. iOS has no recents key and no wake, and cannot clear one app's
 data: the AI tool is told so, with what to do instead.
@@ -830,7 +830,7 @@ Connect, and ask again.
   you asked for. No picture, nothing else that was on the screen, nothing about your phone. A password typed as a secret is never
   sent: the test uses a login saved in your workspace.
 - **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
-- **A test saved from a simulator** (Unreleased: coming with the next release) runs on NthCase's own build of the app, not on
+- **A test saved from a simulator** runs on NthCase's own build of the app, not on
   the one on your Mac. If the app in NthCase has none yet, upload the `.app` folder Xcode built, zipped. The answer says so once,
   after the first save.
 - **The link** can save tests in the one workspace you chose, and read the names of its apps and saved logins. It cannot run a test

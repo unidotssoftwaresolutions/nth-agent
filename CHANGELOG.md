@@ -4,7 +4,7 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
-## Unreleased
+## 0.9.0
 
 - **Your AI tool can use an iOS simulator on your Mac.** You need Xcode and a simulator that is open. Ask it: *"What is on my
   iPhone's screen?"* The first time, a small helper app is built with your Xcode and put on the simulator, which takes about a
