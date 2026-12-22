@@ -1,7 +1,24 @@
 {
 	"name": "nthcase-agent",
 	"version": "0.0.0",
-	"description": "Run tests on the phones plugged into your own machine.",
+	"mcpName": "io.github.unidotssoftwaresolutions/nthcase-phone",
+	"description": "An MCP server that lets your AI tool use the Android phone, iPhone or iOS simulator on your desk; the same agent runs NthCase tests on your own phones.",
+	"keywords": [
+		"mcp",
+		"mcp-server",
+		"android",
+		"iphone",
+		"adb",
+		"ios-simulator",
+		"claude-code",
+		"cursor",
+		"grok-build",
+		"mobile-testing"
+	],
+	"homepage": "https://nthcase.com/docs/phone-from-ai-tool",
+	"bugs": {
+		"url": "https://github.com/unidotssoftwaresolutions/nth-agent/issues"
+	},
 	"bin": {
 		"nth-agent": "index.js"
 	},

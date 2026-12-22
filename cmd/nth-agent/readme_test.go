@@ -453,6 +453,9 @@ func TestEveryFlagInTheTableIsDocumentedInTheReadmeAndNoOtherFlagIs(t *testing.T
 		// ⚠️ AND HOMEBREW'S. AMENDED (THE_FIRST_MINUTE_ON_A_BARE_COMPUTER): the README gives `brew install --cask` for adb, in the
 		// words the agent itself says — somebody else's command again. WAS: the flags above and not this one.
 		"--cask": true,
+		// ⚠️ AND CLAUDE CODE'S. AMENDED (0.10.2): the README's first command is `claude mcp add --scope user …`, the line `mcp setup`
+		// gives — somebody else's command again. WAS: the flags above and not this one.
+		"--scope": true,
 	}
 	for _, q := range questionsIn(t, filepath.Join(root, "cmd", "nth-agent", "cli.go")) {
 		allowed[q] = true

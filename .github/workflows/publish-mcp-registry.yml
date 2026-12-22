@@ -1,0 +1,207 @@
+# THE ENTRY IN THE OFFICIAL MCP REGISTRY (registry.modelcontextprotocol.io), which other MCP catalogues read.
+#
+# The registry holds no program: publish/mcp/server.json says which npm package an AI tool starts, and how. So this runs after
+# publish-npm.yml, for the same tag, and refuses while npm does not serve that version. The registry's own check is the
+# package's `mcpName`, which must be the entry's name; it is compared here first, where the refusal can say what to do.
+#
+# ⚠️ A PUBLISHED VERSION CANNOT BE CHANGED. The registry takes each version once, with its words and its package as they are.
+# A mistake is put right by the next release. So nothing here fires on its own (`workflow_dispatch` and nothing else), the person
+# types the name back, and the job waits for a reviewer of the npm-publish environment, which lets in only a run from `main`.
+# A run for a version the registry already has says so and ends green.
+#
+# ⚠️ NO STORED SECRET. The job's own OIDC token signs it in (`login github-oidc`), and the registry gives this organization's
+# workflows the names under io.github.<organization>/. That token is no way into npm: npm's trusted publisher takes
+# publish-npm.yml alone. A seal in cmd/nth-agent refuses a secret here, another trigger, and `id-token: write` outside the environment.
+#
+# ⚠️ THE PUBLISHER IS ONE NAMED VERSION, AND ITS SIGNATURE IS CHECKED BEFORE IT RUNS, as the registry's own page shows
+# (modelcontextprotocol.io/registry/github-actions). To move to a newer one, change MCP_PUBLISHER_VERSION here and in the seal. An
+# "invalid audience" answer at the sign-in means the registry wants a newer one.
+
+name: publish-mcp-registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag to list (e.g. v0.1.0). npm must already serve that version."
+        required: true
+        type: string
+      confirm_name:
+        description: "Type the registry name exactly, from publish/mcp/server.json. A published version cannot be changed."
+        required: true
+        type: string
+
+permissions:
+  contents: read # to check out the tag — nothing here writes to the repository
+
+jobs:
+  mcp-registry:
+    runs-on: ubuntu-24.04
+    # THE REVIEWERS' GATE, the same as the npm publish's: GitHub asks the environment's required reviewers before the first step.
+    environment: npm-publish
+    permissions:
+      contents: read # to check out the tag
+      id-token: write # to mint the OIDC token the registry signs this job in with
+    # Every job ends on its own (CI_THAT_ALWAYS_ENDS): a few requests and one small download; 15 is generous.
+    timeout-minutes: 15
+    # The two inputs reach the scripts through env: and are quoted there, as in publish-npm.yml. The addresses are here so that the
+    # seal can run each step against a stand-in on its own computer.
+    env:
+      TAG: ${{ inputs.tag }}
+      CONFIRM_NAME: ${{ inputs.confirm_name }}
+      NPM_REGISTRY: https://registry.npmjs.org
+      MCP_REGISTRY: https://registry.modelcontextprotocol.io
+      MCP_PUBLISHER_RELEASES: https://github.com/modelcontextprotocol/registry/releases/download
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      # The tag's own tree, not the branch the button was pressed on: the entry is the one that was released.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Confirm the tag and the name
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "refusing: '$TAG' is not a release tag (vX.Y.Z)." >&2
+            exit 1
+          fi
+          if [ ! -f publish/mcp/server.json ]; then
+            echo "refusing: $TAG has no publish/mcp/server.json. It was released before there was an entry; use a newer tag." >&2
+            exit 1
+          fi
+          NAME="$(jq -er .name publish/mcp/server.json)"
+          if [ "$CONFIRM_NAME" != "$NAME" ]; then
+            echo "refusing: you typed '$CONFIRM_NAME' and the entry is named '$NAME'." >&2
+            echo "A published version cannot be changed, so this workflow will not guess at your intent." >&2
+            exit 1
+          fi
+          echo "listing $NAME, $TAG"
+
+      # ONE SOURCE FOR THE VERSION: THE TAG. The tree holds 0.0.0 in both places, so a run that failed to stamp is plainly wrong.
+      - name: Stamp the entry with the tag's version
+        run: |
+          set -euo pipefail
+          if ! jq -e '.version == "0.0.0" and (.packages | length) == 1 and .packages[0].version == "0.0.0"' publish/mcp/server.json > /dev/null; then
+            echo "refusing: publish/mcp/server.json does not hold 0.0.0 as its version and its one package's, for the tag to replace." >&2
+            exit 1
+          fi
+          jq --arg version "${TAG#v}" '.version = $version | .packages[0].version = $version' publish/mcp/server.json > "$RUNNER_TEMP/server.json"
+          mv "$RUNNER_TEMP/server.json" publish/mcp/server.json
+          cat publish/mcp/server.json
+
+      # Only a 404 means that npm has not got it. Any other answer is no answer, and stops the run too.
+      - name: npm serves this version, under this name
+        run: |
+          set -euo pipefail
+          NAME="$(jq -er .name publish/mcp/server.json)"
+          PACKAGE="$(jq -er '.packages[0].identifier' publish/mcp/server.json)"
+          VERSION="${TAG#v}"
+          STATUS="$(curl --silent --show-error --location --max-time 60 --output "$RUNNER_TEMP/npm.json" --write-out '%{http_code}' \
+            "$NPM_REGISTRY/$(jq -rn --arg name "$PACKAGE" '$name | @uri')/$VERSION")"
+          if [ "$STATUS" = "404" ]; then
+            echo "refusing: npm does not serve $PACKAGE $VERSION yet. Run publish-npm for $TAG first, then this again." >&2
+            exit 1
+          fi
+          if [ "$STATUS" != "200" ]; then
+            echo "refusing: npm answered $STATUS when asked for $PACKAGE $VERSION, so it is not known whether it is there. Try again later." >&2
+            exit 1
+          fi
+          SERVED="$(jq -r '.version // ""' "$RUNNER_TEMP/npm.json")"
+          if [ "$SERVED" != "$VERSION" ]; then
+            echo "refusing: asked for $PACKAGE $VERSION, npm answered with version '$SERVED'." >&2
+            exit 1
+          fi
+          MCP_NAME="$(jq -r '.mcpName // ""' "$RUNNER_TEMP/npm.json")"
+          if [ "$MCP_NAME" != "$NAME" ]; then
+            echo "refusing: the published $PACKAGE $VERSION has the mcpName '$MCP_NAME', and the entry is named '$NAME'." >&2
+            echo "The registry takes only an entry whose package names it. A published package cannot be changed; cut a new release." >&2
+            exit 1
+          fi
+          echo "npm serves $PACKAGE $VERSION, and it names $NAME"
+
+      # The question is a script, because it is asked twice: here, and after the publish. It prints how many entries the registry
+      # has of this name, this version and this package. The search finds parts of names too, so each is compared whole, and a long
+      # answer comes in pages, each with the cursor of the next.
+      - name: Ask the registry for this version
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/on-the-registry.sh" <<'ASK'
+          set -euo pipefail
+          name="$(jq -er .name publish/mcp/server.json)"
+          found=0
+          cursor=""
+          for page in $(seq 1 50); do
+            curl --fail --silent --show-error --location --max-time 60 --get --output "$RUNNER_TEMP/registry.json" \
+              --data-urlencode "search=$name" ${cursor:+--data-urlencode "cursor=$cursor"} "$MCP_REGISTRY/v0.1/servers"
+            here="$(jq -e --slurpfile ours publish/mcp/server.json '
+              $ours[0] as $o | [.servers[] | (.server // .) | select(.name == $o.name and .version == $o.version)
+                | select(any(.packages[]?; .identifier == $o.packages[0].identifier and .version == $o.packages[0].version))] | length
+              ' "$RUNNER_TEMP/registry.json")"
+            found=$((found + here))
+            cursor="$(jq -r '.metadata.nextCursor // ""' "$RUNNER_TEMP/registry.json")"
+            if [ "$found" -gt 0 ] || [ -z "$cursor" ]; then
+              echo "$found"
+              exit 0
+            fi
+          done
+          echo "the registry's answer did not end after $page pages" >&2
+          exit 1
+          ASK
+          FOUND="$(bash "$RUNNER_TEMP/on-the-registry.sh")"
+          if [ "$FOUND" != "0" ]; then
+            echo "The registry already has $CONFIRM_NAME ${TAG#v}. A published version cannot be changed, so there is nothing to do."
+            echo "there=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The registry does not have $CONFIRM_NAME ${TAG#v} yet."
+            echo "there=false" >> "$GITHUB_OUTPUT"
+          fi
+        id: registry
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        if: steps.registry.outputs.there == 'false'
+
+      # Nothing is unpacked before the signature says that the registry's own release workflow built this file at that tag.
+      - name: Download and verify mcp-publisher
+        if: steps.registry.outputs.there == 'false'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/publisher"
+          cd "$RUNNER_TEMP/publisher"
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          for file in "$archive" "$archive.sigstore.json"; do
+            curl --fail --location --silent --show-error --max-time 120 --output "$file" "$MCP_PUBLISHER_RELEASES/$MCP_PUBLISHER_VERSION/$file"
+          done
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar -xzf "$archive" mcp-publisher
+
+      # The publisher reads server.json from the folder it is started in.
+      - name: Sign in, validate and publish
+        if: steps.registry.outputs.there == 'false'
+        run: |
+          set -euo pipefail
+          cd publish/mcp
+          "$RUNNER_TEMP/publisher/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/publisher/mcp-publisher" validate
+          "$RUNNER_TEMP/publisher/mcp-publisher" publish
+
+      # What the publisher said is not proof. The registry is asked again, and given a minute and a half to show the entry.
+      - name: Read the entry back
+        if: steps.registry.outputs.there == 'false'
+        run: |
+          set -euo pipefail
+          for wait in 0 5 10 15 30 30; do
+            sleep "$wait"
+            FOUND="$(bash "$RUNNER_TEMP/on-the-registry.sh" || echo 0)"
+            if [ "$FOUND" != "0" ]; then
+              echo "The registry has $CONFIRM_NAME ${TAG#v}."
+              exit 0
+            fi
+          done
+          echo "::error::the publisher ended well, and the registry does not show $CONFIRM_NAME ${TAG#v}. Run this again: it publishes only if the entry is not there." >&2
+          exit 1

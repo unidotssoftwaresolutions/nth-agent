@@ -31,6 +31,9 @@ var pinnedReleases = map[string]struct{ version, sha string }{
 	"actions/upload-artifact":     {"v6.0.0", "b7c566a772e6b6bfb58ed0dc250532a479d7789f"},
 	"actions/download-artifact":   {"v7.0.0", "37930b1c2abaa49bbe596cd826c3c89aef350131"},
 	"softprops/action-gh-release": {"v2.6.2", "3bb12739c298aeb8a4eeaf626c5b8d85266b0e65"},
+	// This release and its commit are the ones the MCP Registry's own page gives (modelcontextprotocol.io/registry/github-actions),
+	// read on 2026-12-22.
+	"sigstore/cosign-installer": {"v4.1.2", "6f9f17788090df1f26f669e9d70d6ae9567deba6"},
 }
 
 // runnerImages are the images a job may name: ubuntu-24.04, the image every Linux job here has run on, and windows-2025, the

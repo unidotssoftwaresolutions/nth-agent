@@ -130,7 +130,7 @@ func TestOnlyTheNpmPublishEnvironmentCanPublishAndOnlyThroughTrustedPublishing(t
 
 func TestNothingReleasedOrPublishedIsBuiltFromACache(t *testing.T) {
 	checked := 0
-	for _, file := range []string{"release.yml", "publish-npm.yml"} {
+	for _, file := range []string{"release.yml", "publish-npm.yml", "publish-mcp-registry.yml"} {
 		for _, job := range jobBlocks(t, file) {
 			if anyCacheAction.MatchString(job.text) {
 				t.Errorf("%s job '%s' restores a cache (actions/cache)", file, job.id)

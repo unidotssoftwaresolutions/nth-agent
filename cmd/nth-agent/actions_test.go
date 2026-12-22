@@ -41,6 +41,10 @@ var jobGrants = map[string]map[string]map[string]string{
 		// actions: read downloads the archives release.yml's run kept; id-token: write is npm's trusted publishing.
 		"publish": {"contents": "read", "actions": "read", "id-token": "write"},
 	},
+	"publish-mcp-registry.yml": {
+		// id-token: write signs the job in at the MCP Registry (login github-oidc).
+		"mcp-registry": {"contents": "read", "id-token": "write"},
+	},
 }
 
 // workflowDefault is the most a workflow's own top-level `permissions:` may grant: what a job without a block of its

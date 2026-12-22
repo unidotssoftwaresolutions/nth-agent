@@ -4,7 +4,7 @@
 //   - Claude Code: code.claude.com/docs/en/mcp (--scope user, so it works in every project)
 //   - Codex: learn.chatgpt.com/docs/extend/mcp
 //   - Claude Desktop: modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers
-//   - Cursor: cursor.com/docs/mcp
+//   - Grok Build, which was Cursor until 2026-11-30: docs.grok.com/build/agents-window/mcp, read on 2026-12-22. Its file and its JSON are Cursor's
 //   - VS Code with Copilot: code.visualstudio.com/docs/agents/reference/mcp-configuration
 package mcpsetup
 
@@ -114,7 +114,7 @@ func files(system string) []file {
 	}
 	return []file{
 		{tool: "Claude Desktop", path: desktop, then: " (Settings > Developer > Edit Config opens it), then quit and reopen Claude"},
-		{tool: "Cursor", path: strings.Join([]string{home, ".cursor", "mcp.json"}, slash), typed: true},
+		{tool: "Grok Build (formerly Cursor)", path: strings.Join([]string{home, ".cursor", "mcp.json"}, slash), typed: true},
 		{tool: "VS Code with Copilot", path: strings.Join([]string{home, ".copilot", "mcp-config.json"}, slash), typed: true, allTools: true},
 	}
 }

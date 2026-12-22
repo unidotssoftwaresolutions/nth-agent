@@ -264,7 +264,7 @@ func customerText(t *testing.T, files []treeFile) []treeFile {
 		switch {
 		case f.path == "README.md" || f.path == "CHANGELOG.md" || f.path == "SECURITY.md" || f.path == "CONTRIBUTING.md" || f.path == "NOTICE":
 			out = append(out, f)
-		case strings.HasPrefix(f.path, "publish/npm/"):
+		case strings.HasPrefix(f.path, "publish/npm/"), strings.HasPrefix(f.path, "publish/mcp/"):
 			out = append(out, f)
 		case strings.HasSuffix(f.path, ".go") && !strings.HasSuffix(f.path, "_test.go") && !strings.Contains(f.path, "/farmtest/") && !strings.Contains(f.path, "testdata/"):
 			var s scanner.Scanner

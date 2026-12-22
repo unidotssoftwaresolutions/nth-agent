@@ -45,7 +45,7 @@ func TestNoAIToolTakesThisServerForTheHostedOne(t *testing.T) {
 		for _, m := range addedByFile.FindAllStringSubmatch(text, -1) {
 			printed = append(printed, m[1])
 		}
-		if len(printed) != 5 { // Claude Code, Codex, Claude Desktop, Cursor, VS Code with Copilot
+		if len(printed) != 5 { // Claude Code, Codex, Claude Desktop, Grok Build, VS Code with Copilot
 			t.Fatalf("%s: %d names read, for five AI tools: %q\n%s", system, len(printed), printed, text)
 		}
 		for _, name := range printed {

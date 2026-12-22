@@ -1,61 +1,34 @@
 # nth-agent
 
-The NthCase device agent. It reports what devices are attached to this host — and when it cannot find
-out, it says so instead of reporting an empty list.
+nth-agent is an MCP server that lets your AI tool use the phone on your desk: an Android phone or emulator, an iPhone, or an
+iOS simulator. Your AI tool sees the screen, taps, types, opens your app and reads its log. It runs on your own computer.
 
-> **An empty list is a true answer. Not having asked is not.**
+It is for people who build or test mobile apps and work with Claude Code, Claude Desktop, Grok Build (formerly Cursor), VS Code
+with Copilot or Codex. You need no NthCase account. An iPhone or a simulator needs a Mac with Xcode; an Android phone works from
+macOS, Linux or Windows.
 
-## Set up a computer
-
-```
-npx {{PACKAGE}}@latest doctor
-```
-
-The first time, it asks which phones this computer will run tests on: Android, iPhone or both, or none if you only want your
-AI tool to use your phone. It does not ask when `connect` has already heard from the farm which phones your workspace tests.
-Then it says whether the computer is ready for them and, if it is not, what to do, step by step, with the commands for your
-system. Run it again after each step. When everything is ready, its last line is the `connect` command to run.
-
-## The commands
+To add it to **Claude Code**, run this in a terminal:
 
 ```
-npx {{PACKAGE}}@latest devices      # what is attached here, what is not, and what to do about it
-npx {{PACKAGE}}@latest doctor       # what this machine NEEDS to run tests, what it has, and what to do
-npx {{PACKAGE}}@latest setup-ios    # put your AI tool's helper app on an iPhone; with a team and a bundle id, build WebDriverAgent for runs
-npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
-npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
-npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
-npx {{PACKAGE}}@latest mcp          # let your own AI tool use the phone or simulator here (see "Use it from your AI tool")
-npx {{PACKAGE}}@latest notices      # the third-party licences this program carries (see "Third-party notices")
+claude mcp add --scope user nthcase-phone -- npx -y {{PACKAGE}}@latest mcp
 ```
 
-`--help` (or `-h`) shows them on one screen, and `--version` the build version and where the notices are; both exit 0.
-`devices` and `doctor` both take `--json` for the same facts, machine-readable, and `--skip android|ios`
-to leave a platform alone for that run (it then reports *not asked*, which is a decision rather than a failure).
+For **Claude Desktop, Grok Build, VS Code or Codex**, this prints the line or the file to add:
 
-**Which phones this computer is for** is decided by the first of these that has an answer:
+```
+npx {{PACKAGE}}@latest mcp setup
+```
 
-1. `--skip`, for that run alone.
-2. Your own choice. `--platforms android|iphone|both` on `doctor` or `connect` makes it, or changes it, and it is kept: one
-   word in the file `platforms`, in the agent's state folder (`doctor --why` says where that is), which goes nowhere else.
-3. What your workspace tests, when the farm knows it. `connect` hears it and keeps it in the file `workspace-platforms`
-   beside the other, so `doctor` and `devices` use it too. It is dropped when the farm no longer says it, or after seven
-   days without hearing it.
-4. The question, in a terminal. `connect` asks it only after the farm was heard and did not say. A service or a CI job is
-   never asked: the phones attached then decide what is needed, and the rest is marked *needed only if you test* it.
+Then ask your AI tool: *"What is on my phone's screen?"* If something is missing, the answer says what to do. The next section
+has what to install first, and what your AI tool sees.
 
-A phone this computer is not for is one line on every screen, and nothing it would need is called missing. What your
-workspace tests never takes a phone off offer: one of the other kind is still offered while it is attached, and it never
-stops `connect`. When it differs from your own choice, your choice stands; `doctor --why` and `--json` say both.
-
-The platform is a **field on a device**, never a verb: there is no `ios-devices`, no required
-`--platform`. Android comes from `adb`; iOS comes from `go-ios` talking to usbmuxd.
+**The same agent runs [NthCase](https://nthcase.com) tests on your own devices.** That starts at *Set up a computer*, below.
 
 ## Use it from your AI tool
 
-Claude Code, Claude Desktop, Cursor, VS Code with Copilot and Codex can look at the Android phone on your desk, or the iOS
-Simulator on your Mac, and use it for you. No account and no Appium. You need **Node 18 or newer,** which `npx` comes with,
-and one of these two.
+Claude Code, Claude Desktop, Grok Build, VS Code with Copilot and Codex can look at the Android phone or the iPhone on your
+desk, or the iOS Simulator on your Mac, and use it for you. No account and no Appium. You need **Node 18 or newer,** which
+`npx` comes with, and one of these three.
 
 **An Android phone or emulator.** Nothing is installed on it.
 
@@ -108,6 +81,54 @@ have to restart your AI tool.
 
 More is under *`mcp`, its options and tools*, further down.
 
+## Set up a computer
+
+This is for running NthCase tests on the devices attached to this computer. Start here:
+
+```
+npx {{PACKAGE}}@latest doctor
+```
+
+The first time, it asks which phones this computer will run tests on: Android, iPhone or both, or none if you only want your
+AI tool to use your phone. It does not ask when `connect` has already heard from the farm which phones your workspace tests.
+Then it says whether the computer is ready for them and, if it is not, what to do, step by step, with the commands for your
+system. Run it again after each step. When everything is ready, its last line is the `connect` command to run.
+
+## The commands
+
+```
+npx {{PACKAGE}}@latest devices      # what is attached here, what is not, and what to do about it
+npx {{PACKAGE}}@latest doctor       # what this machine NEEDS to run tests, what it has, and what to do
+npx {{PACKAGE}}@latest setup-ios    # put your AI tool's helper app on an iPhone; with a team and a bundle id, build WebDriverAgent for runs
+npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
+npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
+npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
+npx {{PACKAGE}}@latest mcp          # let your own AI tool use the phone or simulator here (see "Use it from your AI tool")
+npx {{PACKAGE}}@latest notices      # the third-party licences this program carries (see "Third-party notices")
+```
+
+`--help` (or `-h`) shows them on one screen, and `--version` the build version and where the notices are; both exit 0.
+`devices` and `doctor` both take `--json` for the same facts, machine-readable, and `--skip android|ios`
+to leave a platform alone for that run (it then reports *not asked*, which is a decision rather than a failure).
+
+**Which phones this computer is for** is decided by the first of these that has an answer:
+
+1. `--skip`, for that run alone.
+2. Your own choice. `--platforms android|iphone|both` on `doctor` or `connect` makes it, or changes it, and it is kept: one
+   word in the file `platforms`, in the agent's state folder (`doctor --why` says where that is), which goes nowhere else.
+3. What your workspace tests, when the farm knows it. `connect` hears it and keeps it in the file `workspace-platforms`
+   beside the other, so `doctor` and `devices` use it too. It is dropped when the farm no longer says it, or after seven
+   days without hearing it.
+4. The question, in a terminal. `connect` asks it only after the farm was heard and did not say. A service or a CI job is
+   never asked: the phones attached then decide what is needed, and the rest is marked *needed only if you test* it.
+
+A phone this computer is not for is one line on every screen, and nothing it would need is called missing. What your
+workspace tests never takes a phone off offer: one of the other kind is still offered while it is attached, and it never
+stops `connect`. When it differs from your own choice, your choice stands; `doctor --why` and `--json` say both.
+
+The platform is a **field on a device**, never a verb: there is no `ios-devices`, no required
+`--platform`. Android comes from `adb`; iOS comes from `go-ios` talking to usbmuxd.
+
 ## Which machine serves what
 
 | This machine | Android phones on a USB cable | Android emulators running on it | iPhones |
@@ -138,6 +159,11 @@ alone put it (*Use it from your AI tool*, above): Homebrew's folders, winget's, 
    `npx {{PACKAGE}}@latest doctor --appium http://127.0.0.1:4723`. It says what is left to do, in order. Then `connect`, as below, which asks for the token.
 
 ### `devices` — what is attached
+
+It reports what devices are attached to this host — and when it cannot find out, it says so instead of reporting an empty
+list.
+
+> **An empty list is a true answer. Not having asked is not.**
 
 The inventory, and the three outcomes below are its whole vocabulary. Exit 0 when at least one probe
 established the truth; **zero devices attached is a success**. The last column is each phone's id, which `mcp --device` takes.
@@ -1027,6 +1053,14 @@ and npm does not attach it — measured, not assumed: nothing npm has installed 
 carries the attribute, while files in `~/Downloads` do. An `npx` user never sees the dialog and has no attribute
 to clear. Signing and notarizing would remove the step for hand-downloads too, and need an Apple Developer ID
 certificate plus a notarization submission — credentials this repository does not hold.
+
+## The MCP Registry
+
+`publish/mcp/server.json` is this agent's entry for the official MCP Registry, which other catalogues read. Its name is the
+`mcpName` in `publish/npm/package.json`, which is how the registry knows that the npm package is ours. Both versions in it are
+`0.0.0` in the tree: `.github/workflows/publish-mcp-registry.yml` puts in the tag's. A person starts that workflow, after the npm
+publish of the same tag. It publishes nothing when npm does not serve that version yet, and a version the registry has cannot
+be changed.
 
 ## Building
 

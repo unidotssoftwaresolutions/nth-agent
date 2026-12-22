@@ -86,7 +86,7 @@ func TestSetupSaysWhat072Said(t *testing.T) {
 	if n := strings.Count(b.String(), unlink); n != 6 && !*update {
 		t.Errorf("mcp unlink is named %d times", n)
 	}
-	if got, want := strings.ReplaceAll(b.String(), unlink, ""), as072(t, "setup.txt", b.String()); got != want {
+	if got, want := strings.ReplaceAll(b.String(), unlink, ""), withGrokBuild(as072(t, "setup.txt", b.String())); got != want {
 		t.Errorf("mcp setup is not what 0.7.2 said:\n%s", b.String())
 	}
 }

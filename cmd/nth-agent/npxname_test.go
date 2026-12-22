@@ -41,7 +41,8 @@ func bareCommand(t *testing.T) *regexp.Regexp {
 	return regexp.MustCompile(`(^|[^\w./-])nth-agent\s+(` + strings.Join(words, "|") + `)($|[^\w-])`)
 }
 
-var npxOf = regexp.MustCompile("npx\\s+([^\\s`'\")]+)")
+// npxOf reads past npx's own -y, which the line that adds this server to an AI tool has: the name is the word after it.
+var npxOf = regexp.MustCompile("npx\\s+(?:(?:-y|--yes)\\s+)?([^\\s`'\")]+)")
 
 // npxNames is every name text runs through npx, with any `@version` taken off.
 func npxNames(text string) []string {
@@ -199,7 +200,8 @@ func TestNoShippedTextRunsAPackageWeDoNotHold(t *testing.T) {
 	}
 	problems := commandProblems("README.md", customer, bare, "{{PACKAGE}}")
 	shipped := 0
-	for _, rel := range []string{"CHANGELOG.md", "THIRD_PARTY_NOTICES.txt", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "publish/npm/index.js", "publish/npm/package.json"} {
+	for _, rel := range []string{"CHANGELOG.md", "THIRD_PARTY_NOTICES.txt", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "publish/npm/index.js", "publish/npm/package.json",
+		"publish/mcp/server.json"} {
 		data, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
 			t.Fatal(err)
@@ -243,12 +245,12 @@ func g(v string) string { return "nth-agent " + v + "\n" }
 			t.Errorf("%q was not found", text)
 		}
 	}
-	for _, text := range []string{"npx nth-agent connect", "npx nth-agent@0.3.0 doctor", "npx other --version"} {
+	for _, text := range []string{"npx nth-agent connect", "npx nth-agent@0.3.0 doctor", "npx other --version", "npx -y nth-agent@latest mcp", "npx --yes other"} {
 		if len(commandProblems("x", text, bare, "ours")) == 0 {
 			t.Errorf("%q was not found", text)
 		}
 	}
-	for _, text := range []string{"npx ours doctor", "npx ours@1.0.0 --version", "nth-agent v0.3.0", "dist/nth-agent", "./nth-agent notices",
+	for _, text := range []string{"npx ours doctor", "npx ours@1.0.0 --version", "npx -y ours@latest mcp", "nth-agent v0.3.0", "dist/nth-agent", "./nth-agent notices",
 		"nth-agent_v0.3.0_linux_amd64.tar.gz", "another nth-agent process", "nth-agent never signs", "nthcase-agent doctor",
 		`filepath.Join(dir, "nth-agent", "capture")`, "nth-agent-darwin-arm64"} {
 		if p := commandProblems("x", text, bare, "ours"); len(p) != 0 {

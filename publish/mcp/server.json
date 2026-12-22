@@ -1,0 +1,36 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.unidotssoftwaresolutions/nthcase-phone",
+	"title": "NthCase Phone",
+	"description": "Lets your AI tool use the Android phone, iPhone or iOS simulator on your desk.",
+	"websiteUrl": "https://nthcase.com/docs/phone-from-ai-tool",
+	"repository": {
+		"url": "https://github.com/unidotssoftwaresolutions/nth-agent",
+		"source": "github"
+	},
+	"version": "0.0.0",
+	"packages": [
+		{
+			"registryType": "npm",
+			"registryBaseUrl": "https://registry.npmjs.org",
+			"identifier": "nthcase-agent",
+			"version": "0.0.0",
+			"runtimeHint": "npx",
+			"runtimeArguments": [
+				{
+					"type": "positional",
+					"value": "-y"
+				}
+			],
+			"packageArguments": [
+				{
+					"type": "positional",
+					"value": "mcp"
+				}
+			],
+			"transport": {
+				"type": "stdio"
+			}
+		}
+	]
+}

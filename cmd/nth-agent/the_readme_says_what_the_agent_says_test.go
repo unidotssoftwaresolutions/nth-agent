@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/simulator"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcpsetup"
@@ -66,6 +67,32 @@ func TestTheReadmeQuotesTheAgentsOwnWords(t *testing.T) {
 	}
 	if !strings.Contains(customer, "*"+ask+"*") {
 		t.Errorf("the README does not give the question mcp setup gives: %s", ask)
+	}
+
+	// The line that adds this server to Claude Code, as mcp setup gives it. It is the first command on the page.
+	served := command.Served("", true, "mcp")
+	add := ""
+	for _, line := range strings.Split(mcpsetup.Text("darwin", served, nil, "", ui.Mode{}), "\n") {
+		if strings.HasPrefix(line, "  claude mcp add ") {
+			add = strings.TrimSpace(line)
+		}
+	}
+	if !strings.HasSuffix(add, strings.Join(served, " ")) {
+		t.Fatalf("instrument guard: no line for Claude Code read out of mcp setup: %q", add)
+	}
+	_, first, _ := strings.Cut(customer, "\n```\n")
+	first, _, _ = strings.Cut(first, "\n```")
+	if want := strings.ReplaceAll(add, command.Package, "{{PACKAGE}}"); first != want {
+		t.Errorf("the README's first command is %q, and mcp setup gives Claude Code %q", first, want)
+	}
+
+	// Grok Build was called Cursor: the page says so once, in mcp setup's words, and then uses the new name alone.
+	const renamed = "Grok Build (formerly Cursor)"
+	if !strings.Contains(mcpsetup.Text("darwin", served, nil, "", ui.Mode{}), "\n"+renamed+" — put this in ~/.cursor/mcp.json:") {
+		t.Fatalf("instrument guard: mcp setup no longer names %s and its file", renamed)
+	}
+	if before, _, _ := strings.Cut(customer, renamed); strings.Contains(before, "Grok Build") || strings.Count(customer, "Cursor") != 1 || before == customer {
+		t.Errorf("the README does not name the tool %q first and Grok Build after that", renamed)
 	}
 
 	// A real iPhone, as the AI tool is told of one.

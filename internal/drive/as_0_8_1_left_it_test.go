@@ -66,7 +66,10 @@ func as081(t *testing.T, name, got string) {
 // comparison that holds says that every other character is as it was. What the test itself wrote stays: its titles, and the calls. So do the
 // command lines of adb and what a person typed after `mcp setup`.
 func withOurIDs(name, record string) string {
-	if name == "told-the-phone.txt" || name == "setup.txt" {
+	if name == "setup.txt" {
+		return withGrokBuild(record)
+	}
+	if name == "told-the-phone.txt" {
 		return record
 	}
 	ours := strings.NewReplacer("R5CT10ABCDE", phoneID, "R5CT20FGHIJ", secondID, "R5CT99ZZZZZ", "android-b26beeee", "192.168.1.20:5555", "android-fa8fecdb")
@@ -77,6 +80,12 @@ func withOurIDs(name, record string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// AMENDED (0.10.2): CURSOR IS CALLED GROK BUILD NOW, so the heading over its file says so. WAS: "Cursor". The records of `mcp setup` stay as 0.7.2
+// and 0.8.1 wrote them, and that heading alone is read by the new name: the file's path, its JSON and every other line are held as they were.
+func withGrokBuild(record string) string {
+	return strings.ReplaceAll(record, "\nCursor — put this in ", "\nGrok Build (formerly Cursor) — put this in ")
 }
 
 // aCall is a line that says which tool was called, and with what.
@@ -92,6 +101,10 @@ func TestTheRecordsAreReadByOneRule(t *testing.T) {
 		if got := withOurIDs("session.txt", in); got != want {
 			t.Errorf("%s is read as %s", in, got)
 		}
+	}
+	if got, want := withOurIDs("setup.txt", "Cursor\nCursor — put this in ~/.cursor/mcp.json:\nR5CT10ABCDE"),
+		"Cursor\nGrok Build (formerly Cursor) — put this in ~/.cursor/mcp.json:\nR5CT10ABCDE"; got != want {
+		t.Errorf("a record of mcp setup is read as %s", got)
 	}
 	if withOurIDs("told-the-phone.txt", "-s R5CT10ABCDE shell") != "-s R5CT10ABCDE shell" {
 		t.Error("adb is asked by the serial")

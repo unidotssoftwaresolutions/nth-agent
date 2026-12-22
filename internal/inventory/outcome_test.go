@@ -277,7 +277,8 @@ func userVisibleFiles(t *testing.T, root string) []string {
 		// the release notes. THIRD_PARTY_NOTICES.txt did NOT: it is other people's licences, generated, and its own header
 		// names the release matrix it is built from — the same reason internal/zstd and node_modules are left out.
 		case strings.HasSuffix(name, ".go"), strings.HasSuffix(name, ".js"),
-			name == "README.md", name == "package.json", name == "CHANGELOG.md":
+			name == "README.md", name == "package.json", name == "CHANGELOG.md",
+			name == "server.json": // the MCP Registry's entry, which other catalogues show
 			files = append(files, path)
 		}
 		return nil

@@ -14,8 +14,8 @@ import (
 // teaches carries @latest now, or @{{VERSION}} where the line is about pinning, and the page says what npx does with each.
 
 // npxOfThePackage is every `npx {{PACKAGE}}` in the README, with what follows the name (a version, or nothing). The name may
-// break across a line, as prose wraps it.
-var npxOfThePackage = regexp.MustCompile(`npx\s+\{\{PACKAGE\}\}(@\S*)?`)
+// break across a line, as prose wraps it, and npx's own -y may stand before it.
+var npxOfThePackage = regexp.MustCompile(`npx\s+(?:-y\s+)?\{\{PACKAGE\}\}(@\S*)?`)
 
 func TestEveryCommandTheReadmeTeachesNamesItsVersion(t *testing.T) {
 	readme := readmeText(t)

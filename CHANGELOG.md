@@ -4,6 +4,15 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.10.2
+
+- **Nothing works differently,** so there is no need to update.
+- **`mcp setup` says "Grok Build (formerly Cursor)" where it said "Cursor",** because that tool was renamed. The file and what you put in it are
+  the same: if you added this server before, change nothing.
+- **The README starts with what most people come for:** how to let your AI tool use the phone on your desk, with the line for Claude Code
+  at the top. How to run NthCase tests on your own devices comes after it.
+- **The package now says that it is an MCP server,** and carries the name it will have in the official MCP Registry.
+
 ## 0.10.1
 
 - **On a Mac without Xcode, you now read that an iPhone or an iOS simulator can be used too.** `doctor` and `mcp setup` spoke of Android
