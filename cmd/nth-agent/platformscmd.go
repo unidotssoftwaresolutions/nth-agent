@@ -170,6 +170,15 @@ func (f *farmsWord) keep(said []inventory.Platform, now time.Time) {
 	}
 }
 
+// settledPlatforms is which phones this computer is for as far as anybody said, a person first and then the farm: choosePlatforms' order for a command
+// that takes no choice and asks no question.
+func settledPlatforms(mac bool) platforms.Decision {
+	if kept := keptPlatforms(mac); kept.Decided() {
+		return kept
+	}
+	return keptWord().Decision()
+}
+
 // keptPlatforms is the answer in the state folder, as far as this system can serve it; undecided when there is none.
 func keptPlatforms(mac bool) platforms.Decision {
 	configDir, err := choiceIn()

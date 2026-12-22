@@ -40,13 +40,35 @@ func as081(t *testing.T, name, got string) {
 			t.Fatal(err)
 		}
 	}
-	want, err := os.ReadFile(path)
+	record, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != string(want) {
+	if want := withBothIDs(t, name, string(record)); got != want {
 		t.Errorf("%s is not what 0.8.1 said:\n%s\n0.8.1 said\n%s", name, got, want)
 	}
+}
+
+// AMENDED (0.10.1): ONE COMMAND IN doctor --why HAS ITS TWO IDS. WAS: the bare setup-ios, which built WebDriverAgent in 0.8.1 and has put an AI tool's
+// helper app on the iPhone since 0.10.0, so the sentence was not true any more, on any system. The files stay as 0.8.1 wrote them, and this is the one
+// rule they are read by: that sentence, once for each of the 18 computers. NOTHING ELSE IS READ OTHERWISE, on a Mac, on Linux or on Windows.
+func withBothIDs(t *testing.T, name, record string) string {
+	t.Helper()
+	if name != "doctor-why.txt" {
+		return record
+	}
+	const was = `  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios' does, and which covers every target — overrides all of it
+`
+	const is = `  DEVELOPMENT_TEAM on the command line — which 'npx nthcase-agent@latest
+  setup-ios --ios-team-id TEAM --ios-wda-bundle-id
+  com.yourcompany.WebDriverAgentRunner' does, and which covers every target —
+  overrides all of it
+`
+	if n := strings.Count(record, was); n != 18 {
+		t.Fatalf("instrument guard: 0.8.1's sentence is in its record %d times", n)
+	}
+	return strings.ReplaceAll(record, was, is)
 }
 
 // computer081 is a made-up computer: nothing of this one is asked.

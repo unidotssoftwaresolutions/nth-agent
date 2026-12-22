@@ -1,6 +1,8 @@
 ! AI tools: cannot use a phone here yet. Unlock the phone and tap Allow on its
   “Allow USB debugging?” message, then ask again. If there is no message, unplug
   the cable and plug it back in.
+· AI tools on iOS: can use an iPhone or an iOS simulator too. For those, install
+  Xcode from the App Store first and open it once.
 
 Only for NthCase test runs
 Skip this if you only want your AI tool to use the phone.

@@ -61,9 +61,13 @@ const (
 var (
 	// ErrNeedsAMac is every call on a computer that is not a Mac.
 	ErrNeedsAMac = errors.New("iOS simulators need a Mac")
-	// ErrNoXcode is a Mac without Xcode, or with Apple's command line tools alone.
-	ErrNoXcode = errors.New("This Mac needs Xcode, Apple's free program that runs the iOS Simulator. Install it from the App Store, open it once, then ask again.")
+	// ErrNoXcode is a Mac without Xcode, or with Apple's command line tools alone. Who asked about a real iPhone reads it too.
+	ErrNoXcode = errors.New("This Mac needs Xcode, Apple's free program for making apps. An iPhone and an iOS simulator both need it. Install it from the App Store, open it once, then ask again.")
 )
+
+// IOSToo is what doctor and `mcp setup` say after "AI tool", on a Mac without Xcode that is not for Android phones alone. IT ASKS FOR XCODE FOR THOSE
+// ONLY: it stands beside the steps for an Android phone, which needs none.
+const IOSToo = "can use an iPhone or an iOS simulator too. For those, install Xcode from the App Store first and open it once."
 
 // BuildFailed is an Xcode that could not build the helper. Reason is the first thing Xcode complained about, for doctor.
 type BuildFailed struct{ Reason string }

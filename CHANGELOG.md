@@ -4,6 +4,16 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.10.1
+
+- **On a Mac without Xcode, you now read that an iPhone or an iOS simulator can be used too.** `doctor` and `mcp setup` spoke of Android
+  phones alone there. One line now says that those two need Xcode from the App Store first. For an Android phone nothing changes: it
+  needs no Xcode. If you set the computer for Android phones alone, you do not see the line.
+- **Your AI tool knows it too.** Ask it about your iPhone on such a Mac, and it tells you to install Xcode.
+- **`doctor` gives the whole `setup-ios` command for test runs,** with your team id and bundle id, or a placeholder where you have not given
+  one. It gave `setup-ios` alone, which since 0.10.0 puts your AI tool's helper app on the iPhone and does not get it ready for runs. The
+  message that refuses to register a phone with your Apple team had the same mistake.
+
 ## 0.10.0
 
 - **Your AI tool can use a real iPhone.** You need a Mac with Xcode, and an iPhone with iOS 17 or later on its cable. Run `setup-ios`

@@ -20,14 +20,18 @@ type Simulators interface {
 
 // ForSimulators adds the line about what an AI tool can do with the iOS simulators of this Mac.
 //
-// IT IS THERE ONLY WHERE IT CAN MEAN SOMETHING: on a Mac with Xcode, and on one without it that somebody set for iPhones. Every other computer's
-// report has no word of it, and neither has that of a computer somebody set for Android phones alone.
+// IT IS THERE ONLY WHERE IT CAN MEAN SOMETHING: on a Mac. Every other computer's report has no word of it, and neither has that of a computer
+// somebody set for Android phones alone.
+//
+// A MAC WITHOUT XCODE HAS IT TOO (0.10.1), and there it speaks of iPhones as well. WAS: only one set for iPhones had it, so somebody with an iPhone
+// and a new Mac read of Android phones and adb alone.
 func (r *Report) ForSimulators(ctx context.Context, system string, d platforms.Decision, here Simulators) {
 	set := d.Decided() && d.By != platforms.System
 	if system != "darwin" || set && !d.For(inventory.IOS) {
 		return
 	}
-	if !here.HasXcode(ctx) && !set {
+	if !set && !here.HasXcode(ctx) {
+		r.AIToolsOnIOS = &AITools{Says: simhelper.IOSToo}
 		return
 	}
 	r.AIToolsOnIOS = simulatorsHere(ctx, here)
@@ -39,7 +43,7 @@ func simulatorsHere(ctx context.Context, here Simulators) *AITools {
 	open, err := here.Open(ctx)
 	switch {
 	case errors.Is(err, simhelper.ErrNoXcode):
-		return &AITools{Says: cannot + "Xcode is not on this Mac. Install it from the App Store, open it once, then ask again."}
+		return &AITools{Says: "cannot use an iPhone or an iOS simulator yet. Xcode is not on this Mac. Install it from the App Store, open it once, then ask again."}
 	case errors.Is(err, simhelper.ErrNoneOpen):
 		return &AITools{Says: "can use an iOS simulator once one is open."}
 	case err != nil:

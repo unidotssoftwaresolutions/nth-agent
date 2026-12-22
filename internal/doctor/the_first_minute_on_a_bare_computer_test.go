@@ -9,6 +9,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
 )
 
 // THE_FIRST_MINUTE_ON_A_BARE_COMPUTER: a person's AI tool sent them to doctor, and nothing here is for NthCase's runs.
@@ -32,10 +33,19 @@ func asked(t *testing.T, m computer, env Env, why bool) (Report, string) {
 	return r, render(t, r, Options{Why: why})
 }
 
+// noXcode is a Mac without one.
+type noXcode struct{ Simulators }
+
+func (noXcode) HasXcode(context.Context) bool                       { return false }
+func (noXcode) Open(context.Context) ([]simhelper.Simulator, error) { return nil, simhelper.ErrNoXcode }
+
+// AMENDED (0.10.1): the screens are asked about iOS too, as doctor does. The two of a Mac gained one line; Linux's and Windows' are as they were.
 func TestGoldenABareComputerOpensWithTheOneNextStep(t *testing.T) {
 	for name, m := range bare() {
 		t.Run(name, func(t *testing.T) {
-			r, out := asked(t, m, m.env(), false)
+			r, _ := asked(t, m, m.env(), false)
+			r.ForSimulators(t.Context(), m.system, m.env().Platforms, noXcode{})
+			out := render(t, r, Options{})
 			golden(t, "short-"+name+".golden", out)
 			_, why := asked(t, m, m.env(), true)
 			step := android.InstallAdb(m.env().computer())

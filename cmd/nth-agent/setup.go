@@ -52,7 +52,7 @@ func runSetupIos(inv *invocation, stdin io.Reader, stdout, stderr io.Writer, bui
 	if setupSystem != "darwin" { // WAS "windows" alone: on Linux it looked for Xcode first
 		refuse(stderr, false, ui.Problem{What: "setup-ios builds WebDriverAgent with Xcode, and this computer is not a Mac",
 			Why: "iPhones need a Mac: only Xcode builds and signs WebDriverAgent, and it runs only on macOS.",
-			Do:  "run setup-ios on a Mac — this machine serves Android phones and emulators: " + command.Line("doctor")})
+			Do:  "run it on a Mac, with the same team id and bundle id — this machine serves Android phones and emulators: " + command.Line("doctor")})
 		return 1
 	}
 	signingID := firstNonEmpty(inv.first("--ios-signing-id"), os.Getenv("NTH_AGENT_IOS_SIGNING_ID"), "Apple Development")

@@ -21,7 +21,7 @@ system. Run it again after each step. When everything is ready, its last line is
 ```
 npx {{PACKAGE}}@latest devices      # what is attached here, what is not, and what to do about it
 npx {{PACKAGE}}@latest doctor       # what this machine NEEDS to run tests, what it has, and what to do
-npx {{PACKAGE}}@latest setup-ios    # the one-time WebDriverAgent build a real iPhone needs, or the helper app your AI tool needs on it
+npx {{PACKAGE}}@latest setup-ios    # put your AI tool's helper app on an iPhone; with a team and a bundle id, build WebDriverAgent for runs
 npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
 npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
 npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
@@ -112,7 +112,7 @@ More is under *`mcp`, its options and tools*, further down.
 
 | This machine | Android phones on a USB cable | Android emulators running on it | iPhones |
 |---|---|---|---|
-| macOS | yes | yes | yes — WebDriverAgent is built with Xcode (`setup-ios`) |
+| macOS | yes | yes | yes — WebDriverAgent is built with Xcode (`setup-ios`, with your team id and bundle id) |
 | Linux | yes | yes | no: iPhones need a Mac, and each command says so in one line |
 | Windows | yes | yes | no: iPhones need a Mac, and each command says so in one line |
 
@@ -357,7 +357,7 @@ start is refused, and so is one whose path could point anywhere but your `--appi
   recordings and screen streams that Appium makes or uploads from this computer (XCTest's own among them), `xctrace`, XCTest bundles run from
   here, `mobile: simctl`, an app's strings read from a file here, a certificate served from here, and Appium's own server log; and, whatever their arguments, `mobile: startActivity`, `mobile: broadcast` and `mobile: deepLink`, which start an activity, send a broadcast or open an address on the phone, and which the farm's runner never sends;
 - registering a phone with your Apple developer team (`appium:allowProvisioningDeviceRegistration`). That is the yes
-  `npx {{PACKAGE}}@latest setup-ios` asks you for, at this machine;
+  `npx {{PACKAGE}}@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID` asks you for, at this machine;
 - a live view of anything but a phone's own screen server, at the address this machine reserved for it; and a live view ends when the session on its phone ends.
 
 Each refusal is a sentence in your terminal and an error the farm gets back, and nothing is sent to Appium. A redirect

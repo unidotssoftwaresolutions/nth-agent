@@ -340,12 +340,16 @@ func (b *stepper) signing(outcomes []inventory.Outcome) {
 			Checks:   []string{profile.Name, "iOS WebDriverAgent project"}})
 		return
 	}
-	ids := " --ios-team-id " + firstOf(b.env.IosTeamID, "TEAM") + " --ios-wda-bundle-id " + firstOf(b.env.IosWdaBundleID, "com.yourcompany.WebDriverAgentRunner")
 	s := Step{Title: "Build WebDriverAgent for your iPhone, and check it", Why: "It is the app that drives the iPhone, and it must carry your own Apple team's signature.",
-		Commands: []string{command.Line("setup-ios" + ids), command.Line("doctor" + ids)},
+		Commands: []string{setupForRuns(b.env), command.Line(command.ForRuns("doctor", b.env.IosTeamID, b.env.IosWdaBundleID))},
 		Note:     "Connect the iPhone by its cable first. The first command asks before it does anything; built already? Run only the second.",
 		Checks:   []string{"iOS provisioning profile", "iOS WebDriverAgent project"}, Platform: inventory.IOS}
 	b.add(s)
+}
+
+// setupForRuns is the setup-ios that builds WebDriverAgent for runs, whole: with the ids declared here, or a placeholder for each.
+func setupForRuns(env Env) string {
+	return command.Line(command.ForRuns("setup-ios", env.IosTeamID, env.IosWdaBundleID))
 }
 
 // appiumEndpointName is the check of the Appium this computer's phones are driven through.

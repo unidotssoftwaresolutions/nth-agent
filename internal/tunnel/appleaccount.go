@@ -14,7 +14,7 @@ import (
 // changes the customer's Apple developer account: appium:allowProvisioningDeviceRegistration. With it WebDriverAgent's
 // build runs xcodebuild with -allowProvisioningUpdates -allowProvisioningDeviceRegistration, which registers the phone with
 // the customer's team and may create and update provisioning profiles there (appium-webdriveragent's xcodebuild, read
-// 2026-10-20). That is the yes `npx nthcase-agent setup-ios` asks the person at this machine for, typed; a lease holder
+// 2026-10-20). That is the yes `npx nthcase-agent setup-ios`, given its two ids, asks the person at this machine for, typed; a lease holder
 // cannot give it.
 //
 // The capabilities an iOS run sends every time — appium:xcodeOrgId, appium:xcodeSigningId, appium:updatedWDABundleId —
@@ -29,11 +29,12 @@ import (
 const appleRegistrationCapability = "allowprovisioningdeviceregistration"
 
 // refusedAppleAccountChange is the sentence a refused create is answered with, and the console says. The answer is read
-// away from this machine, by whoever holds the lease, so its command carries no path of this machine (command.OnThatMachine).
+// away from this machine, by whoever holds the lease, so its command carries no path of this
+// machine (command.OnThatMachine), and placeholders where this machine's own ids would stand.
 func refusedAppleAccountChange() string {
 	return "this session asked the Appium on this machine to register the phone with your Apple " +
 		"developer team (appium:allowProvisioningDeviceRegistration), and only the person at this machine may do that — with " +
-		command.OnThatMachine("setup-ios") + " — so it was refused and nothing was sent to Appium"
+		command.OnThatMachine(command.ForRuns("setup-ios", "", "")) + " — so it was refused and nothing was sent to Appium"
 }
 
 // changesTheAppleAccount says whether a local session-create's body asks for that capability.

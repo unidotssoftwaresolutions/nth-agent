@@ -148,7 +148,8 @@ func decodeBody(t *testing.T, frame map[string]any) string {
 // a session-create from a lease must not change the customer's Apple team or devices. The one capability that
 // can is appium:allowProvisioningDeviceRegistration — WebDriverAgent's build then runs xcodebuild with
 // -allowProvisioningUpdates -allowProvisioningDeviceRegistration, which registers the phone with the team and may create
-// profiles on it. Only the person at this machine says yes to that, in npx nthcase-agent setup-ios.
+// profiles on it. Only the person at this machine says yes to that, in npx nthcase-agent setup-ios with its
+// two ids. The answer is read away from this machine, so it carries placeholders for them and never the ones declared here.
 func TestASessionThatWouldChangeTheCustomersAppleAccountIsRefused(t *testing.T) {
 	for name, body := range map[string]string{
 		"alwaysMatch":         `{"capabilities":{"alwaysMatch":{"platformName":"iOS","appium:udid":"00008140-0000C0FFEE0000A1","appium:allowProvisioningDeviceRegistration":true}}}`,
@@ -167,8 +168,13 @@ func TestASessionThatWouldChangeTheCustomersAppleAccountIsRefused(t *testing.T) 
 			conn := farm.next(t)
 			reader := readFarmSide(conn)
 
+			t.Setenv("NTH_AGENT_IOS_TEAM_ID", "TEAM7QZ4X2")
+			t.Setenv("NTH_AGENT_IOS_WDA_BUNDLE_ID", "com.example.ada.WebDriverAgentRunner")
 			send(t, conn, sessionFrame("f1", body))
 			response := reader.await(t, 5*time.Second, "the create's answer", func(f map[string]any) bool { return f["id"] == "f1" })
+			if answered := decodeBody(t, response); strings.Contains(answered, "TEAM7QZ4X2") || strings.Contains(answered, "com.example.ada") {
+				t.Fatalf("the refusal carries this machine's own ids:\n%s", answered)
+			}
 			if seen := appium.seen(); len(seen) != 0 {
 				t.Fatalf("a create that registers the phone with the customer's Apple team reached Appium: %+v", seen)
 			}
@@ -176,7 +182,8 @@ func TestASessionThatWouldChangeTheCustomersAppleAccountIsRefused(t *testing.T) 
 				t.Fatalf("the create must be refused: %v", response)
 			}
 			if got := decodeBody(t, response); !strings.Contains(got, "only the person at this machine may do that") ||
-				!strings.Contains(got, "npx nthcase-agent@latest setup-ios") {
+				!strings.Contains(got, "npx nthcase-agent@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id com.yourcompany.WebDriverAgentRunner — ") {
+				// AMENDED (0.10.1): the whole command, with placeholders. WAS: the bare one, which since 0.10.0 sets up an AI tool's helper app.
 				t.Fatalf("the refusal says why and where the yes is given:\n%s", got)
 			}
 			if !strings.Contains(out.String(), "allowProvisioningDeviceRegistration") {

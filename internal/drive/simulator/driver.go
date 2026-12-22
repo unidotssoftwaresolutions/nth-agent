@@ -236,7 +236,7 @@ func (d *Driver) Close() {
 	}
 }
 
-// Instructions is what an AI tool is told once, in place of drive.Instructions, on a Mac with Xcode. Codex reads the first 512 characters.
+// Instructions is what an AI tool is told once, in place of drive.Instructions, on a Mac that is not for Android phones alone. Codex reads the first 512 characters.
 const Instructions = "Drives the Android phones, and on a Mac the iPhones and iOS simulators, on this computer. " +
 	"If the person means an iPhone or simulator, call devices with platform ios first. Call elements to read the screen: it costs least. " +
 	"Call screen to see it. Act by id from the latest elements; when an id is refused, call elements again. " +

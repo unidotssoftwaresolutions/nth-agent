@@ -51,7 +51,7 @@ func TestDevicesListsTheSimulatorsThatAreOpenAndSaysWhyThereIsNone(t *testing.T)
 			other + ": iPad Air (simulator), iOS 18.0, 1206x2622, ready\n" + udid + ": iPhone 17 (simulator), iOS 26.2, 1206x2622, ready"},
 		{"one, and a real iPhone", []simhelper.Simulator{iPhone17}, nil, []*aPhone{waiting}, udid + ": iPhone 17 (simulator), iOS 26.2, 1206x2622, ready\n" + adasLine},
 		{"no Xcode", nil, simhelper.ErrNoXcode, nil,
-			"This Mac needs Xcode, Apple's free program that runs the iOS Simulator. Install it from the App Store, open it once, then ask again."},
+			"This Mac needs Xcode, Apple's free program for making apps. An iPhone and an iOS simulator both need it. Install it from the App Store, open it once, then ask again."},
 		{"no iOS version", nil, simhelper.ErrNoIOS, nil,
 			"No iPhone is connected, and Xcode has no iOS simulator yet. Connect an iPhone with its cable and unlock it, or get an iOS version in Xcode, under Settings > Components. Then ask again."},
 		{"Xcode was never opened", nil, simhelper.ErrXcodeWaits, nil, "Xcode could not list its simulators. Open Xcode once, accept anything it asks, then ask again."},

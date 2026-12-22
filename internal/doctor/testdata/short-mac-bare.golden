@@ -2,6 +2,8 @@
   phones, is not on this computer. To install it, run this in a terminal:
   → brew install --cask android-platform-tools
   Then plug in the phone, turn on USB debugging on it, and ask again.
+· AI tools on iOS: can use an iPhone or an iOS simulator too. For those, install
+  Xcode from the App Store first and open it once.
 
 Only for NthCase test runs
 Skip this if you only want your AI tool to use the phone.

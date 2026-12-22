@@ -722,7 +722,7 @@ func iosProvisioningProfile(ctx context.Context, env Env, outcomes []inventory.O
 			// in the OtherTeams branch below; losing it here was a regression against that sentence.
 			c.Detail = fmt.Sprintf("%d profile(s) cover %s (team %s) and NONE of them includes attached device %s — xcodebuild will refuse that phone by name",
 				len(match.ForTeamAll), runner, teamsOf(match.ForTeamAll), strings.Join(uncovered, ", "))
-			c.Remedy = "run '" + command.Line("setup-ios") + "' with that phone attached (a development profile is regenerated to include it), " +
+			c.Remedy = "run '" + setupForRuns(env) + "' with that phone attached (a development profile is regenerated to include it), " +
 				"or register the device in Xcode: open the WebDriverAgent project, select the phone as the run destination, and let " +
 				"Xcode 'Register Device' — then build for testing once"
 			return c
@@ -774,7 +774,7 @@ func iosProvisioningProfile(ctx context.Context, env Env, outcomes []inventory.O
 
 	c.State = Missing
 	c.Detail = fmt.Sprintf("no profile on this machine covers %s for team %s (%d profile(s) read)", runner, declared(env), len(profiles))
-	c.Remedy = "run '" + command.Line("setup-ios") + "' — it builds Appium's own WebDriverAgent project for an attached iPhone " +
+	c.Remedy = "run '" + setupForRuns(env) + "' — it builds Appium's own WebDriverAgent project for an attached iPhone " +
 		"with your team and the flags Appium does not pass, states what it will do, and waits for your yes. " +
 		"To do it by hand instead: open " + wdaProjectHint + " in Xcode, set your team under Signing & Capabilities on " +
 		"BOTH WebDriverAgentRunner and WebDriverAgentLib, and use Product > Build For Testing (a plain Build produces " +
@@ -903,7 +903,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 		Name: "iOS WebDriverAgent project",
 		Need: "xcodebuild signs EVERY target it builds, so a WebDriverAgent target carrying no team (or another team) fails the build",
 		Limits: "this reads what the PROJECT stores; a build that passes DEVELOPMENT_TEAM on the command line — which " +
-			"'" + command.Line("setup-ios") + "' does, and which covers every target — overrides all of it",
+			"'" + setupForRuns(env) + "' does, and which covers every target — overrides all of it",
 	}
 	if !env.inPlay(inventory.IOS, outcomes) {
 		c.State = NotRequired
@@ -914,7 +914,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 		c.State = Unknown
 		c.Later = true // it comes with the xcuitest driver, whose own check says when that is missing
 		c.Detail = "Appium's WebDriverAgent project was not found on this machine"
-		c.Remedy = "install the xcuitest driver (appium driver install xcuitest), or pass --wda-project to setup-ios"
+		c.Remedy = "install the xcuitest driver (appium driver install xcuitest), or name a project kept elsewhere: '" + setupForRuns(env) + " --wda-project PATH'"
 		return c
 	}
 
@@ -924,7 +924,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 		if err != nil {
 			c.State = Unknown
 			c.Detail = fmt.Sprintf("could not read %s's build settings: %s", target, firstLine(out))
-			c.Remedy = "run '" + command.Line("setup-ios") + "', which builds with the team you declare whatever the project stores"
+			c.Remedy = "run '" + setupForRuns(env) + "', which builds with the team you declare whatever the project stores"
 			return c
 		}
 		team := settingValue(out, "DEVELOPMENT_TEAM")
@@ -940,7 +940,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 	//
 	// This check reported MISSING and was counted in "2 things stop a run happening on this machine" while its own
 	// Limits said a build passing DEVELOPMENT_TEAM on the command line "overrides all of it". Both builds that
-	// happen on this machine do exactly that: 'nth-agent setup-ios' passes it (internal/wda), and a platform
+	// happen on this machine do exactly that: setup-ios, given its ids, passes it (internal/wda), and a platform
 	// session passes the SAME team as Appium's xcodeOrgId, from the identity this agent declared. So when a team
 	// is declared, what the project stores cannot stop a run here — the fact is true and is still worth saying (a
 	// person building by hand in Xcode WILL hit it), and it is no longer counted as a blocker.
@@ -957,7 +957,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 		if overridden {
 			c.Detail += " — this does not stop a run here: setup-ios and a platform session both pass " + declared(env) + " on the command line, which covers every target"
 		}
-		c.Remedy = "run '" + command.Line("setup-ios") + "' (it passes the team on the command line, which covers every target), " +
+		c.Remedy = "run '" + setupForRuns(env) + "' (it passes the team on the command line, which covers every target), " +
 			"or set your team under Signing & Capabilities on EVERY WebDriverAgent target in Xcode — the library one included"
 	case len(foreign) > 0:
 		c.State = Missing
@@ -965,7 +965,7 @@ func iosWdaProjectTargets(ctx context.Context, env Env, outcomes []inventory.Out
 		c.Advisory = overridden // a foreign team is only reachable WITH a declared team, so this is always true here
 		c.Detail = strings.Join(foreign, "; ") + ", and you declared " + declared(env) +
 			" — this does not stop a run here: both builds pass the declared team on the command line, which overrides what the project stores"
-		c.Remedy = "run '" + command.Line("setup-ios") + "', which builds with the team you declare whatever the project stores"
+		c.Remedy = "run '" + setupForRuns(env) + "', which builds with the team you declare whatever the project stores"
 	default:
 		c.State = Satisfied
 		c.Detail = "every WebDriverAgent target carries a team"

@@ -188,6 +188,20 @@ func Served(executable string, hasNpx bool, args ...string) []string {
 	return append([]string{executable}, args...)
 }
 
+// ForRuns is verb with the two ids a real iPhone's runs are signed with, for Line or OnThatMachine; an id that is "" is a placeholder.
+//
+// setup-ios ALWAYS HAS BOTH IN A SENTENCE FOR A RUN: without them it has done another job since 0.10.0, and puts an AI tool's helper app on the iPhone.
+// A sentence read away from this machine is given placeholders, never the ids themselves.
+func ForRuns(verb, teamID, bundleID string) string {
+	if teamID == "" {
+		teamID = "TEAM"
+	}
+	if bundleID == "" {
+		bundleID = "com.yourcompany.WebDriverAgentRunner"
+	}
+	return verb + " --ios-team-id " + teamID + " --ios-wda-bundle-id " + bundleID
+}
+
 // ── THIS PROCESS ───────────────────────────────────────────────────────────────────────────────────────────────
 
 var current atomic.Pointer[Install]

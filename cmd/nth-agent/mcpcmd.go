@@ -23,6 +23,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcpsetup"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
@@ -117,7 +118,7 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var who sync.Mutex
 	caller := mcp.Caller{}
-	server := &mcp.Server{Name: mcpsetup.Name, Title: "NthCase device agent", Version: version, Instructions: instructions(helper.HasXcode(ctx)), Tools: desk.Tools(),
+	server := &mcp.Server{Name: mcpsetup.Name, Title: "NthCase device agent", Version: version, Instructions: instructions(iosHere(ctx, helper)), Tools: desk.Tools(),
 		Heard: func(c mcp.Caller) { who.Lock(); caller = c; who.Unlock() }}
 	if folder := stateFolder(); folder != "" {
 		log := &sessionlog.Log{Folder: sessionlog.Folder(folder), Now: time.Now, Session: func() sessionlog.Session {
@@ -143,18 +144,50 @@ func simulatorHelper() *simhelper.Helper {
 	return simhelper.New(configDir, version)
 }
 
-// instructions is what an AI tool is told once. Simulators are named only where there can be any: on a Mac with Xcode.
-func instructions(xcode bool) string {
-	if xcode {
-		return simulator.Instructions
+// iosFor is what `mcp` and `mcp setup` say of iPhones and iOS simulators on this computer.
+type iosFor int
+
+const (
+	iosUnsaid     iosFor = iota // no word of them: this is no Mac, or somebody set it for Android phones alone
+	iosNeedsXcode               // a Mac that can use them once it has Xcode
+	iosWithXcode
+)
+
+// iosOn is which of them it is. With Xcode it is said whatever was chosen, as before 0.10.1; without, by doctor's rule (Report.ForSimulators).
+func iosOn(xcode bool, system string, d platforms.Decision) iosFor {
+	switch {
+	case xcode:
+		return iosWithXcode
+	case system != "darwin" || d.Decided() && !d.For(inventory.IOS):
+		return iosUnsaid
 	}
-	return drive.Instructions
+	return iosNeedsXcode
+}
+
+// iosHere is iosOn for this computer.
+func iosHere(ctx context.Context, helper *simhelper.Helper) iosFor {
+	return iosOn(helper.HasXcode(ctx), thisSystem, settledPlatforms(thisSystem == "darwin"))
+}
+
+// instructions is what an AI tool is told once.
+//
+// ON A MAC WITHOUT XCODE IT IS TOLD OF IPHONES TOO. A person asks it about their iPhone first, and reads doctor only when it sends them there. Told
+// of Android phones alone, it called devices for those and answered with how to install adb. With these words it asks for platform ios, and the
+// answer to that is the step: install Xcode (simhelper.ErrNoXcode). Android is still what it asks for when nobody says iPhone.
+func instructions(ios iosFor) string {
+	if ios == iosUnsaid {
+		return drive.Instructions
+	}
+	return simulator.Instructions
 }
 
 // setupText is the answer of `mcp setup`, by the same rule.
-func setupText(xcode bool, system string, served, old []string, first string, m ui.Mode) string {
-	if xcode {
+func setupText(ios iosFor, system string, served, old []string, first string, m ui.Mode) string {
+	switch ios {
+	case iosWithXcode:
 		return mcpsetup.TextWithSimulators(served, old, first, m)
+	case iosNeedsXcode:
+		return mcpsetup.TextWithoutXcode(served, old, first, m)
 	}
 	return mcpsetup.Text(system, served, old, first, m)
 }
@@ -200,7 +233,7 @@ func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 	}
 	m := ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]})
 	served := command.Served(executable, hasNpx, args...)
-	if _, err := io.WriteString(stdout, setupText(simulatorHelper().HasXcode(context.Background()), runtime.GOOS, served, old, first, m)); err != nil {
+	if _, err := io.WriteString(stdout, setupText(iosHere(context.Background(), simulatorHelper()), runtime.GOOS, served, old, first, m)); err != nil {
 		refuse(stderr, inv.Bools["--no-color"], reportNotWritten(err))
 		return 1
 	}

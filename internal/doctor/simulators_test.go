@@ -38,7 +38,8 @@ func TestTheDoctorSaysWhetherAnAIToolCanUseAnIOSSimulator(t *testing.T) {
 		ready bool
 		says  string
 	}{
-		{"no Xcode", aMac{why: simhelper.ErrNoXcode}, false, "cannot use an iOS simulator yet. Xcode is not on this Mac. Install it from the App Store, open it once, then ask again."},
+		// AMENDED (0.10.1). WAS: "cannot use an iOS simulator yet. …", and a real iPhone, which needs Xcode as much, was not named.
+		{"no Xcode", aMac{why: simhelper.ErrNoXcode}, false, "cannot use an iPhone or an iOS simulator yet. Xcode is not on this Mac. Install it from the App Store, open it once, then ask again."},
 		{"no iOS version", aMac{why: simhelper.ErrNoIOS}, false,
 			"cannot use an iOS simulator yet. Xcode has no iOS simulator yet. In Xcode, open Settings > Components and get an iOS version. Then ask again."},
 		{"Xcode was never opened", aMac{why: simhelper.ErrXcodeWaits}, false,
@@ -76,6 +77,9 @@ func TestTheDoctorSaysWhetherAnAIToolCanUseAnIOSSimulator(t *testing.T) {
 }
 
 // Nobody who has no use for the line reads it, and --json has no field of it either.
+//
+// AMENDED (0.10.1): a Mac without Xcode has the line, unless somebody set it for Android phones alone. WAS: only one set for iPhones had it, so
+// somebody with an iPhone and a new Mac read of adb alone.
 func TestTheSimulatorsLineIsThereOnlyWhereItMeansSomething(t *testing.T) {
 	undecided, system := platforms.Decision{By: platforms.Undecided}, platforms.Decision{By: platforms.System, Android: true}
 	with, without := aMac{}, aMac{why: simhelper.ErrNoXcode}
@@ -86,11 +90,16 @@ func TestTheSimulatorsLineIsThereOnlyWhereItMeansSomething(t *testing.T) {
 		there        bool
 	}{
 		{"a Mac with Xcode", "darwin", undecided, with, true},
-		{"a Mac without", "darwin", undecided, without, false},
+		{"a Mac without", "darwin", undecided, without, true},
+		{"a Mac without, set for Android phones", "darwin", platforms.Decision{By: platforms.Told, Android: true}, without, false},
+		{"a Mac without, whose workspace tests Android phones", "darwin", platforms.Decision{By: platforms.Farm, Android: true}, without, false},
+		{"a Mac without, and --skip ios", "darwin", platforms.Decision{By: platforms.Skipped, Android: true}, without, false},
 		{"a Mac without, set for iPhones", "darwin", forIPhones, without, true},
 		{"a Mac with Xcode, set for Android phones", "darwin", platforms.Decision{By: platforms.Told, Android: true}, with, false},
 		{"Linux", "linux", system, with, false},
 		{"Windows", "windows", system, with, false},
+		{"Linux without", "linux", undecided, without, false},
+		{"Windows without", "windows", undecided, without, false},
 	} {
 		var r doctor.Report
 		r.ForSimulators(t.Context(), c.system, c.d, c.mac)
@@ -98,5 +107,16 @@ func TestTheSimulatorsLineIsThereOnlyWhereItMeansSomething(t *testing.T) {
 		if err != nil || (r.AIToolsOnIOS != nil) != c.there || strings.Contains(string(b), "aiToolsOnIOS") != c.there {
 			t.Errorf("%s: %v %s", c.name, err, b)
 		}
+	}
+}
+
+// On a Mac without Xcode that nobody set for anything, the line is short, says "too", and asks for Xcode only for those: it stands under the step for
+// an Android phone, whose owner needs no Xcode.
+func TestAMacWithoutXcodeHearsThatAnIPhoneCanBeUsedToo(t *testing.T) {
+	var r doctor.Report
+	r.ForSimulators(t.Context(), "darwin", platforms.Decision{}, aMac{why: simhelper.ErrNoXcode})
+	const says = "can use an iPhone or an iOS simulator too. For those, install Xcode from the App Store first and open it once."
+	if a := r.AIToolsOnIOS; a == nil || a.Ready || a.Says != says || a.Command != "" {
+		t.Errorf("%+v", a)
 	}
 }

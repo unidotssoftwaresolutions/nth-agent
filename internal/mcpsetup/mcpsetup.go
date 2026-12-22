@@ -21,6 +21,7 @@ import (
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/command"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
 
@@ -37,21 +38,30 @@ const OldName = "nthcase"
 // have this server under its old name (OldEntries), and first is what to do before any of it, "" when there is nothing: adb's install
 // step, on a computer that has none.
 func Text(system string, served, old []string, first string, m ui.Mode) string {
-	return text(system, served, old, first, false, m)
+	return text(system, served, old, first, "", false, m)
+}
+
+// TextWithoutXcode is Text on a Mac without Xcode, with one line more: an iPhone or an iOS simulator can be used too, and what comes first for those.
+// It is above adb's step, so that somebody with an iPhone does not install adb for nothing.
+func TextWithoutXcode(served, old []string, first string, m ui.Mode) string {
+	return text("darwin", served, old, first, "It "+simhelper.IOSToo, false, m)
 }
 
 // TextWithSimulators is Text on a Mac with Xcode, where an AI tool can use an iOS simulator too.
 func TextWithSimulators(served, old []string, first string, m ui.Mode) string {
-	return text("darwin", served, old, first, true, m)
+	return text("darwin", served, old, first, "", true, m)
 }
 
-func text(system string, served, old []string, first string, simulators bool, m ui.Mode) string {
+func text(system string, served, old []string, first, too string, simulators bool, m ui.Mode) string {
 	var b strings.Builder
 	say := func(s string) { b.WriteString(s + "\n") }
 	if simulators {
 		say(m.Bold("Let your AI tool use the phone or simulator on this computer"))
 	} else {
 		say(m.Bold("Let your AI tool use the Android phone on this computer"))
+	}
+	if too != "" {
+		say(strings.Join(ui.Fold(too, "", "", m.Report()), "\n"))
 	}
 	if first != "" {
 		say("\n" + strings.Join(ui.Fold(first, "", "", m.Report()), "\n") + "\n")

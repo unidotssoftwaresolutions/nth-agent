@@ -12,6 +12,7 @@ func init() { setupSystem = "darwin" }
 
 // OFF A MAC, setup-ios SAYS PLAINLY THAT IPHONES NEED A MAC, in the three parts, before it looks for anything or builds.
 // AMENDED (AN_AGENT_ANYONE_CAN_SET_UP): on Linux as on Windows. WAS: Windows alone, and Linux was told about Xcode projects.
+// AMENDED (0.10.1): the step names the two ids, for without them setup-ios does another job since 0.10.0. WAS: "run setup-ios on a Mac".
 func TestOffAMacSetupIosSaysIPhonesNeedAMac(t *testing.T) {
 	defer func() { setupSystem = "darwin" }()
 	for _, system := range []string{"windows", "linux"} {
@@ -23,7 +24,7 @@ func TestOffAMacSetupIosSaysIPhonesNeedAMac(t *testing.T) {
 		text := strings.Join(strings.Fields(errOut.String()), " ") // folded at the report's width; compared unfolded
 		want := "✗ setup-ios builds WebDriverAgent with Xcode, and this computer is not a Mac " +
 			"iPhones need a Mac: only Xcode builds and signs WebDriverAgent, and it runs only on macOS. " +
-			"→ run setup-ios on a Mac — this machine serves Android phones and emulators: npx nthcase-agent@latest doctor"
+			"→ run it on a Mac, with the same team id and bundle id — this machine serves Android phones and emulators: npx nthcase-agent@latest doctor"
 		if !strings.Contains(text, want) {
 			t.Errorf("setup-ios on %s says %q:\n%s", system, want, text)
 		}
