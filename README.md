@@ -73,7 +73,7 @@ and one of these two.
 2. **A simulator that is open.** Run this in a terminal, and wait for its Home Screen:
    `open -a Simulator 2>/dev/null || open -a "Device Hub"`. It opens the app your Xcode has for its simulators.
 
-**A real iPhone.** Unreleased: coming with the next release.
+**A real iPhone.**
 
 1. **A Mac with Xcode,** opened once, with your Apple account in its Settings > Accounts. A free one works.
 2. **An iPhone with iOS 17 or later,** connected with its cable and unlocked. Tap Trust when it asks.
@@ -95,7 +95,7 @@ have to restart your AI tool.
 - **It sees everything on the screen while it uses it,** names, messages and notifications too, and sends what it
   reads to its own provider. We get nothing, unless you ask it to save a test. Password fields are painted over in the pictures, and left out of the text.
 - **On a simulator, Apple's own log on your Mac keeps what is typed, passwords too.** Nothing can turn that off: use a test account.
-- **On a real iPhone** (Unreleased: coming with the next release), Apple's own log on the iPhone may keep it: use a test account
+- **On a real iPhone**, Apple's own log on the iPhone may keep it: use a test account
   there too. The iPhone has to be unlocked and on its cable. Your AI tool never unlocks it, and tells you when the cable is out: connect
   it again and go on. The helper app stays on the iPhone, stopped, when your AI tool lets it go.
 - **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
@@ -208,7 +208,7 @@ where it looked. The signing identity is `--ios-signing-id`; unset, it is **`App
 name a free Personal Team's certificate carries, and Appium's own default. The build lands under your
 user config directory unless `--derived-data-path` says otherwise.
 
-**Without a team and a bundle id,** here or in the environment, it sets up an iPhone for your AI tool instead (Unreleased: coming with the next release):
+**Without a team and a bundle id,** here or in the environment, it sets up an iPhone for your AI tool instead:
 
 ```
 npx {{PACKAGE}}@latest setup-ios
@@ -757,8 +757,7 @@ iOS real devices — THE SIGNATURE BELONGS TO THIS MACHINE:
   profile that build needs is in place.
 ```
 
-These options are for `connect`, `doctor` and `setup-ios`. An AI tool needs none of them: `setup-ios` alone gets an iPhone ready for it
-(Unreleased: coming with the next release).
+These options are for `connect`, `doctor` and `setup-ios`. An AI tool needs none of them: `setup-ios` alone gets an iPhone ready for it.
 
 ### `setup-ios`, its options
 
@@ -777,8 +776,7 @@ setup-ios — the one-time build, so you do not have to assemble it from a log:
   --derived-data-path PATH where to build (default: beside this agent's own state)
   --yes                    answer the question in advance; without it you are asked
 
-setup-ios without a team and a bundle id — the helper app for your AI tool, on one iPhone
-(Unreleased: coming with the next release):
+setup-ios without a team and a bundle id — the helper app for your AI tool, on one iPhone:
   npx {{PACKAGE}}@latest setup-ios [--udid UDID] [--yes]
   npx {{PACKAGE}}@latest setup-ios --remove [--udid UDID]
 
@@ -851,7 +849,7 @@ npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you neve
 `type`, `scroll`, `press` (back, home, recents, enter, wake), `apps`, `open_app`, `stop_app` and `logs`. There is no shell,
 no link opener and no way to a setting but the phone's own screens.
 
-**An Android phone is known to the AI tool by an id of ours** (Unreleased: coming with the next release), `android-` and eight
+**An Android phone is known to the AI tool by an id of ours**, `android-` and eight
 letters or digits. Its serial number is never given to an AI tool. Only a line your app itself wrote to its log is passed on by `logs`
 as it is. After `--device` you can write the serial that the `devices` command shows you, or that id; what you set up before goes on to
 work. An emulator keeps its own name, such as `emulator-5554`.
@@ -861,7 +859,7 @@ and lists the simulators that are open; the AI tool is told to ask for them when
 and `install` the `.app` folder Xcode builds for a simulator. iOS has no recents key and no wake, and cannot clear one app's
 data: the AI tool is told so, with what to do instead.
 
-**On a real iPhone** (Unreleased: coming with the next release) they are the same again, after `setup-ios`. `devices` with
+**On a real iPhone** they are the same again, after `setup-ios`. `devices` with
 `platform: ios` lists it beside the simulators and says which is which. When both are there, the AI tool is told to ask you which
 one you mean. What differs:
 
@@ -889,7 +887,7 @@ Connect, and ask again.
 - **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
 - **A test saved from a simulator** runs on NthCase's own build of the app, not on
   the one on your Mac. If the app in NthCase has none yet, upload the `.app` folder Xcode built, zipped. The answer says so once,
-  after the first save. After one saved from a real iPhone (Unreleased: coming with the next release) it asks for the app's `.ipa` file.
+  after the first save. After one saved from a real iPhone it asks for the app's `.ipa` file.
 - **The link** can save tests in the one workspace you chose, and read the names of its apps and saved logins. It cannot run a test
   or see a result. It is kept in `account.json` in the agent's state folder, which only your account can open.
 - **To end it:** `mcp unlink`, or Settings > Connected apps on nthcase.com.

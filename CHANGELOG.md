@@ -4,7 +4,7 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
-## Unreleased
+## 0.10.0
 
 - **Your AI tool can use a real iPhone.** You need a Mac with Xcode, and an iPhone with iOS 17 or later on its cable. Run `setup-ios`
   once, without a team or a bundle id. It puts a small helper app on the iPhone, says each step first and waits for your yes. Then ask
