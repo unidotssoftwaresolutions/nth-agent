@@ -240,6 +240,8 @@ func (c chargedReader) Read(p []byte) (int, error) {
 				c.charge.say(fmt.Sprintf("answers on their way to the farm already hold %d bytes here, this agent's most — each "+
 					"answer past that is not relayed and is answered with a 502 instead, and the tunnel stays up\n", c.charge.max))
 			}
+			// What was read of it is dropped here, so it is given back here: until its 502 was queued it would refuse other phones' answers.
+			c.charge.release()
 			return n, fmt.Errorf("%w (%d bytes), so this answer was not relayed — the request itself did reach Appium or the hub", errAnswersHeld, c.charge.max)
 		}
 	}

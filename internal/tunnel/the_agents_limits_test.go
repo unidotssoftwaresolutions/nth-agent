@@ -276,10 +276,18 @@ func TestAnswersOnTheirWayToTheFarmHoldABoundedNumberOfBytes(t *testing.T) {
 	if f, ok := got.within("36363636-0000-0000-0000-000000000001", 5*time.Second); !ok || statusOf(f) != http.StatusOK {
 		t.Fatalf("phone A's answer, within the limit, is relayed: %v", f)
 	}
-	// …and what an answer held is given back once it is sent: the next one fits again.
-	send(t, conn, frame("36363636-0000-0000-0000-000000000003", "GET", "/session/sess-B/source"))
-	if f, ok := got.within("36363636-0000-0000-0000-000000000003", 5*time.Second); !ok || statusOf(f) != http.StatusOK {
-		t.Fatalf("once the answers held are sent, another fits: %v", f)
+	// …and what an answer held is given back once it is sent: the next one fits again. The farm may hear an answer a moment before the
+	// agent has given it back, so one that is refused is asked for again. What is never given back refuses every one of them.
+	for try := 1; ; try++ {
+		id := fmt.Sprintf("36363636-0000-0000-0000-%012d", 100+try)
+		send(t, conn, frame(id, "GET", "/session/sess-B/source"))
+		f, ok := got.within(id, 5*time.Second)
+		if ok && statusOf(f) == http.StatusOK {
+			break
+		}
+		if !ok || try == 50 {
+			t.Fatalf("once the answers held are sent, another fits: %v", f)
+		}
 	}
 	if !strings.Contains(out.String(), "answers on their way to the farm already hold 1000 bytes here") {
 		t.Errorf("the terminal must say the limit was met:\n%s", out.String())
