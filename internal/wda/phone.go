@@ -342,8 +342,9 @@ const opening = "FBSOpenApplicationErrorDomain"
 // ForLock: the phone is locked, so iOS opens no app. Seen on a real iPhone.
 func (e *Refused) ForLock() bool { return e.has(Code{opening, 7}) }
 
-// ForTrust: iOS will not run what this developer signed. That is an app whose signature is no good, or whose developer the person has not
-// trusted yet, so it means the second only to somebody who knows that the signature is good.
+// ForTrust: iOS will not run what this developer signed. SEEN ON A REAL IPHONE with a developer the person had not trusted yet: a free Apple
+// account's, 2026-12-22. An app whose signature is no good gives the same code, so it means the first only to somebody who knows that the
+// signature is good.
 func (e *Refused) ForTrust() bool { return e.has(Code{opening, 3}) }
 
 func (e *Refused) has(code Code) bool {

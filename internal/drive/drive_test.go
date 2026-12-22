@@ -66,7 +66,7 @@ func desk(t *testing.T, p *fakephone.Phone) (*Desk, *kept) {
 func theAndroid(d *Desk) *Android { return d.Driver.(*Android) }
 
 // droidOf is what the driver knows of the stand-in phone.
-func droidOf(d *Desk) *droid { return d.phones[fakephone.Serial].dev.(*droid) }
+func droidOf(d *Desk) *droid { return d.phones[phoneID].dev.(*droid) }
 
 func call(t *testing.T, d *Desk, name string, args map[string]any) mcp.Answer {
 	t.Helper()
@@ -199,7 +199,7 @@ func TestAnAIToolSignsInAndReadsWhatCame(t *testing.T) {
 func anAIToolSignsInAndReadsWhatCame(t *testing.T) {
 	p := fakephone.New()
 	d, log := desk(t, p)
-	works(t, d, "devices", nil, fakephone.Serial+": Pixel 8", "Android 16", "1080x2400", "ready")
+	works(t, d, "devices", nil, phoneID+": Pixel 8", "Android 16", "1080x2400", "ready")
 
 	list := works(t, d, "elements", nil, "com.example.shop, 461x1024", `"Welcome back"`, "password field", "empty")
 	works(t, d, "type", map[string]any{"id": idOf(t, list, "Email"), "text": "ada lovelace%son @home"}, `Typed "ada lovelace%son @home" into "Email" field`)
@@ -223,7 +223,7 @@ func anAIToolSignsInAndReadsWhatCame(t *testing.T) {
 	works(t, d, "open_app", map[string]any{"app": fakephone.Shop}, "Opened "+fakephone.Shop)
 	works(t, d, "stop_app", map[string]any{"app": fakephone.Shop}, "Stopped "+fakephone.Shop)
 
-	if d.phones[fakephone.Serial] == nil || len(log.entries) == 0 {
+	if d.phones[phoneID] == nil || len(log.entries) == 0 {
 		t.Fatal("the phone is claimed and the session is kept")
 	}
 }
@@ -378,10 +378,10 @@ func onlyAPhoneOfferedHereIsEverUsed(t *testing.T) {
 			t.Fatalf("a phone outside the offered ones was asked: %s", line)
 		}
 	}
-	works(t, d, "devices", nil, "192.168.1.20:5555: not offered")
+	works(t, d, "devices", nil, "android-fa8fecdb: not offered")
 
 	p.Be(func() { p.Second = true })
-	refuses(t, d, "elements", nil, "More than one phone", fakephone.Serial, "R5CT20FGHIJ")
+	refuses(t, d, "elements", nil, "More than one phone", phoneID, secondID)
 	d.Only = []string{"R5CT20FGHIJ"}
 	works(t, d, "elements", nil)
 	refuses(t, d, "elements", map[string]any{"device": fakephone.Serial}, "is not a phone offered here")

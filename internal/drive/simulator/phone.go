@@ -2,8 +2,6 @@ package simulator
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
@@ -95,8 +93,7 @@ var phoneWords = drive.Words{AppID: "bundle id", Program: "Xcode", NoDevice: non
 	Kind: drive.Kind{Noun: "iPhone", Real: "real iPhone", Here: "connected", List: list,
 		Unheard: "Check its cable", Back: "connect it again", Restart: "restart the iPhone"}}
 
-// aPhonesID is the shape of the id an AI tool is given for an iPhone. IT IS NOT THE IPHONE'S OWN, which stays the same for as long as the phone
-// lives, would go to whoever runs the AI tool's model, and is shown nowhere else either. It is made from it, so it is the same every time.
+// aPhonesID is the shape of the id an AI tool is given for an iPhone. IT IS NOT THE IPHONE'S OWN (internal/drive/ids.go says why).
 var aPhonesID = regexp.MustCompile(`^iphone-[0-9a-f]{8}$`)
 
 var aPhonesOwnID = regexp.MustCompile(`^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9a-f]{40})$`)
@@ -107,8 +104,19 @@ func IDOf(udid string) string {
 	if !aPhonesOwnID.MatchString(udid) {
 		return udid
 	}
-	sum := sha256.Sum256([]byte(strings.ToUpper(udid)))
-	return "iphone-" + hex.EncodeToString(sum[:4])
+	return drive.IDFor("iphone", strings.ToUpper(udid))
+}
+
+// IDOf and Hide are drive.Driver's.
+func (d *Driver) IDOf(name string) string { return IDOf(name) }
+
+func (d *Driver) Hide(text string) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for id, phone := range d.known {
+		text = drive.Hide(text, phone.UDID, id)
+	}
+	return text
 }
 
 // Hold is hold for the ids an AI tool is given: a phone is claimed on the whole Mac by its own, as connect and setup-ios do.

@@ -53,6 +53,7 @@ type tool struct {
 	changesApps        bool // only with --allow-app-changes
 	ofTouches          bool // it is about what was touched, so there is none of it with --read-only
 	reaches            bool // it sends something off this computer
+	quotes             bool // after its first line, a call that worked passes on an app's own lines, as they are
 	do                 func(d *Desk, ctx context.Context, a given) mcp.Answer
 }
 
@@ -93,7 +94,7 @@ func tools() []tool {
 			args: []arg{{name: "app", kind: "string", needed: true, words: "Package name from apps.", onBoth: argApp.onBoth}, argStep, argShow, argDevice}},
 		{name: "stop_app", title: "Stop an app", do: (*Desk).stopApp, words: "Close an app and all it is doing. Its data stays.",
 			args: []arg{argApp, argStep, argDevice}},
-		{name: "logs", title: "Read an app's log", looks: true, do: (*Desk).logs, words: "The newest log lines of one app, or of its last crash.",
+		{name: "logs", title: "Read an app's log", looks: true, quotes: true, do: (*Desk).logs, words: "The newest log lines of one app, or of its last crash.",
 			args: []arg{argApp, {name: "errors", kind: "boolean", words: "Only warnings and errors."},
 				{name: "lines", kind: "integer", words: "How many, up to 200. 40 unless said."}, argDevice}},
 		{name: "test_steps", title: "See the steps as a test", looks: true, ofTouches: true, do: (*Desk).testSteps,
@@ -140,15 +141,31 @@ func (d *Desk) Tools() []mcp.Tool {
 			Call: func(ctx context.Context, args map[string]any) mcp.Answer {
 				g, err := t.read(args)
 				if err != nil {
-					return failed(err)
+					return d.outOf(t, failed(err))
 				}
 				g.touches = !t.looks
 				d.mu.Lock()
 				defer d.mu.Unlock()
-				return t.do(d, ctx, g)
+				return d.outOf(t, t.do(d, ctx, g))
 			}})
 	}
 	return list
+}
+
+// outOf is an answer of t's as it leaves this program: THE ONE PLACE EVERY WORD FOR THE AI TOOL PASSES, whichever program said it first, so that no
+// device's own id is in one (ids.go).
+func (d *Desk) outOf(t tool, a mcp.Answer) mcp.Answer {
+	for i, c := range a.Content {
+		if c.Type != "text" {
+			continue
+		}
+		ours, theirs := c.Text, ""
+		if at := strings.Index(ours, "\n"); t.quotes && !a.Failed && at >= 0 {
+			ours, theirs = ours[:at], ours[at:]
+		}
+		a.Content[i].Text = d.hide(ours) + theirs
+	}
+	return a
 }
 
 func (t tool) schema() json.RawMessage { return schemaOf(t.args) }
@@ -304,6 +321,9 @@ func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context
 		return d.refused(err)
 	}
 	a.p = p
+	if g.text("device") != "" {
+		g.raw["device"] = p.ID // as the record names it
+	}
 	p.idle.Stop()
 	defer d.keep(p)
 	if first != p { // claimed just now
@@ -420,7 +440,7 @@ func (d *Desk) notUsable(on Driver, o inventory.Outcome) []string {
 		}
 	}
 	elsewhere := len(d.Only) > 0 // this AI tool was set up for phones of another platform alone
-	for _, only := range d.Only {
+	for _, only := range d.only() {
 		if d.ownerOf(only) != on {
 			continue
 		}
@@ -435,7 +455,7 @@ func (d *Desk) notUsable(on Driver, o inventory.Outcome) []string {
 	switch {
 	case elsewhere:
 		lines = append(lines, fmt.Sprintf("This AI tool was set up for %s alone, so it uses no %s. To change that, ask the person to set it up again without --device.",
-			strings.Join(d.Only, ", "), words.Noun))
+			strings.Join(d.only(), ", "), words.Noun))
 	case len(o.Offerable()) == 0 && !waiting && (len(lines) == 0 || len(o.Unusable()) > 0):
 		lines = append(lines, words.NoDevice)
 	}

@@ -96,6 +96,10 @@ func (p *Paper) Unusable(u inventory.Unusable) (string, bool) {
 
 func (p *Paper) Owns(id string) bool { return strings.HasPrefix(id, "PAPER-") }
 
+func (p *Paper) IDOf(name string) string { return name } // whose id says nothing about a person
+
+func (p *Paper) Hide(text string) string { return text }
+
 func (p *Paper) Logged(o inventory.Offerable) sessionlog.Device {
 	return sessionlog.Device{ID: o.ID, Name: o.Name()}
 }

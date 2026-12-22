@@ -1,15 +1,18 @@
 package drive
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"image"
 	"io/fs"
+	"maps"
 	"regexp"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
@@ -33,6 +36,10 @@ type Android struct {
 	Now          func() time.Time
 	ReadAhead    bool                 // read the screen while the AI tool thinks (android_glance.go)
 	Computer     func() android.Where // where adb's install step is read from; nil = this one. A TEST SEAM
+
+	mu      sync.Mutex
+	serials map[string]string // the serial of each phone found so far, by the id an AI tool is given for it
+	hides   map[string]string // and that id, by every serial that names the phone
 }
 
 // droid is one Android phone in use.
@@ -72,11 +79,11 @@ func (a *Android) Devices(ctx context.Context) (inventory.Outcome, error) {
 		}
 		return o, trouble{android.NoAdbHere(computer())}
 	}
-	return o, nil
+	return a.named(o), nil
 }
 
 func (a *Android) StillHere(ctx context.Context, id string) (bool, error) {
-	return a.StillOffered(ctx, id)
+	return a.StillOffered(ctx, a.serialOf(id))
 }
 
 func (a *Android) Unusable(u inventory.Unusable) (string, bool) {
@@ -85,6 +92,85 @@ func (a *Android) Unusable(u inventory.Unusable) (string, bool) {
 
 // Owns is asked of a platform that stands beside another one, and Android stands first.
 func (a *Android) Owns(string) bool { return false }
+
+// ── WHAT A PHONE IS CALLED (ids.go) ──────────────────────────────────────────────────────────────────────────────────
+
+var (
+	// keepsItsID is an emulator, whose id is the port it stands on and says nothing about a person, and an id that is ours already.
+	keepsItsID = regexp.MustCompile(`^(?:emulator-[0-9]{1,5}|android-[0-9a-f]{8})$`)
+	// overWiFi is how adb names a phone it reached by Wireless debugging: with its serial in the middle.
+	overWiFi = regexp.MustCompile(`^adb-(.+)-[A-Za-z0-9]+\._adb`)
+)
+
+func (a *Android) IDOf(name string) string {
+	if keepsItsID.MatchString(name) {
+		return name
+	}
+	return IDFor("android", name)
+}
+
+// named is what a probe found, each phone by the id an AI tool is given.
+func (a *Android) named(o inventory.Outcome) inventory.Outcome {
+	if !o.IsAnswered() {
+		return o
+	}
+	ready, waiting := slices.Clone(o.Offerable()), slices.Clone(o.Unusable())
+	leftOut, notes := slices.Clone(o.LeftOut()), slices.Clone(o.Notes())
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for i := range ready {
+		a.name(&ready[i].ID)
+	}
+	for i := range waiting {
+		a.name(&waiting[i].ID)
+	}
+	for i := range leftOut {
+		a.name(&leftOut[i].ID)
+	}
+	for i := range notes {
+		a.name(&notes[i].Device.ID)
+	}
+	return inventory.WithNotes(inventory.WithLeftOut(inventory.AnsweredWithCaveat(o.Platform(), ready, waiting, o.Reason(), o.Remedy()), leftOut), notes)
+}
+
+// name puts the id an AI tool is given in the place of a serial, and remembers whose it is. Callers hold a.mu.
+func (a *Android) name(serial *string) {
+	if a.serials == nil {
+		a.serials, a.hides = map[string]string{}, map[string]string{}
+	}
+	own, id := *serial, a.IDOf(*serial)
+	a.serials[id], a.hides[own] = own, id
+	if m := overWiFi.FindStringSubmatch(own); m != nil && a.hides[m[1]] == "" { // on the cable it has an id of its own
+		a.hides[m[1]] = id
+	}
+	*serial = id
+}
+
+// serialOf is what adb and the claim on the whole computer know the phone by.
+func (a *Android) serialOf(id string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if serial, ok := a.serials[id]; ok {
+		return serial
+	}
+	return id
+}
+
+// Hold is hold for the ids an AI tool is given: a phone is claimed on the whole computer by its serial, as connect does.
+func (a *Android) Hold(hold func(serial string) (release func(), err error)) func(id string) (func(), error) {
+	return func(id string) (func(), error) { return hold(a.serialOf(id)) }
+}
+
+func (a *Android) Hide(text string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	serials := slices.Collect(maps.Keys(a.hides))
+	slices.SortFunc(serials, func(x, y string) int { return cmp.Or(len(y)-len(x), strings.Compare(x, y)) }) // the longest first: one may hold another
+	for _, serial := range serials {
+		text = Hide(text, serial, a.hides[serial])
+	}
+	return text
+}
 
 func (a *Android) Logged(o inventory.Offerable) sessionlog.Device {
 	return sessionlog.Device{ID: o.ID, Name: o.Name(), Android: o.OsVersion, Emulator: o.Emulator}
@@ -95,7 +181,7 @@ func (p *droid) Notice() *Notice { return nil }
 
 func (a *Android) Open(o inventory.Offerable) Device { return a.open(o) }
 
-func (a *Android) open(o inventory.Offerable) *droid { return &droid{on: a, serial: o.ID} }
+func (a *Android) open(o inventory.Offerable) *droid { return &droid{on: a, serial: a.serialOf(o.ID)} }
 
 func (a *Android) IsApp(app string) bool { return appShape.MatchString(app) }
 

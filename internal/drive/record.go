@@ -152,6 +152,7 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	if ans.Failed || e.Told == "" {
 		e.Told = told(ans)
 	}
+	e.Told = d.hide(e.Told)
 	if l := a.before; l != nil {
 		e.App, e.Activity, e.Question = l.App, l.Activity, l.Question
 		if l.Scale.Width > 0 {

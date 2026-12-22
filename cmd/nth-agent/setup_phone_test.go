@@ -100,6 +100,7 @@ Only this Mac can reach it, over the cable. It stays on the iPhone and runs only
 To take it off again: npx nthcase-agent@latest setup-ios --remove
 
 `
+	lasts   = "With a free Apple account this lasts 7 days after it was built. Then run this again.\n"
 	theWork = `
 Building the helper app. The first time takes about a minute.
 Starting it once on Ada's iPhone, to check.
@@ -133,9 +134,16 @@ func TestSetupIosPutsTheHelperOnAnIPhone(t *testing.T) {
 		{name: "built already", change: func(h *standInHelper) { h.built = true }, args: []string{"--yes"},
 			screen: thePlan + strings.Replace(theWork, "Building the helper app. The first time takes about a minute.\n", "", 1), did: good},
 		{name: "a free account", change: func(h *standInHelper) { h.teams = []ios.Team{free} }, args: []string{"--yes"},
-			screen: strings.Replace(thePlan, "Ada Lovelace", "Ada Lovelace (Personal Team)", 1) + theWork +
-				"With a free Apple account this lasts 7 days. Then run this again.\n",
-			did: []string{"hold", "build for Ada's iPhone as Ada Lovelace (Personal Team)", "start on Ada's iPhone", "let go"}},
+			screen: strings.Replace(thePlan, "Ada Lovelace", "Ada Lovelace (free)", 1) + theWork + lasts,
+			did:    []string{"hold", "build for Ada's iPhone as Ada Lovelace (Personal Team)", "start on Ada's iPhone", "let go"}},
+		{name: "again, with a free account", change: func(h *standInHelper) { h.teams, h.notReady, h.chosen = []ios.Team{free}, nil, free.ID },
+			screen: "The helper app is on Ada's iPhone already.\nStarting it once on Ada's iPhone, to check.\n" + theWork[strings.Index(theWork, "\nDone."):] + lasts,
+			did:    []string{"hold", "start on Ada's iPhone", "let go"}},
+		{name: "again, with a free account, and it did not start", change: func(h *standInHelper) {
+			h.teams, h.notReady, h.chosen, h.noStart = []ios.Team{free}, nil, free.ID, step
+		},
+			screen: "The helper app is on Ada's iPhone already.\nStarting it once on Ada's iPhone, to check.\n\n" + step.Says + " Then run this again.\n", code: 1,
+			did: []string{"hold", "start on Ada's iPhone", "let go"}},
 		{name: "several iPhones", change: func(h *standInHelper) { h.phones = []simhelper.Phone{olds, adas} }, answers: "2\nyes\n",
 			screen: "More than one iPhone is connected:\n  1. Ada's old iPhone\n  2. Ada's iPhone\nType the number of the one to set up: \n" + thePlan + "Type yes to go on: " + theWork, did: good},
 		{name: "several of one name", change: func(h *standInHelper) {
@@ -153,7 +161,7 @@ func TestSetupIosPutsTheHelperOnAnIPhone(t *testing.T) {
 		{name: "another one named", args: []string{"--udid", olds.UDID},
 			screen: "That iPhone is not connected to this Mac. Connect it with its cable and unlock it. Then run this again.\n", code: 1},
 		{name: "several teams", change: func(h *standInHelper) { h.teams = []ios.Team{paid, free} }, answers: "1\nyes\n",
-			screen: "Xcode has more than one Apple team:\n  1. Ada Lovelace\n  2. Ada Lovelace (Personal Team) (free)\nType the number of the one to sign with: \n" + thePlan + "Type yes to go on: " + theWork, did: good},
+			screen: "Xcode has more than one Apple team:\n  1. Ada Lovelace\n  2. Ada Lovelace (free)\nType the number of the one to sign with: \n" + thePlan + "Type yes to go on: " + theWork, did: good},
 		{name: "several teams, and one was chosen before", change: func(h *standInHelper) { h.teams, h.chosen = []ios.Team{free, paid}, paid.ID },
 			answers: "yes\n", screen: thePlan + "Type yes to go on: " + theWork, did: good},
 		{name: "several teams and nobody to ask", change: func(h *standInHelper) { h.teams = []ios.Team{paid, free} }, args: []string{"--yes"},
@@ -193,6 +201,29 @@ func TestSetupIosPutsTheHelperOnAnIPhone(t *testing.T) {
 				t.Errorf("a team's or an iPhone's id is on the screen:\n%s", screen)
 			}
 		})
+	}
+}
+
+// WHICH TEAM IS FREE IS WHAT XCODE'S OWN MARK SAYS, and no word in its name: Xcode may write that in any language, and a person may call a paid team so.
+func TestATeamIsCalledFreeOnce(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		free bool
+		want string
+	}{
+		{"Ada Lovelace (Personal Team)", true, "Ada Lovelace (free)"},
+		{"Ada Lovelace (Kişisel Ekip)", true, "Ada Lovelace (free)"},
+		{"エイダ（個人用チーム）", true, "エイダ (free)"},
+		{"Ada (Countess) Lovelace (Personal Team)", true, "Ada (Countess) Lovelace (free)"},
+		{"Ada Lovelace", true, "Ada Lovelace (free)"},
+		{"(Personal Team)", true, "(Personal Team) (free)"},
+		{"Ada)", true, "Ada) (free)"},
+		{"Ada Lovelace (Personal Team)", false, "Ada Lovelace (Personal Team)"},
+		{"Analytical Engines (UK)", false, "Analytical Engines (UK)"},
+	} {
+		if got := teamCalled(ios.Team{Name: c.name, Free: c.free}); got != c.want {
+			t.Errorf("%s, free %v: %s, want %s", c.name, c.free, got, c.want)
+		}
 	}
 }
 

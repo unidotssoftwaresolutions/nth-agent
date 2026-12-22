@@ -14,7 +14,7 @@ import (
 // ── THE PICTURE OF THE SCREEN ────────────────────────────────────────────────────────────────────────────────────────
 //
 // Scaled so its longer side is screen.PictureLong, as a JPEG, with what must not leave the phone painted over before it is
-// scaled: every password field, and everything that shows a value typed as secret.
+// scaled: every password field, and everything that shows a value typed as secret or the device's own id.
 
 const (
 	quality = 75
@@ -29,8 +29,9 @@ func (d *Desk) private(t *screen.Tree) []screen.Box {
 	if t == nil {
 		return nil
 	}
+	shows := func(words string) bool { return words != "" && (d.mask(words) != words || d.hide(words) != words) }
 	for _, n := range t.Nodes {
-		if n.Password || (n.Text != "" && d.mask(n.Text) != n.Text) || (n.Desc != "" && d.mask(n.Desc) != n.Desc) {
+		if n.Password || shows(n.Text) || shows(n.Desc) {
 			boxes = append(boxes, n.Box)
 		}
 	}

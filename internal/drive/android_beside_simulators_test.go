@@ -14,6 +14,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/simulator"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
 const simulatorID = "11111111-2222-3333-4444-555555555555"
@@ -110,12 +111,66 @@ func TestAnAIToolSetUpForOneSimulator(t *testing.T) {
 
 	ai = beside(t, none, true, "R5CT10ABCDE")
 	ai.call("devices", map[string]any{"platform": "ios"}, false,
-		"This AI tool was set up for R5CT10ABCDE alone, so it uses no iPhone or simulator. To change that, ask the person to set it up again without --device.")
+		"This AI tool was set up for android-747ec4f2 alone, so it uses no iPhone or simulator. To change that, ask the person to set it up again without --device.")
 	ai.call("apps", map[string]any{"device": simulatorID}, true, "is not a simulator offered here")
 
 	gone := "22222222-2222-3333-4444-555555555555"
 	ai = beside(t, none, true, gone)
 	ai.call("devices", nil, false, gone+": was not found, and this AI tool was set up for that simulator alone. Ask the person to open it in Device Hub, or in the Simulator app on an older Xcode, then ask again.")
+}
+
+// cabledPhones is one real iPhone on the Mac's cable, ready.
+type cabledPhones struct{ simulator.IPhones }
+
+const iPhonesOwn = "00008110-0000C0FFEE0000B2"
+
+func (cabledPhones) Phones(context.Context) ([]simhelper.Phone, error) {
+	return []simhelper.Phone{{UDID: iPhonesOwn, Name: "Ada's iPhone", IOS: "27.2", Trusts: true, DeveloperMode: true}}, nil
+}
+func (cabledPhones) PhoneReady(context.Context, simhelper.Phone) error { return nil }
+func (cabledPhones) Devicectl(context.Context) (wda.Runner, error) {
+	return nil, errors.New("not here")
+}
+func (cabledPhones) OnTheCable(string) (bool, error) { return true, nil }
+
+// FOUR SIDE BY SIDE: a phone and an iPhone have an id of ours, an emulator and a simulator keep theirs, and each is claimed by its own.
+func TestFourKindsSideBySideKeepTheirIDs(t *testing.T) {
+	const serial = "R5CT10ABCDE"
+	ai := beside(t, inventory.Answered(inventory.Android, []inventory.Offerable{{ID: serial, Model: "Pixel 8"}, {ID: "emulator-5554", Model: "sdk", Emulator: true}}, nil), false)
+	ios := &simulator.Driver{Mac: openMac{}, IPhones: cabledPhones{}}
+	droids := ai.desk.Driver.(*drive.Android)
+	var held, adb []string
+	ai.desk.Also = []drive.Driver{ios}
+	ai.desk.Hold = droids.Hold(ios.Hold(func(id string) (func(), error) { held = append(held, id); return func() {}, nil }))
+	ask := droids.Ask
+	droids.Ask = func(ctx context.Context, q android.Question) ([]byte, error) {
+		adb = append(adb, q.Args[1])
+		return ask(ctx, q)
+	}
+	phone, iPhone := droids.IDOf(serial), ios.IDOf(iPhonesOwn)
+	if !strings.HasPrefix(phone, "android-") || !strings.HasPrefix(iPhone, "iphone-") {
+		t.Fatalf("%s and %s", phone, iPhone)
+	}
+	if said, _ := said(ai, "devices", nil); !strings.HasPrefix(said, phone+": Pixel 8, ") || !strings.Contains(said, "\nemulator-5554: sdk (emulator), ") {
+		t.Errorf("the Android ones are %s", said)
+	}
+	if said, _ := said(ai, "devices", map[string]any{"platform": "ios"}); !strings.Contains(said, iPhone+": Ada's iPhone (real iPhone)") || !strings.Contains(said, simulatorID+": iPhone 17 (simulator)") {
+		t.Errorf("the others are %s", said)
+	}
+	for _, one := range []string{phone, serial, "emulator-5554", simulatorID} {
+		ai.call("apps", map[string]any{"device": one}, false)
+	}
+	if want := []string{serial, "emulator-5554", simulatorID}; !slices.Equal(held, want) {
+		t.Errorf("held %v, want %v", held, want)
+	}
+	for _, one := range adb {
+		if one != serial && one != "emulator-5554" {
+			t.Errorf("adb was asked of %s", one)
+		}
+	}
+	if all := ai.heard.String(); strings.Contains(all, serial) || strings.Contains(all, iPhonesOwn) {
+		t.Errorf("an own id was told:\n%s", all)
+	}
 }
 
 // The one argument more is there only where there is something to choose. Nothing else of the list is another.

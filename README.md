@@ -851,6 +851,11 @@ npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you neve
 `type`, `scroll`, `press` (back, home, recents, enter, wake), `apps`, `open_app`, `stop_app` and `logs`. There is no shell,
 no link opener and no way to a setting but the phone's own screens.
 
+**An Android phone is known to the AI tool by an id of ours** (Unreleased: coming with the next release), `android-` and eight
+letters or digits. Its serial number is never given to an AI tool. Only a line your app itself wrote to its log is passed on by `logs`
+as it is. After `--device` you can write the serial that the `devices` command shows you, or that id; what you set up before goes on to
+work. An emulator keeps its own name, such as `emulator-5554`.
+
 **On an iOS simulator** the tools are the same. `devices` takes `platform: ios`
 and lists the simulators that are open; the AI tool is told to ask for them when you mean an iPhone. `type` takes any letter,
 and `install` the `.app` folder Xcode builds for a simulator. iOS has no recents key and no wake, and cannot clear one app's

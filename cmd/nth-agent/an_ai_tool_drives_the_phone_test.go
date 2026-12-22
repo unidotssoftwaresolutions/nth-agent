@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/fakephone"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/simulator"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcpsetup"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
@@ -37,6 +38,9 @@ type aiTool struct {
 	cmd    *exec.Cmd
 	next   int
 }
+
+// phoneID is what an AI tool is given for the stand-in phone (internal/drive/ids.go).
+const phoneID = "android-747ec4f2"
 
 func built(t *testing.T) (agent, adbDir string) {
 	t.Helper()
@@ -178,7 +182,7 @@ func TestAnAIToolDrivesThePhoneThroughTheRealProgram(t *testing.T) {
 	agent, adbDir := built(t)
 	a := startAITool(t, agent, adbDir)
 	a.begin()
-	if said, failed := a.call("devices", nil); failed || !strings.Contains(said, fakephone.Serial+": Pixel 8, Android 16, 1080x2400, ready") {
+	if said, failed := a.call("devices", nil); failed || !strings.Contains(said, phoneID+": Pixel 8, Android 16, 1080x2400, ready") {
 		t.Fatalf("devices: %s", said)
 	}
 	list, _ := a.call("elements", nil)
@@ -284,6 +288,41 @@ func TestTheLimitsTypedAfterMcpHoldInTheRealProgram(t *testing.T) {
 		t.Fatalf("--device: %s", said)
 	}
 	a.leaves()
+}
+
+// A PERSON TYPES THE SERIAL THAT `devices` SHOWS THEM, AND THE AI TOOL IS GIVEN THE ID OF OURS. Settings written before go on to work, with either.
+func TestAPersonHasTheSerialAndTheAIToolTheID(t *testing.T) {
+	agent, adbDir := built(t)
+	for _, name := range []string{fakephone.Serial, phoneID} {
+		a := startAITool(t, agent, adbDir, "--device", name)
+		a.begin()
+		if said, failed := a.call("devices", nil); failed || !strings.HasPrefix(said, phoneID+": Pixel 8") {
+			t.Errorf("--device %s: %s", name, said)
+		}
+		for _, device := range []string{fakephone.Serial, phoneID} {
+			if said, failed := a.call("press", map[string]any{"device": device, "key": "home"}); failed {
+				t.Errorf("--device %s, device %s: %s", name, device, said)
+			}
+		}
+		a.leaves()
+		if kept := a.stderr.String() + a.person(agent, adbDir, "mcp", "log", "--json"); strings.Contains(kept, fakephone.Serial) || !strings.Contains(kept, phoneID) {
+			t.Errorf("--device %s: stderr and the record:\n%s", name, kept)
+		}
+		// The settings are a file the AI tool may read.
+		if setup := a.person(agent, adbDir, "mcp", "setup", "--device", name); strings.Contains(setup, fakephone.Serial) || !strings.Contains(setup, "--device "+phoneID) {
+			t.Errorf("mcp setup --device %s:\n%s", name, setup)
+		}
+	}
+}
+
+func TestAnIDForAITools(t *testing.T) {
+	for name, want := range map[string]string{fakephone.Serial: phoneID, phoneID: phoneID, "emulator-5554": "emulator-5554",
+		"11111111-2222-3333-4444-555555555555": "11111111-2222-3333-4444-555555555555", // a simulator
+		"00008110-0000C0FFEE0000B2":            simulator.IDOf("00008110-0000C0FFEE0000B2")} {
+		if got := idForAITools(name); got != want {
+			t.Errorf("%s is %s, want %s", name, got, want)
+		}
+	}
 }
 
 // ── what a person types ──────────────────────────────────────────────────────────────────────────────────────────────

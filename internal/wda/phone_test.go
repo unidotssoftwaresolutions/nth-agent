@@ -160,7 +160,7 @@ func TestWhyAnIPhoneRefusedIsReadFromItsCodes(t *testing.T) {
 		lock, trust bool
 	}{
 		{refusal("FBSOpenApplicationErrorDomain", "7"), true, false}, // as a locked iPhone answered on 2026-12-22
-		{refusal("FBSOpenApplicationErrorDomain", "3"), false, true},
+		{refusal("FBSOpenApplicationErrorDomain", "3"), false, true}, // as one gave whose developer was not trusted yet, the same day
 		{refusal("FBSOpenApplicationErrorDomain", "1"), false, false},
 		{refusal("SomeOtherDomain", "7"), false, false},
 		{`{"error":{"domain":"com.apple.dt.CoreDeviceError","code":7}}`, false, false},

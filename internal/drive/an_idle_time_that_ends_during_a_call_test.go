@@ -27,7 +27,11 @@ func TestAnIdleTimeThatEndsDuringACallWaitsForNothing(t *testing.T) {
 		if took := time.Since(began); took < AnswerWithin || took > AnswerWithin+stillThereWithin {
 			t.Fatalf("the install answered after %s", took)
 		}
-		held := func(serial string) bool { d.mu.Lock(); defer d.mu.Unlock(); return d.phones[serial] != nil }
+		held := func(serial string) bool {
+			d.mu.Lock()
+			defer d.mu.Unlock()
+			return d.phones[theAndroid(d).IDOf(serial)] != nil
+		}
 		time.Sleep(busyAgain + time.Millisecond)
 		if held(second) {
 			t.Fatal("the second phone was not given back once the Desk was free")
@@ -51,7 +55,7 @@ func TestAnIdleTimeThatEndsDuringACallOnThatPhoneGivesNothingBack(t *testing.T) 
 		works(t, d, "elements", nil)
 		d.mu.Lock() // a call holds the Desk when the idle time ends, and uses the phone
 		time.Sleep(d.LetGoAfter + 10*time.Second)
-		p := d.phones[fakephone.Serial]
+		p := d.phones[phoneID]
 		p.idle.Stop()
 		d.keep(p)
 		d.mu.Unlock()

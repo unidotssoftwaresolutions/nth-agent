@@ -40,6 +40,11 @@ type Driver interface {
 	Unusable(u inventory.Unusable) (line string, waits bool)
 	// Owns says whether id has the shape this platform's ids have and no other's.
 	Owns(id string) bool
+	// IDOf is the id an AI tool is given for the device a person or an AI tool calls name, which may be that id or the device's own. WHERE A DEVICE'S OWN
+	// SAYS WHOSE IT IS, it is one of ours (ids.go), and every id that comes from this driver or is given to it is that one.
+	IDOf(name string) string
+	// Hide is text with the id an AI tool is given wherever the own one of a device stood that was found here.
+	Hide(text string) string
 	// Logged is a device as the session log keeps it.
 	Logged(o inventory.Offerable) sessionlog.Device
 	// Open gives the hands and eyes for one device. It asks the device nothing.

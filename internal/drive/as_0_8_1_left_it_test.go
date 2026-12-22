@@ -49,15 +49,52 @@ func as081(t *testing.T, name, got string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == string(want) {
+	was, is := strings.Split(withOurIDs(name, string(want)), "\n"), strings.Split(got, "\n")
+	if slices.Equal(is, was) {
 		return
 	}
-	is, was := strings.Split(got, "\n"), strings.Split(string(want), "\n")
 	for i := range max(len(is), len(was)) {
 		if i >= len(is) || i >= len(was) || is[i] != was[i] {
 			t.Fatalf("%s is not what 0.8.1 said, from line %d:\n%s\n0.8.1 said\n%s", name, i+1,
 				strings.Join(is[min(i, len(is)):min(i+6, len(is))], "\n"), strings.Join(was[min(i, len(was)):min(i+6, len(was))], "\n"))
 		}
+	}
+}
+
+// AMENDED: AN AI TOOL IS GIVEN AN ID OF OURS FOR A REAL PHONE. WAS: its serial. The files stay as 0.8.1 wrote them, and this is the one rule
+// they are read by: a serial in what the AI tool was told, and in the record's name for a phone, is that phone's id. NOTHING ELSE IS READ OTHERWISE, so a
+// comparison that holds says that every other character is as it was. What the test itself wrote stays: its titles, and the calls. So do the
+// command lines of adb and what a person typed after `mcp setup`.
+func withOurIDs(name, record string) string {
+	if name == "told-the-phone.txt" || name == "setup.txt" {
+		return record
+	}
+	ours := strings.NewReplacer("R5CT10ABCDE", phoneID, "R5CT20FGHIJ", secondID, "R5CT99ZZZZZ", "android-b26beeee", "192.168.1.20:5555", "android-fa8fecdb")
+	lines := strings.Split(record, "\n")
+	for i, line := range lines {
+		if !strings.HasPrefix(line, "════ ") && !aCall.MatchString(line) {
+			lines[i] = ours.Replace(line)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// aCall is a line that says which tool was called, and with what.
+var aCall = regexp.MustCompile(`^[a-z_]+ (\{.*\}|null)( failed=(true|false))?$`)
+
+func TestTheRecordsAreReadByOneRule(t *testing.T) {
+	for in, want := range map[string]string{
+		"R5CT10ABCDE: Pixel 8, ready":                      phoneID + ": Pixel 8, ready",
+		"════ adb says \"device 'R5CT10ABCDE' not found\"": "════ adb says \"device 'R5CT10ABCDE' not found\"",
+		`press {"device":"R5CT20FGHIJ","key":"home"}`:      `press {"device":"R5CT20FGHIJ","key":"home"}`,
+		`{"device":{"id":"R5CT10ABCDE"},"tool":"tap"}`:     `{"device":{"id":"` + phoneID + `"},"tool":"tap"}`,
+	} {
+		if got := withOurIDs("session.txt", in); got != want {
+			t.Errorf("%s is read as %s", in, got)
+		}
+	}
+	if withOurIDs("told-the-phone.txt", "-s R5CT10ABCDE shell") != "-s R5CT10ABCDE shell" {
+		t.Error("adb is asked by the serial")
 	}
 }
 

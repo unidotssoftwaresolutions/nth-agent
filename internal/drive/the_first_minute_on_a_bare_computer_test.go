@@ -45,7 +45,7 @@ func TestEachStateOfAPhoneIsSaidByTheToolThatMetIt(t *testing.T) {
 		d, _ := desk(t, p)
 		for _, state := range []string{"unauthorized", "offline", "authorizing", "no permissions", "recovery"} {
 			p.Be(func() { p.State = state })
-			want := fakephone.Serial + ": cannot be used yet. " + android.StateStep(state)
+			want := phoneID + ": cannot be used yet. " + android.StateStep(state)
 			if said := refuses(t, d, "screen", nil); said != want {
 				t.Errorf("%s: screen says %q, want %q", state, said, want)
 			}
@@ -58,6 +58,6 @@ func TestEachStateOfAPhoneIsSaidByTheToolThatMetIt(t *testing.T) {
 			t.Errorf("no phone: %q", said)
 		}
 		d.Only = []string{fakephone.Serial}
-		refuses(t, d, "screen", nil, fakephone.Serial+": was not found", "set up for that phone alone", "ask again")
+		refuses(t, d, "screen", nil, phoneID+": was not found", "set up for that phone alone", "ask again")
 	})
 }

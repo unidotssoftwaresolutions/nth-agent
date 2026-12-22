@@ -703,7 +703,7 @@ func aSlowPhoneIsStillAPhone(t *testing.T) {
 	works(t, d, "devices", nil, "ready")
 	list := works(t, d, "elements", nil)
 	works(t, d, "type", map[string]any{"id": idOf(t, list, "Email"), "text": strings.Repeat("a", typeMost)}, "The screen changed.")
-	if d.phones[fakephone.Serial] == nil {
+	if d.phones[phoneID] == nil {
 		t.Fatal("the phone was given back because one call took longer than it may lie idle")
 	}
 	works(t, d, "screen", nil)

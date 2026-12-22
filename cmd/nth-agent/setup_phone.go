@@ -165,7 +165,7 @@ func (s setup) setUp(p simhelper.Phone) int {
 		}
 		defer release()
 		fmt.Fprintf(s.out, "The helper app is on %s already.\n", p.Called())
-		return s.try(p)
+		return s.try(p, team)
 	}
 	if !remembered {
 		n := 0
@@ -176,11 +176,7 @@ func (s setup) setUp(p simhelper.Phone) int {
 			}
 			var names []string
 			for _, t := range teams {
-				name := t.Name
-				if t.Free {
-					name += " (free)"
-				}
-				names = append(names, name)
+				names = append(names, teamCalled(t))
 			}
 			var code int
 			if n, code = s.which("Xcode has more than one Apple team:", "Type the number of the one to sign with: ", names); code >= 0 {
@@ -192,7 +188,7 @@ func (s setup) setUp(p simhelper.Phone) int {
 
 	// THE PLAN, and one question about all of it.
 	fmt.Fprintf(s.out, "This puts a small helper app on %s, so that your AI tool can see and touch its screen.\n", p.Called())
-	fmt.Fprintf(s.out, "It is built here with your Xcode and signed by your Apple team, %s. Apple adds this iPhone to that team.\n", team.Name)
+	fmt.Fprintf(s.out, "It is built here with your Xcode and signed by your Apple team, %s. Apple adds this iPhone to that team.\n", teamCalled(team))
 	fmt.Fprintln(s.out, "Only this Mac can reach it, over the cable. It stays on the iPhone and runs only while it is used.")
 	fmt.Fprintf(s.out, "To take it off again: %s\n\n", command.Line("setup-ios --remove"))
 	if !s.yes {
@@ -223,17 +219,28 @@ func (s setup) setUp(p simhelper.Phone) int {
 		}
 		return s.then("Open Xcode once and accept anything it asks.")
 	}
-	if code := s.try(p); code != exitOK {
-		return code
-	}
-	if team.Free {
-		fmt.Fprintln(s.out, "With a free Apple account this lasts 7 days. Then run this again.")
-	}
-	return exitOK
+	return s.try(p, team)
 }
 
-// try starts the helper for real, once: what "Done" rests on.
-func (s setup) try(p simhelper.Phone) int {
+// teamCalled is a team as a person tells it from their others. Xcode ends a free team's name with a word for it in brackets, in the language it
+// writes in, and marks the team as free besides. THE MARK IS WHAT IS SAID, in this program's own word, and it takes the place of those brackets.
+func teamCalled(t ios.Team) string {
+	if !t.Free {
+		return t.Name
+	}
+	name := t.Name
+	for _, pair := range [][2]string{{"(", ")"}, {"（", "）"}} {
+		if at := strings.LastIndex(name, pair[0]); at > 0 && strings.HasSuffix(name, pair[1]) {
+			name = strings.TrimSpace(name[:at])
+			break
+		}
+	}
+	return name + " (free)"
+}
+
+// try starts the helper for real, once: what "Done" rests on. THE LAST WORD OF EVERY RUN THAT ENDS WELL IS HERE, the short second one's too, so a
+// person with a free account always hears that it ends.
+func (s setup) try(p simhelper.Phone, team ios.Team) int {
 	fmt.Fprintf(s.out, "Starting it once on %s, to check.\n", p.Called())
 	err := s.work(func(ctx context.Context) error { return s.helper.TryOnPhone(ctx, p) })
 	fmt.Fprintln(s.out)
@@ -241,6 +248,9 @@ func (s setup) try(p simhelper.Phone) int {
 		return s.failed(err)
 	}
 	fmt.Fprintln(s.out, "Done. Now ask your AI tool: What is on my iPhone's screen?")
+	if team.Free {
+		fmt.Fprintln(s.out, "With a free Apple account this lasts 7 days after it was built. Then run this again.")
+	}
 	return exitOK
 }
 

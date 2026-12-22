@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/fakephone"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcpsetup"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
 )
@@ -70,7 +69,7 @@ func TestAdbInstalledWhileTheAIToolIsOpenIsFoundWithoutARestart(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "platform-tools", adb), program, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if said, failed := a.call("devices", nil); failed || !strings.Contains(said, fakephone.Serial+": Pixel 8, Android 16, 1080x2400, ready") {
+	if said, failed := a.call("devices", nil); failed || !strings.Contains(said, phoneID+": Pixel 8, Android 16, 1080x2400, ready") {
 		t.Fatalf("adb is here now, and the same server says: %s", said)
 	}
 	a.leaves()

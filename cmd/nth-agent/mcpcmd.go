@@ -91,25 +91,22 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 	helper := simulatorHelper()
 	simulators := &simulator.Driver{Mac: simulator.Here(helper), IPhones: simulator.Attached(helper), SetUp: setupForAITools(), Crashes: crashReports()}
 	defer simulators.Close()
-	var only []string
-	for _, id := range inv.Values[flagDevice] {
-		only = append(only, simulator.IDOf(id)) // `devices` shows an iPhone's own id, which no AI tool is given
+	phones := &drive.Android{
+		Ask: android.Ask,
+		Probe: func(ctx context.Context) inventory.Outcome {
+			ctx, stop := context.WithTimeout(ctx, probeTimeout)
+			defer stop()
+			return probe.Outcome(ctx)
+		},
+		StillOffered: probe.StillOffered,
+		Now:          time.Now,
+		ReadAhead:    true,
 	}
 	desk := &drive.Desk{
-		Driver: &drive.Android{
-			Ask: android.Ask,
-			Probe: func(ctx context.Context) inventory.Outcome {
-				ctx, stop := context.WithTimeout(ctx, probeTimeout)
-				defer stop()
-				return probe.Outcome(ctx)
-			},
-			StillOffered: probe.StillOffered,
-			Now:          time.Now,
-			ReadAhead:    true,
-		},
-		Also:       []drive.Driver{simulators}, // when the AI tool asks for them
-		Hold:       simulators.Hold(state.HoldPhone),
-		Only:       only,
+		Driver:     phones,
+		Also:       []drive.Driver{simulators},                    // when the AI tool asks for them
+		Hold:       phones.Hold(simulators.Hold(state.HoldPhone)), // by its own id, as connect claims it
+		Only:       inv.Values[flagDevice],
 		ReadOnly:   inv.Bools[flagReadOnly],
 		AppChanges: inv.Bools[flagAppChanges],
 		Says:       stderr,
@@ -168,6 +165,14 @@ func crashReports() string {
 	return filepath.Join(home, "Library", "Logs", "DiagnosticReports")
 }
 
+// idForAITools is the id an AI tool is given for the device a person calls name. mcpsetup.Text prints a line of settings, which an AI tool may read.
+func idForAITools(name string) string {
+	if id := simulator.IDOf(name); (&simulator.Driver{}).Owns(id) {
+		return id
+	}
+	return (&drive.Android{}).IDOf(name)
+}
+
 // mcpSetup prints what to give each AI tool, with the limits typed here carried into it.
 func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 	args := []string{"mcp"}
@@ -177,7 +182,7 @@ func mcpSetup(inv *invocation, stdout, stderr io.Writer) int {
 		}
 	}
 	for _, serial := range inv.Values[flagDevice] {
-		args = append(args, flagDevice, serial)
+		args = append(args, flagDevice, idForAITools(serial))
 	}
 	executable, _ := os.Executable()
 	_, err := exec.LookPath("npx")

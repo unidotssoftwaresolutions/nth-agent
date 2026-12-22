@@ -30,14 +30,14 @@ import (
 
 // Desk is this computer's phones, as one AI tool may use them.
 type Desk struct {
-	Driver     Driver                                          // how these phones are found, read and touched
-	Also       []Driver                                        // the platforms an AI tool gets only when it asks for them
-	Hold       func(serial string) (release func(), err error) // state.HoldPhone
-	Only       []string                                        // --device; none = every one offered
-	ReadOnly   bool                                            // --read-only
-	AppChanges bool                                            // --allow-app-changes
-	Log        interface{ Add(sessionlog.Entry) error }        // the session log
-	Says       io.Writer                                       // stderr, which the AI tool keeps in its own log
+	Driver     Driver                                      // how these phones are found, read and touched
+	Also       []Driver                                    // the platforms an AI tool gets only when it asks for them
+	Hold       func(id string) (release func(), err error) // state.HoldPhone, each driver's Hold around it
+	Only       []string                                    // --device, by its own id or by the one an AI tool is given; none = every one offered
+	ReadOnly   bool                                        // --read-only
+	AppChanges bool                                        // --allow-app-changes
+	Log        interface{ Add(sessionlog.Entry) error }    // the session log
+	Says       io.Writer                                   // stderr, which the AI tool keeps in its own log
 	Now        func() time.Time
 	LetGoAfter time.Duration // a phone nobody used for this long is given back
 	Account    Account       // where save_test sends a test
@@ -83,9 +83,9 @@ func (d *Desk) platform() Driver {
 	if d.meant != nil {
 		return d.meant
 	}
-	if len(d.Only) > 0 {
-		first := d.ownerOf(d.Only[0])
-		if !slices.ContainsFunc(d.Only, func(id string) bool { return d.ownerOf(id) != first }) {
+	if only := d.only(); len(only) > 0 {
+		first := d.ownerOf(only[0])
+		if !slices.ContainsFunc(only, func(id string) bool { return d.ownerOf(id) != first }) {
 			return first
 		}
 	}
@@ -94,12 +94,38 @@ func (d *Desk) platform() Driver {
 
 // ownerOf is the platform a phone with that id would be of.
 func (d *Desk) ownerOf(id string) Driver {
+	on, _ := d.known(id)
+	return on
+}
+
+// known is the platform of the phone a person or an AI tool calls name, and the id the AI tool is given for it.
+func (d *Desk) known(name string) (on Driver, id string) {
 	for _, other := range d.Also {
-		if other.Owns(id) {
-			return other
+		if id := other.IDOf(name); other.Owns(id) {
+			return other, id
 		}
 	}
-	return d.Driver
+	return d.Driver, d.Driver.IDOf(name)
+}
+
+// only is Only, by the ids the AI tool is given.
+func (d *Desk) only() []string {
+	ids := make([]string, len(d.Only))
+	for i, name := range d.Only {
+		_, ids[i] = d.known(name)
+	}
+	return ids
+}
+
+// hide is a text on its way to the AI tool, with no device's own id in it.
+func (d *Desk) hide(text string) string {
+	for i, id := range d.only() { // one a person named may never have been found here
+		text = Hide(text, d.Only[i], id)
+	}
+	for _, on := range append([]Driver{d.Driver}, d.Also...) {
+		text = on.Hide(text)
+	}
+	return text
 }
 
 // offered is the phones of a platform that the AI tool may use now, and the ones it may not with the reason, from a whole probe.
@@ -120,8 +146,8 @@ func (d *Desk) offered(ctx context.Context, on Driver) ([]inventory.Offerable, i
 	return phones, o, nil
 }
 
-func (d *Desk) allowed(serial string) bool {
-	return len(d.Only) == 0 || slices.Contains(d.Only, serial)
+func (d *Desk) allowed(id string) bool {
+	return len(d.Only) == 0 || slices.Contains(d.only(), id)
 }
 
 // pick is the phone a call is about: the one it names, the one its element id belongs to, or the only one there is. It is
@@ -137,12 +163,14 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 		}
 	}
 	on := d.platform()
-	if serial != "" {
-		on = d.ownerOf(serial)
+	if serialShape.MatchString(serial) {
+		on, serial = d.known(serial)
+	} else if serial != "" {
+		return nil, notOffered(on, serial)
 	} else if used := d.used(on); len(used) == 1 && used[0].only { // the only phone there was when this AI tool began is still the one it means
 		serial = used[0].ID
 	}
-	if serial != "" && (!serialShape.MatchString(serial) || !d.allowed(serial)) {
+	if serial != "" && !d.allowed(serial) {
 		return nil, notOffered(on, serial)
 	}
 	if p := d.phones[serial]; p != nil {
@@ -330,7 +358,7 @@ func (d *Desk) LetGo() {
 
 func (d *Desk) note(format string, a ...any) {
 	if d.Says != nil {
-		fmt.Fprintf(d.Says, "nth-agent: "+format+"\n", a...)
+		fmt.Fprint(d.Says, d.hide(fmt.Sprintf("nth-agent: "+format+"\n", a...)))
 	}
 }
 
@@ -402,7 +430,7 @@ func (d *Desk) inWords(ctx context.Context, p *phone, err error) error {
 	if refused {
 		said, _, _ = strings.Cut(no.Said, "\n")
 	}
-	return sayf("%s did not do it: %s", name, fullStop(d.mask(clipped(said, 200))))
+	return sayf("%s did not do it: %s", name, fullStop(d.mask(clipped(d.hide(said), 200))))
 }
 
 // ── A SECRET NEVER COMES BACK ────────────────────────────────────────────────────────────────────────────────────────

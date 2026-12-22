@@ -129,7 +129,7 @@ func everyToolOf072AnswersAsItDid(t *testing.T) {
 	say("clear_data", map[string]any{"app": fakephone.Shop})
 	say("uninstall", map[string]any{"app": fakephone.Shop})
 	say("install", map[string]any{"path": "app.apk"})
-	if want := as072(t, "answers.txt", b.String()); b.String() != want {
+	if want := withOurIDs("answers.txt", as072(t, "answers.txt", b.String())); b.String() != want { // AMENDED: the phone's id is one of ours
 		t.Errorf("a tool answers otherwise than in 0.7.2:\n%s\nwant\n%s", b.String(), want)
 	}
 }
