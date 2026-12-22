@@ -232,7 +232,7 @@ func (l *look) told() *Look {
 		return nil
 	}
 	return &Look{At: l.at, Off: l.off, Locked: l.locked, Scale: l.scale, App: l.app, Activity: l.activity, Owner: l.owner, Tree: l.tree, Why: l.why,
-		Shown: l.shown, Proof: l.pic, Moving: l.moving, Own: l}
+		Question: keepsLogin(l.tree), Panel: keepsLogin(l.tree), Shown: l.shown, Proof: l.pic, Moving: l.moving, Own: l}
 }
 
 // lookIn is the look a Look was made of.

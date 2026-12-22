@@ -61,7 +61,7 @@ const (
 
 // Phone is one phone. Its fields are its whole state, so it can be kept in a file between two runs of the stand-in adb.
 type Phone struct {
-	Screen     string            // home, signin, lobby, permission, crashed, twins, search, moving, settings, connections, settings-search, feed, web
+	Screen     string            // home, signin, keep, lobby, permission, crashed, twins, search, moving, settings, connections, settings-search, feed, web
 	Focus      string            // the field that has the focus
 	Fields     map[string]string // what is in each field
 	Choice     string            // the lobby's radio button
@@ -87,6 +87,7 @@ type Phone struct {
 	Slow       int               // …and this many times as long, when it is more than one
 	Silent     bool              // it is attached, and answers nothing
 	NoPicture  bool              // screencap gives nothing
+	Keeps      bool              // after a sign-in Android's autofill framework offers to keep the login
 	Refuses    bool              // it lets no computer touch it, as some makers' phones do until a second switch is on
 	Asks       bool              // an install waits until a person taps to allow it, which a test does by taking this away
 	Asked      int               // how many times it asked
@@ -408,6 +409,8 @@ func (p *Phone) windows() string {
 		"  Window #1 Window{a1b2c3 u0 " + app + "/" + activity + "}:\n      fl=" + flags + "\n    isVisible=true\n"
 	if p.Screen == "crashed" {
 		out += "  mCurrentFocus=Window{5f1 u0 Application Error: " + Shop + "}\n"
+	} else if p.Screen == "keep" {
+		out += "  mCurrentFocus=Window{5f2 u0 Autofill}\n"
 	} else {
 		out += fmt.Sprintf("  mCurrentFocus=Window{a1b2c3 u0 %s/%s}\n", app, activity)
 	}
@@ -580,6 +583,11 @@ func (p *Phone) XML() string {
 		add(app, "android.widget.TextView", app+":id/permission_message", "Allow Shop to take pictures and record video?", "", 90, 1300, 990, 1440, plain)
 		add(app, "android.widget.Button", app+":id/permission_allow_foreground_only_button", "While using the app", "", 90, 1500, 990, 1640, press)
 		add(app, "android.widget.Button", app+":id/permission_deny_button", "Don’t allow", "", 90, 1660, 990, 1800, press)
+	case "keep": // BY HAND, with the ids the framework gives its own panel
+		add("android", "android.widget.LinearLayout", "android:id/autofill_save", "", "", 28, 1400, 1052, 2180, plain)
+		add("android", "android.widget.TextView", "android:id/autofill_save_title", "Merken für Shop?", "", 96, 1470, 984, 1570, plain)
+		add("android", "android.widget.Button", "android:id/autofill_save_no", "Später", "", 96, 1740, 480, 1840, press)
+		add("android", "android.widget.Button", "android:id/autofill_save_yes", "Merken", "", 600, 1740, 984, 1840, press)
 	case "crashed":
 		add("android", "android.widget.TextView", "android:id/alertTitle", "Shop keeps stopping", "", 90, 1100, 990, 1200, plain)
 		add("android", "android.widget.Button", "android:id/aerr_app_info", "App info", "", 90, 1220, 990, 1360, press)
@@ -651,8 +659,13 @@ func (p *Phone) tap(x, y int) {
 			p.Fields["error"] = "Enter your password"
 		default:
 			p.Screen, p.Focus, p.Keyboard = "lobby", "", false
+			if p.Keeps {
+				p.Screen = "keep"
+			}
 			delete(p.Fields, "error")
 		}
+	case "keep":
+		p.Screen = "lobby"
 	case "lobby":
 		switch name {
 		case "Live":

@@ -139,8 +139,8 @@ type Entry struct {
 	Told          string         `json:"told"`          // what the AI tool was answered, in a line or two
 	Asked         []Asked        `json:"adb,omitempty"` // what the phone was asked
 
-	// Question: a question of the system's own stood in front of the app, told by the process that owns it (drive.Look.Question). Android's
-	// are told by their app instead, and never set it.
+	// Question: a question of the system's own stood in front of the app (drive.Look.Question). Android's questions for a permission are told by
+	// their app instead, and never set it.
 	Question bool `json:"systemQuestion,omitempty"`
 }
 

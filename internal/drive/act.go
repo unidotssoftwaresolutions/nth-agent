@@ -129,8 +129,13 @@ func (d *Desk) finish(ctx context.Context, a *deed, did string, after *Look, sho
 		lines = append(lines, fmt.Sprintf("%s crashed: %s Call logs for more.", was, fullStop(d.mask(clipped(died, 200)))))
 	case front != "":
 		lines = append(lines, front)
-	case a.leftTheApp() && after.App != "":
-		lines = append(lines, "In front now: "+after.App+".")
+	default:
+		if a.tool == "tap" && a.before.Panel && changed && after.Why == nil { // a screen that was not read has nothing in front of its app
+			lines = append(lines, "That answered "+a.p.on.Platform()+"'s question. Go on: a test is not asked it, so test_steps leaves it out.")
+		}
+		if a.leftTheApp() && after.App != "" {
+			lines = append(lines, "In front now: "+after.App+".")
+		}
 	}
 	a.told = strings.Join(lines, " ")
 	if showElements && after.Tree != nil && !after.Off && !after.Locked {

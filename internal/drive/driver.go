@@ -169,10 +169,14 @@ type Look struct {
 	Activity string // which of its screens, when the platform names them
 	Owner    string // the app the window in front belongs to, which the elements may say otherwise
 	// Question is a question of the system's own that stands in front of the app, as the platform tells it: by the process that owns such
-	// questions, never by its words. A platform whose questions are told by their own app (teststeps.AsksPermission) leaves it false.
+	// questions, or by what only a panel of the system's own is made of, never by its words. One that is told by its own app
+	// (teststeps.AsksPermission) leaves it false.
 	Question bool
-	Tree     *screen.Tree
-	Why      error // why there is no Tree, when it was asked for and could not be read
+	// Panel says that the question is such a panel, which is shown over the app after something was done in it, as one that offers to keep a
+	// password. The answer that ends it says so.
+	Panel bool
+	Tree  *screen.Tree
+	Why   error // why there is no Tree, when it was asked for and could not be read
 
 	Shown  string // a mark of the picture on the screen, the same for the same picture; "" when none was taken
 	Proof  string // the same, when equal marks prove equal screens

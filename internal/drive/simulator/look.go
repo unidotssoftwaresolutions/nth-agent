@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -242,7 +243,8 @@ func (h *hand) look(ctx context.Context, run Helper, need drive.Need, still *pho
 	if l.App = l.Tree.Package(); simhelper.IsHelper(l.App) { // the agent's own, which has no screen a person would name
 		l.App = ""
 	}
-	l.Owner, l.Question = l.App, asking(l)
+	l.Owner = l.App
+	l.Question, l.Panel = questionOn(l) != nil, panelOf(l.Tree) != nil
 	unseen(l.Tree)
 	if whole := l.Tree.Nodes[0].Box; l.Scale.Width == 0 && fills(whole, s) {
 		l.Scale = screen.ScaleOf(whole.Width(), whole.Height())
@@ -331,17 +333,60 @@ func (h *hand) Picture(ctx context.Context, l *drive.Look, again bool) (image.Im
 // springboard is the app whose screen is the Home Screen, and what iOS itself shows.
 const springboard = "com.apple.springboard"
 
-// InFront: a question of iOS's own stands on the springboard, and an app's own alert on the app.
+// InFront: a question of iOS's own, wherever it stands. An app's own alert or sheet is the app.
 func (h *hand) InFront(l *drive.Look) (what, title string) {
-	if alert := alertOf(l); alert != nil {
-		return "iOS is asking the person something", alert.OwnName()
+	if asks := questionOn(l); asks != nil {
+		return "iOS is asking the person something", asks.OwnName()
 	}
 	return "", ""
 }
 
-// asking says whether a question of iOS's own stands in front of the app: an alert whose process is the springboard, which owns them. Its
-// words, in the simulator's language, are never read for it.
-func asking(l *drive.Look) bool { return alertOf(l) != nil }
+// questionOn is a question of iOS's own that stands in front of the app, nil when there is none: an alert whose process is the springboard, which
+// owns them, or a panel iOS draws in the app's own window. Its words, in the phone's language, are never read for it.
+func questionOn(l *drive.Look) *screen.Node {
+	if panel := panelOf(l.Tree); panel != nil {
+		return panel
+	}
+	return alertOf(l)
+}
+
+// panelOf is the panel of iOS's own that stands in the app's window, as the one that offers to keep a password after a sign-in; nil when there is
+// none. NOTHING ON IT SAYS WHOSE IT IS, so it is told by its shape: a sheet whose two buttons stand side by side in one row. iOS puts each button
+// of a sheet that an app shows in a row of its own, so no app can show one like it; an alert with its two buttons in a row is any app's. NthCase
+// closes such a panel itself before a step, so a run of a test never taps it. Only what is in front counts: the last one drawn.
+func panelOf(t *screen.Tree) *screen.Node {
+	if t == nil {
+		return nil
+	}
+	for _, n := range slices.Backward(t.Nodes) {
+		if n.Class != "XCUIElementTypeAlert" && n.Class != "XCUIElementTypeSheet" || n.Box.Within(t.Nodes[0].Box).Empty() {
+			continue
+		}
+		if b := buttonsIn(n); n.Class == "XCUIElementTypeSheet" && len(b) == 2 && inOneRow(b[0].Box, b[1].Box) {
+			return n
+		}
+		return nil
+	}
+	return nil
+}
+
+// buttonsIn is the buttons in n that can be seen, each once: iOS lists some twice, the second inside the first.
+func buttonsIn(n *screen.Node) (all []*screen.Node) {
+	for _, in := range n.Children {
+		if in.Class == "XCUIElementTypeButton" && !in.Box.Empty() {
+			all = append(all, in)
+			continue
+		}
+		all = append(all, buttonsIn(in)...)
+	}
+	return all
+}
+
+// inOneRow says whether two boxes stand side by side: their middles are closer than half the lower one's height.
+func inOneRow(a, b screen.Box) bool {
+	apart := (a.Y1 + a.Y2) - (b.Y1 + b.Y2) // twice as far as the middles are
+	return max(apart, -apart) < min(a.Height(), b.Height())
+}
 
 func alertOf(l *drive.Look) *screen.Node {
 	if l.Tree == nil || l.App != springboard {

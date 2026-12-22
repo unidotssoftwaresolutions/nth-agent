@@ -24,6 +24,9 @@ example: run it through `npx` with that name in front, the way the README shows.
 - **What lies under a floating bar is not tapped any more,** on a simulator too. A row under the search field at the bottom of a list
   was reported as tapped, and nothing happened. Your AI tool is now told that it is covered. It is the same behind an alert or a panel
   that iOS puts over an app.
+- **The phone's own "Save Password?" is no step of a test any more.** iOS and Android may ask that after a sign-in. Your AI tool answers it
+  and goes on, and the saved test leaves that tap out: NthCase closes the panel itself, so a test that taps it can never pass. On Android
+  a session with such a tap could not be saved as one test. If you saved such a test on an iPhone or a simulator, delete that step or save it again.
 - **With no iPhone and no simulator, the answer names both.** It named only the simulator.
 - **For scripts:** `doctor --json` gains `aiToolsOnIPhone` on a Mac with an iPhone.
 

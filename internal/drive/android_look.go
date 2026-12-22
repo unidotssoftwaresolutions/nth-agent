@@ -3,6 +3,7 @@ package drive
 import (
 	"image"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -154,6 +155,15 @@ func inFront(tree *screen.Tree, app string) (what, title string) {
 		return "The phone's own screen is in front (its lock screen or notifications), not an app", ""
 	}
 	return "", ""
+}
+
+// keepsLogin says whether Android's own panel that offers to keep a login stands in front of the app, as it may after a sign-in: whoever keeps
+// the logins, the autofill framework draws it, under its own ids and as the package android, whose name no app can have. An app that uses the
+// framework's ids has them under its own package. NthCase closes the panel itself before a step, so a run of a test is never asked.
+func keepsLogin(tree *screen.Tree) bool {
+	return tree != nil && slices.ContainsFunc(tree.Nodes, func(n *screen.Node) bool {
+		return n.Package == "android" && (n.ResourceID == "android:id/autofill_save" || strings.HasPrefix(n.ResourceID, "android:id/autofill_save_"))
+	})
 }
 
 var (

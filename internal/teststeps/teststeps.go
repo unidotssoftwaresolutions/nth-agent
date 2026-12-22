@@ -57,7 +57,7 @@ const (
 	Home        Reason = "home"
 	Recents     Reason = "recents"
 	Permission  Reason = "permission" // it answered Android's question for a permission, which a run of a test is never asked
-	Question    Reason = "question"   // it answered a question the system itself put in front of the app, which a run of a test is never asked either
+	Question    Reason = "question"   // it answered a question the system itself put in front of the app, or in its window, which a run of a test is never asked either
 	WebPage     Reason = "web page"   // it was done inside a web page
 	NoName      Reason = "no name"    // what it was on has no address
 	Prepared    Reason = "prepared"   // it woke the phone, or changed which apps are on it
@@ -265,7 +265,7 @@ func (m *maker) leaves(e sessionlog.Entry) (why Reason, moved bool) {
 	case AsksPermission(app):
 		return Permission, false // the test is never asked, so its next step begins where this one's did
 	case e.Question:
-		return Question, false // as a permission: its process is the system's, so it is not another app
+		return Question, false // as a permission: it is the system's, whatever app it seems to be in
 	case app != "" && app != m.App:
 		return OtherApp, moved
 	case changed(e) == no && e.Step.Kind != "type": // a field may have held that text already
