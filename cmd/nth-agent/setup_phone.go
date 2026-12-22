@@ -240,16 +240,8 @@ func (s setup) try(p simhelper.Phone) int {
 	if err != nil {
 		return s.failed(err)
 	}
-	fmt.Fprintln(s.out, doneSays(p, simhelper.ToolsUsePhones))
+	fmt.Fprintln(s.out, "Done. Now ask your AI tool: What is on my iPhone's screen?")
 	return exitOK
-}
-
-// doneSays is the last word, and promises no more than this version keeps.
-func doneSays(p simhelper.Phone, toolsUsePhones bool) string {
-	if toolsUsePhones {
-		return "Done. Now ask your AI tool: What is on my iPhone's screen?"
-	}
-	return "Done. The helper app is on " + p.Called() + " and works. AI tools cannot use it yet: a later version of nth-agent will."
 }
 
 func (s setup) remove(p simhelper.Phone) int {

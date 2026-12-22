@@ -393,11 +393,11 @@ func TestInstallTakesAnAppFolderBuiltForASimulator(t *testing.T) {
 		{noProgram, "Empty.app holds no app that can be read. Build it again in Xcode, then give its .app folder."},
 		{anAppFolder(t, "Phone.app", 2), "Phone.app was built for a real iPhone, and a simulator cannot run it. Build it for a simulator in Xcode, then give that .app folder."},
 	} {
-		if _, err := (&Driver{}).Installable(c.path); err == nil || err.Error() != c.says {
+		if _, err := (&Driver{}).Installable(udid, c.path); err == nil || err.Error() != c.says {
 			t.Errorf("%s: %v\nwant %s", c.path, err, c.says)
 		}
 	}
-	program, err := (&Driver{}).Installable(anAppFolder(t, "ShopDemo.app", platformIOSSimulator))
+	program, err := (&Driver{}).Installable(udid, anAppFolder(t, "ShopDemo.app", platformIOSSimulator))
 	if err != nil || program.Name() != "ShopDemo" {
 		t.Errorf("a simulator's app: %v %v", program, err)
 	}

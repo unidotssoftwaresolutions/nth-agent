@@ -4,6 +4,25 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## Unreleased
+
+- **Your AI tool can use a real iPhone.** You need a Mac with Xcode, and an iPhone with iOS 17 or later on its cable. Run `setup-ios`
+  once, without a team or a bundle id. It puts a small helper app on the iPhone, says each step first and waits for your yes. Then ask
+  your AI tool: *"What is on my iPhone's screen?"* The app stays there, stopped, when it is not used. `setup-ios --remove` takes it off.
+- **A free Apple account works.** The helper app then lasts 7 days, and your AI tool gives you the command when it has run out.
+- **An iPhone and a simulator are both there?** Your AI tool is told to ask you which one you mean.
+- **Your iPhone has to be unlocked and on its cable.** Nothing here unlocks it. If the cable comes out, put it back and go on.
+- **Apple's own log on the iPhone may keep what is typed, passwords too.** The agent's answers, pictures and record never show a
+  password, but use a test account.
+- **`logs` on a real iPhone reads only an app your AI tool opened,** from that moment on. It opens no other app's crash report.
+- **`install` on a real iPhone takes an `.ipa` file or `.app` folder signed for that iPhone.** It needs `--allow-app-changes`, as before.
+- **A test saved from a real iPhone** runs on NthCase's own build: if the app in NthCase has none yet, upload its `.ipa` file.
+- **What lies under a floating bar is not tapped any more,** on a simulator too. A row under the search field at the bottom of a list
+  was reported as tapped, and nothing happened. Your AI tool is now told that it is covered. It is the same behind an alert or a panel
+  that iOS puts over an app.
+- **With no iPhone and no simulator, the answer names both.** It named only the simulator.
+- **For scripts:** `doctor --json` gains `aiToolsOnIPhone` on a Mac with an iPhone.
+
 ## 0.9.1
 
 - **`setup-ios` works with Xcode 27.2.** It failed after a few seconds there: Appium's WebDriverAgent project asks for an iOS

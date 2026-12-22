@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,7 +64,7 @@ func tools() []tool {
 		{name: "devices", title: "List phones", looks: true, do: (*Desk).devices,
 			words: "The phones and emulators you can use, and any attached one you cannot, with what to do about it.",
 			args: []arg{{name: argPlatform, kind: "string", oneOf: []string{"android", "ios"},
-				words: "ios: the iOS simulators of this Mac; use it when the person means an iPhone, an iPad or a simulator. Left out: Android."}}},
+				words: "ios: the iPhones and iOS simulators of this Mac; use it when the person means an iPhone, an iPad or a simulator. Left out: Android."}}},
 		{name: "elements", title: "Read the screen", looks: true, do: (*Desk).elements,
 			words: "What is on the screen, a line each: id, role, \"name\", state, box. Act on a line by its id; a line without one is only words.",
 			args:  []arg{{name: "find", kind: "string", words: "Only the lines that hold this."}, argDevice}},
@@ -111,7 +112,7 @@ func tools() []tool {
 					{name: "step", kind: "integer", needed: true}, {name: "login", kind: "string", needed: true, words: "Such as Login.password."}}},
 				{name: "app", kind: "string", words: "Only when the answer asks which one."}}},
 		{name: "install", title: "Install an app", changesApps: true, destroys: true, do: (*Desk).install, words: "Install an .apk file from this computer, over an older one if there is one.",
-			onBoth: "Install an app from this computer, over an older one if there is one: an .apk file, or on a simulator an .app folder.",
+			onBoth: "Install an app from this computer, over an older one if there is one: an .apk file; for an iPhone a signed .ipa file or .app folder; for a simulator an .app folder.",
 			args:   []arg{{name: "path", kind: "string", needed: true, words: "Its full path."}, argStep, argDevice}},
 		{name: "uninstall", title: "Uninstall an app", changesApps: true, destroys: true, do: (*Desk).uninstall, words: "Remove an app the person installed, and its data.",
 			args: []arg{argApp, argStep, argDevice}},
@@ -390,14 +391,18 @@ func (d *Desk) devices(ctx context.Context, g given) mcp.Answer {
 	for _, p := range phones {
 		lines = append(lines, d.describe(ctx, on, p))
 	}
-	return answer(strings.Join(append(lines, d.notUsable(on, o)...), "\n"))
+	lines = append(lines, d.notUsable(on, o)...)
+	if ofSeveralKinds(on, phones) {
+		lines = append(lines, "Ask the person which one they mean, unless they said so, and give its id as device.")
+	}
+	return answer(strings.Join(lines, "\n"))
 }
 
 // notUsable is a line for each phone here that cannot be used, with the one thing to do about it; and, when there is no phone at all,
 // what to do about that. The AI tool repeats it to the person, so it names nothing only this program knows.
 func (d *Desk) notUsable(on Driver, o inventory.Outcome) []string {
 	var lines []string
-	words, waiting := on.Words(), false // waiting: there is a line about one that can be used after its step
+	words, waiting := on.Words(""), false // waiting: there is a line about one that can be used after its step
 	for _, n := range o.Notes() {
 		if n.Withheld() && d.allowed(n.Device.ID) {
 			lines = append(lines, fmt.Sprintf("%s: cannot be used, %s is %s. Ask the person to unlock it.", n.Device.ID, n.Device.Name(), n.State))
@@ -421,9 +426,9 @@ func (d *Desk) notUsable(on Driver, o inventory.Outcome) []string {
 		}
 		elsewhere = false
 		seen := slices.ContainsFunc(o.Offerable(), func(p inventory.Offerable) bool { return p.ID == only }) ||
-			slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, only+":") })
+			slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, only+":") || strings.HasPrefix(line, only+",") })
 		if !seen {
-			lines = append(lines, only+": was not found, and this AI tool was set up for that "+words.Noun+" alone. "+words.NotFound)
+			lines = append(lines, only+": was not found, and this AI tool was set up for that "+on.Words(only).Noun+" alone. "+on.Words(only).NotFound)
 			waiting = true
 		}
 	}
@@ -445,9 +450,12 @@ func (d *Desk) describe(ctx context.Context, on Driver, p inventory.Offerable) s
 	if l == nil {
 		l = &Look{}
 	}
-	kind, words := on.Words().Kind, p.ID+": "+p.Name()
-	if p.Emulator {
+	kind, words := on.Words(p.ID).Kind, p.ID+": "+p.Name()
+	switch {
+	case p.Emulator:
 		words += " (" + kind.Emulated + ")"
+	case kind.Real != "":
+		words += " (" + kind.Real + ")"
 	}
 	if p.OsVersion != "" {
 		words += ", " + on.Platform() + " " + p.OsVersion
@@ -776,12 +784,12 @@ func (d *Desk) apps(ctx context.Context, g given) mcp.Answer {
 		words := fmt.Sprintf("On %s:\n%s", p.Name(), strings.Join(names, "\n"))
 		switch {
 		case len(names) == 0 && find != "":
-			return answer(fmt.Sprintf("No app on %s has %q in its %s.", p.Name(), d.mask(clipped(g.text("find"), 60)), p.on.Words().AppID)), nil
+			return answer(fmt.Sprintf("No app on %s has %q in its %s.", p.Name(), d.mask(clipped(g.text("find"), 60)), p.on.Words(p.ID).AppID)), nil
 		case len(names) == 0:
 			words = fmt.Sprintf("The person has installed no app on %s.", p.Name())
 		}
 		if own > 0 {
-			words += fmt.Sprintf("\n%d more came with the %s; find one by a part of its name, such as settings.", own, p.on.Words().Noun)
+			words += fmt.Sprintf("\n%d more came with the %s; find one by a part of its name, such as settings.", own, p.on.Words(p.ID).Noun)
 		}
 		return answer(words), nil
 	})
@@ -790,7 +798,7 @@ func (d *Desk) apps(ctx context.Context, g given) mcp.Answer {
 // known is the app a call names, held to the shape its id has on this platform.
 func (p *phone) known(app string) error {
 	if !p.on.IsApp(app) {
-		return sayf("%q is not a %s, which looks like com.example.shop. Call apps to see them.", clipped(app, 60), p.on.Words().AppID)
+		return sayf("%q is not a %s, which looks like com.example.shop. Call apps to see them.", clipped(app, 60), p.on.Words(p.ID).AppID)
 	}
 	return nil
 }
@@ -859,7 +867,7 @@ func (d *Desk) logs(ctx context.Context, g given) mcp.Answer {
 			words = fmt.Sprintf("%s is not running on %s. Its last crash:", app, p.Name())
 		}
 		if len(lines) == 0 {
-			words = fmt.Sprintf("%s is running on %s and has logged nothing lately.", app, p.Name())
+			words = fmt.Sprintf(cmp.Or(p.on.Words(p.ID).Quiet, "%s is running on %s and has logged nothing lately."), app, p.Name())
 			if !running {
 				words = fmt.Sprintf("%s is not running on %s, and no crash of it is kept. Open it first.", app, p.Name())
 			}

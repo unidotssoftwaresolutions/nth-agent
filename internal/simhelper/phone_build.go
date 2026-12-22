@@ -45,7 +45,10 @@ const (
 )
 
 // profileOf is where Xcode puts the profile in a signed app.
-func profileOf(home string) string { return filepath.Join(home, appName, "embedded.mobileprovision") }
+func profileOf(home string) string { return filepath.Join(home, appName, ProfileName) }
+
+// ProfileName is the file inside a signed app that says which iPhones it runs on, and until when. It is only ever read.
+const ProfileName = "embedded.mobileprovision"
 
 // good reads the profile of a built helper, and says why it cannot be used on this iPhone, "" when it can.
 func (h *Helper) good(ctx context.Context, home, id string, p Phone) (why string) {

@@ -23,10 +23,13 @@ var (
 	// ErrNoneOpen is a Mac that could open one. The agent does not: which one to use is the person's choice. XCODE 27.2 HAS NO SIMULATOR
 	// APP: its simulators open in Device Hub, which it keeps inside itself. An older Xcode has the Simulator app. The step opens whichever this
 	// Mac has, and says nothing of the one it has not.
-	ErrNoneOpen = errors.New("No iOS Simulator is open. Run this in a terminal: `open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. When its Home Screen shows, ask again.")
+	ErrNoneOpen = errors.New("No iOS Simulator is open. Run this in a terminal: `" + OpenOne + "`. When its Home Screen shows, ask again.")
 	// ErrXcodeWaits is an Xcode whose simctl does not answer: most often it was never opened, or its licence is not accepted.
 	ErrXcodeWaits = errors.New("Xcode could not list its simulators. Open Xcode once, accept anything it asks, then ask again.")
 )
+
+// OpenOne is the command that opens a simulator.
+const OpenOne = `open -a Simulator 2>/dev/null || open -a "Device Hub"`
 
 // listWithin bounds one question about the simulators, the first of which may start Apple's own service for them.
 const listWithin = 20 * time.Second

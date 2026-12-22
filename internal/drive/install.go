@@ -47,7 +47,7 @@ func (in *installing) of(path string, file fs.FileInfo) bool {
 func (d *Desk) install(ctx context.Context, g given) mcp.Answer {
 	path := g.text("path")
 	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		file, err := p.on.Installable(path)
+		file, err := p.on.Installable(p.ID, path)
 		if err != nil {
 			return mcp.Answer{}, err
 		}
@@ -102,6 +102,9 @@ func Clipped(s string, most int) string { return clipped(s, most) }
 
 // mayAsk is what the AI tool repeats to the person. Whether the phone asks is not known: a big app on a slow cable takes long too.
 func mayAsk(p *phone, in *installing) error {
+	if words := p.on.Words(p.ID).Installing; words != "" { // a device that asks its person nothing
+		return sayf(words, filepath.Base(in.path), p.Name())
+	}
 	return sayf("%s is not installed on %s yet, and the phone may be asking: look at the phone's screen, and tap to allow the install. Then ask again.",
 		filepath.Base(in.path), p.Name())
 }

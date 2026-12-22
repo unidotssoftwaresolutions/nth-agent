@@ -2,8 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -50,7 +48,7 @@ func TestTheReadmeQuotesTheAgentsOwnWords(t *testing.T) {
 	}
 
 	// What a test saved from a simulator needs, as the agent says it once after the first save.
-	saved := (&simulator.Driver{}).Words().Saved
+	saved := (&simulator.Driver{}).Words("").Saved
 	const build = "upload the .app folder Xcode built, zipped"
 	if !strings.Contains(saved, build) {
 		t.Fatalf("instrument guard: the agent no longer says %q after a save: %q", build, saved)
@@ -71,16 +69,15 @@ func TestTheReadmeQuotesTheAgentsOwnWords(t *testing.T) {
 	}
 
 	// A real iPhone, as the AI tool is told of one.
-	source, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "drive", "simulator", "driver.go"))
-	if err != nil {
-		t.Fatal(err)
+	ofAnIPhone := (&simulator.Driver{}).Words(simulator.IDOf("00008110-0000C0FFEE0000B2")).Saved
+	const ipa = ".ipa file"
+	if !strings.Contains(ofAnIPhone, ipa) {
+		t.Fatalf("instrument guard: the agent no longer asks for an %s after a save from an iPhone: %q", ipa, ofAnIPhone)
 	}
-	const iPhone = "an AI tool cannot use a real iPhone yet."
-	if !strings.Contains(string(source), `": `+iPhone) {
-		t.Fatalf("instrument guard: the AI tool is no longer told %q of an attached iPhone", iPhone)
-	}
-	if !strings.Contains(customer, "An AI tool cannot use a real iPhone yet") {
-		t.Errorf("the README's Real iPhones part does not say what the agent says: %q", iPhone)
+	for name, page := range map[string]string{"the README": customer, "the CHANGELOG": changelog} {
+		if !strings.Contains(plain(page), ipa) || strings.Contains(page, "cannot use a real iPhone yet") {
+			t.Errorf("%s does not say what is true of a real iPhone", name)
+		}
 	}
 }
 

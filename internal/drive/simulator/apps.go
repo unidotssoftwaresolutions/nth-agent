@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,9 +25,22 @@ import (
 
 // ── THE APPS, AND WHAT ONE OF THEM WROTE ─────────────────────────────────────────────────────────────────────────────
 //
-// All of it is simctl's, so none of it needs the helper.
+// None of it needs the helper. On a simulator all of it is simctl's; on a real iPhone it is phone.go's.
 
-func (h *hand) simctl(ctx context.Context, what string, args ...string) (string, error) {
+func (h *hand) Apps(ctx context.Context) ([]drive.App, error) {
+	h.first(ctx)
+	return h.at.apps(ctx)
+}
+
+func (h *hand) Log(ctx context.Context, app string, onlyErrors bool, most int) ([]string, bool, error) {
+	h.first(ctx)
+	if simhelper.IsHelper(app) { // the agent's own, of which the person knows nothing
+		return nil, false, nil
+	}
+	return h.at.log(ctx, app, onlyErrors, most)
+}
+
+func (h *aSimulator) simctl(ctx context.Context, what string, args ...string) (string, error) {
 	return drive.Timed(ctx, what, func() (string, error) {
 		ctx, stop := context.WithTimeout(ctx, drive.AnswerWithin)
 		defer stop()
@@ -38,9 +52,8 @@ func (h *hand) simctl(ctx context.Context, what string, args ...string) (string,
 	})
 }
 
-// Apps is every app but the helper, which is this agent's own.
-func (h *hand) Apps(ctx context.Context) ([]drive.App, error) {
-	h.first(ctx)
+// apps is every app but the helper, which is this agent's own.
+func (h *aSimulator) apps(ctx context.Context) ([]drive.App, error) {
 	said, err := h.simctl(ctx, "apps", "listapps", h.sim.UDID)
 	if err != nil {
 		return nil, err
@@ -55,7 +68,7 @@ func (h *hand) Apps(ctx context.Context) ([]drive.App, error) {
 	}
 	var apps []drive.App
 	for id, app := range listed {
-		if id == simhelper.BundleID {
+		if simhelper.IsHelper(id) {
 			continue
 		}
 		name := app.Name
@@ -76,7 +89,7 @@ func (h *hand) HasIcon(ctx context.Context, app string) (bool, error) {
 func (h *hand) AppsChanged() {}
 
 // processes is the process of each app that runs. iOS names it in its list of services: "4242	0	UIKitApplication:com.example.shop[1a2b][…]".
-func (h *hand) processes(ctx context.Context) (map[string]int, error) {
+func (h *aSimulator) processes(ctx context.Context) (map[string]int, error) {
 	said, err := h.simctl(ctx, "processes", "spawn", h.sim.UDID, "launchctl", "list")
 	if err != nil {
 		return nil, err
@@ -99,22 +112,18 @@ func (h *hand) processes(ctx context.Context) (map[string]int, error) {
 // logFor is how far back a log is read. All of it would be the Mac's to keep for days.
 const logFor = "1h"
 
-// Log is what the app's own process wrote.
+// log is what the app's own process wrote.
 //
 // THE PROCESS IS WHAT KEEPS A PASSWORD OUT: Apple's typing service writes what is typed to the simulator's log, and it is another process. What
 // Apple's own libraries write in the app's process is left out too, since it is nearly all of the log and nobody's who makes the app.
-func (h *hand) Log(ctx context.Context, app string, onlyErrors bool, most int) (lines []string, running bool, err error) {
-	h.first(ctx)
-	if app == simhelper.BundleID { // the agent's own, of which the person knows nothing
-		return nil, false, nil
-	}
+func (h *aSimulator) log(ctx context.Context, app string, onlyErrors bool, most int) (lines []string, running bool, err error) {
 	processes, err := h.processes(ctx)
 	if err != nil {
 		return nil, false, err
 	}
 	pid, running := processes[app]
 	if !running {
-		return h.lastCrash(app), false, nil
+		return h.crashed(ctx, app, time.Time{}), false, nil
 	}
 	which := fmt.Sprintf("processIdentifier == %d AND eventType == logEvent AND NOT subsystem BEGINSWITH 'com.apple.'", pid)
 	if onlyErrors {
@@ -140,23 +149,34 @@ func logLines(said string, pid int) []string {
 			continue // the last line of the answer counts the others
 		}
 		_, at, _ := strings.Cut(e.Timestamp, " ")
-		words := at[:min(len(at), 8)]
+		wrong := ""
 		if e.MessageType == "Error" || e.MessageType == "Fault" {
-			words += " " + strings.ToLower(e.MessageType)
+			wrong = strings.ToLower(e.MessageType)
 		}
-		if e.Category != "" {
-			words += " [" + e.Category + "]"
-		}
-		lines = append(lines, words+" "+strings.Join(strings.Fields(e.EventMessage), " "))
+		lines = append(lines, logLine(at[:min(len(at), 8)], wrong, e.Category, e.EventMessage))
 	}
 	return lines
 }
 
+// logLine is one line of a log as it is told: "18:48:56 error [cart] no such tray".
+func logLine(at, wrong, category, words string) string {
+	if wrong != "" {
+		at += " " + wrong
+	}
+	if category != "" {
+		at += " [" + category + "]"
+	}
+	return at + " " + strings.Join(strings.Fields(words), " ")
+}
+
 // ── AN APP TO INSTALL ────────────────────────────────────────────────────────────────────────────────────────────────
 
-// Installable: a simulator takes an .app folder that Xcode built for a simulator. Whatever else it is given is refused before it is tried, with
-// what it is and what to give instead.
-func (d *Driver) Installable(path string) (fs.FileInfo, error) {
+// Installable: a simulator takes an .app folder that Xcode built for a simulator, and an iPhone what phone_install.go says. Whatever else it is
+// given is refused before it is tried, with what it is and what to give instead.
+func (d *Driver) Installable(id, path string) (fs.FileInfo, error) {
+	if phone, ok := d.phone(id); ok {
+		return d.fitsAnIPhone(phone, path)
+	}
 	name := drive.Clipped(filepath.Base(path), 80)
 	if !filepath.IsAbs(path) {
 		return nil, drive.Sayf("%s is not a whole path. Give the whole path of the .app folder, from the root of the disk.", drive.Clipped(path, 200))
@@ -268,11 +288,8 @@ type crash struct {
 	UsedImages []struct{ Name string }
 }
 
-// lastCrash is the last crash of app on this simulator, nil when macOS kept none.
-func (h *hand) lastCrash(app string) []string { return h.crashed(app, time.Time{}) }
-
 // crashed is the last crash of app on this simulator since then, nil when macOS kept none.
-func (h *hand) crashed(app string, since time.Time) []string {
+func (h *aSimulator) crashed(_ context.Context, app string, since time.Time) []string {
 	entries, _ := os.ReadDir(h.on.Crashes)
 	type kept struct {
 		path string
@@ -293,24 +310,31 @@ func (h *hand) crashed(app string, since time.Time) []string {
 	return nil
 }
 
-func (h *hand) crashIn(path, app string) []string {
+func (h *aSimulator) crashIn(path, app string) []string {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
 	defer file.Close()
-	in := bufio.NewReader(file)
+	// Another one's is of the same app on another simulator, or on the Mac.
+	lines, _ := crashOf(app, file, func(program string) bool { return strings.Contains(program, "/"+h.sim.UDID+"/") })
+	return lines
+}
+
+// crashOf reads one report, and when it was written: nil when it is not app's, or of a program that is not ours to tell of.
+func crashOf(app string, report io.Reader, ours func(program string) bool) (lines []string, at string) {
+	in := bufio.NewReader(report)
 	first, err := in.ReadBytes('\n') // whose it is, so that no other app's report is read further
 	var about struct{ BundleID, Timestamp string }
 	if err != nil || json.Unmarshal(first, &about) != nil || about.BundleID != app {
-		return nil
+		return nil, ""
 	}
 	var rest bytes.Buffer
 	var c crash
-	if _, err := rest.ReadFrom(in); err != nil || json.Unmarshal(rest.Bytes(), &c) != nil || !strings.Contains(c.ProcPath, "/"+h.sim.UDID+"/") {
-		return nil // the same app on another simulator, or on the Mac
+	if _, err := rest.ReadFrom(in); err != nil || json.Unmarshal(rest.Bytes(), &c) != nil || !ours(c.ProcPath) {
+		return nil, ""
 	}
-	return c.lines(about.Timestamp)
+	return c.lines(about.Timestamp), about.Timestamp
 }
 
 func (c crash) lines(at string) []string {
@@ -349,9 +373,9 @@ func (c crash) lines(at string) []string {
 	return lines
 }
 
-// Crashed is how app died after it was touched: what its report says first, "" when macOS kept no report of it since.
-func (h *hand) Crashed(_ context.Context, app string, since time.Time) string {
-	lines := h.crashed(app, since)
+// Crashed is how app died after it was touched: what its report says first, "" when no report of it since is kept.
+func (h *hand) Crashed(ctx context.Context, app string, since time.Time) string {
+	lines := h.at.crashed(ctx, app, since)
 	if len(lines) == 0 {
 		return ""
 	}

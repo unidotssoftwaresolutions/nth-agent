@@ -110,7 +110,7 @@ func TestAnAIToolSetUpForOneSimulator(t *testing.T) {
 
 	ai = beside(t, none, true, "R5CT10ABCDE")
 	ai.call("devices", map[string]any{"platform": "ios"}, false,
-		"This AI tool was set up for R5CT10ABCDE alone, so it uses no simulator. To change that, ask the person to set it up again without --device.")
+		"This AI tool was set up for R5CT10ABCDE alone, so it uses no iPhone or simulator. To change that, ask the person to set it up again without --device.")
 	ai.call("apps", map[string]any{"device": simulatorID}, true, "is not a simulator offered here")
 
 	gone := "22222222-2222-3333-4444-555555555555"
@@ -127,7 +127,7 @@ func TestPlatformIsAnArgumentWhereThereAreTwo(t *testing.T) {
 		return tools
 	}
 	one, two := list(&drive.Desk{AppChanges: true}), list(&drive.Desk{AppChanges: true, Also: []drive.Driver{&simulator.Driver{}}})
-	const want = `"platform":{"type":"string","enum":["android","ios"],"description":"ios: the iOS simulators of this Mac; use it when the person means an iPhone, an iPad or a simulator. Left out: Android."}`
+	const want = `"platform":{"type":"string","enum":["android","ios"],"description":"ios: the iPhones and iOS simulators of this Mac; use it when the person means an iPhone, an iPad or a simulator. Left out: Android."}`
 	if len(one) != len(two) || strings.Contains(one[0], "platform") || !strings.Contains(two[0], want) {
 		t.Fatalf("devices is\n%s\nand\n%s", one[0], two[0])
 	}

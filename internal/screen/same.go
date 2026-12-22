@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -208,6 +209,13 @@ func (t *Tree) Reach(n *Node, s Scale) (x, y int, covered bool) {
 		}
 		return byBar && !inBar
 	}
+	var bars [][]Box // what each bar over n takes
+	for _, o := range t.Nodes {
+		// It is over all that its own parent holds, wherever it is in the tree; and over what stands in another branch, once that is drawn first.
+		if o.Over && !family[o] && o.Parent != nil && (family[o.Parent] || o.Index > n.Index && (bar == nil || o.asks())) {
+			bars = append(bars, o.takes(t.Nodes[0].Box))
+		}
+	}
 	cx, cy := box.Center()
 	qx, qy := box.Width()/4, box.Height()/4
 	for _, at := range [][2]int{{cx, cy}, {box.X1 + qx, box.Y1 + qy}, {box.X2 - qx, box.Y1 + qy}, {box.X1 + qx, box.Y2 - qy}, {box.X2 - qx, box.Y2 - qy}} {
@@ -218,10 +226,9 @@ func (t *Tree) Reach(n *Node, s Scale) (x, y int, covered bool) {
 				break
 			}
 		}
-		for _, o := range t.Nodes { // and a bar over what stands beside it, wherever it is in the tree
-			if free && o.Over && !family[o] && o.Parent != nil && family[o.Parent] && o.Box.Holds(at[0], at[1]) {
+		for _, o := range bars { // and a bar over what stands beside it
+			if free && slices.ContainsFunc(o, func(b Box) bool { return b.Holds(at[0], at[1]) }) {
 				free = false
-				break
 			}
 		}
 		if free {
@@ -229,6 +236,39 @@ func (t *Tree) Reach(n *Node, s Scale) (x, y int, covered bool) {
 		}
 	}
 	return cx, cy, true
+}
+
+// takes is where a bar takes every touch: its whole place, also between its buttons and around them, MEASURED on iOS 26.2. ONE THAT SAYS IT IS AS
+// LARGE AS THE SCREEN cannot mean that, or nothing on the screen could be touched: it takes what lies between each thing it holds and the end of
+// the screen that is nearer to it, over the whole width, and begins a quarter of that thing's height before it, as the measured one did.
+func (bar *Node) takes(all Box) (places []Box) {
+	large := func(b Box) bool { return b.Height()*2 >= all.Height() }
+	if bar.asks() {
+		return []Box{all}
+	}
+	if !large(bar.Box) {
+		return []Box{bar.Box}
+	}
+	var holds func(n *Node) bool // something a person sees or touches, and not only room for it
+	holds = func(n *Node) bool {
+		return n.Clickable || n.Editable() || n.Control() || n.OwnName() != "" || slices.ContainsFunc(n.Children, holds)
+	}
+	var down func(n *Node)
+	down = func(n *Node) {
+		for _, in := range n.Children {
+			switch {
+			case large(in.Box):
+				down(in)
+			case in.Box.Empty() || !holds(in):
+			case in.Box.Y1-all.Y1 < all.Y2-in.Box.Y2:
+				places = append(places, Box{bar.Box.X1, bar.Box.Y1, bar.Box.X2, in.Box.Y2 + in.Box.Height()/4})
+			default:
+				places = append(places, Box{bar.Box.X1, in.Box.Y1 - in.Box.Height()/4, bar.Box.X2, bar.Box.Y2})
+			}
+		}
+	}
+	down(bar)
+	return places
 }
 
 // family is n, everything it stands in, and everything that stands in it.

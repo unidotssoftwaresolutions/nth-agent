@@ -74,6 +74,8 @@ func text(system string, served, old []string, first string, simulators bool, m 
 	}
 	if simulators {
 		say("On an iOS simulator, the first use puts a small helper app on it. Closing your AI tool removes it.")
+		say("A real iPhone needs that app first. Connect it and run: " + command.Line("setup-ios"))
+		say("Use a test account on both: Apple's own log can keep a password that is typed.")
 	}
 	say(`Then ask your AI tool: "What is on my phone's screen?"`)
 	say("\nWhile it uses the phone, your AI tool sees everything on the phone's screen: names, messages\n" +

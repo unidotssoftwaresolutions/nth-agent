@@ -3,20 +3,23 @@ package simulator
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"math"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/wda"
 )
 
-// ── TOUCHING A SIMULATOR ─────────────────────────────────────────────────────────────────────────────────────────────
+// ── TOUCHING ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 //
 // A finger, a key and a text go through the helper, as Apple's own test runner sends them: a finger is a standard touch action, in points.
-// Opening, stopping, installing and removing an app are simctl's, and need no helper.
+// Opening, stopping, installing and removing an app need no helper: they are simctl's on a simulator, and devicectl's on a real iPhone.
 //
 // STILLNESS IS SEEN, NOT READ. After an act a picture is taken every 0.2 seconds until two are alike, and then the elements are read once. A
 // picture costs some 70 ms and a reading 300 to 900; and a screen whose pages still slide can read alike twice. The helper's own waiting is
@@ -24,7 +27,7 @@ import (
 // and a list's scroll bar fades, and either kept a screen that stood still from ever being seen so. MEASURED on the sample app: the caret was
 // a strip 6 pixels wide, and changed between 11 of 15 pictures in a row.
 //
-// ALL THAT STOPS, REMOVES OR CLEARS AN APP ON A SIMULATOR IS IN THIS FILE, which only `mcp` reaches (held by a test in internal/capture).
+// ALL THAT STOPS, REMOVES OR CLEARS AN APP ON A SIMULATOR OR AN IPHONE IS IN THIS FILE, which only `mcp` reaches (held by a test in internal/capture).
 
 const (
 	stillEvery = 200 * time.Millisecond
@@ -52,7 +55,7 @@ const (
 func (h *hand) Do(ctx context.Context, before *drive.Look, act drive.Act, _ bool) (*drive.Look, bool, error) {
 	switch {
 	case act.Deed == drive.DeedWake:
-		return nil, false, drive.Sayf(wake)
+		return nil, false, drive.Sayf("%s", h.at.wake())
 	case act.Deed == drive.DeedKey && act.Button == "recents":
 		return nil, false, drive.Sayf(recents)
 	}
@@ -69,7 +72,7 @@ func (h *hand) Do(ctx context.Context, before *drive.Look, act drive.Act, _ bool
 	if err := h.act(ctx, run, before, act); err != nil {
 		return nil, false, err
 	}
-	still, moving, err := h.settle(ctx, run, int(math.Ceil(blinkMost*h.perPoint(ctx, before))))
+	still, moving, err := h.settle(ctx, run, int(math.Ceil(blinkMost*h.perPoint(ctx, run, before))))
 	if err != nil {
 		return nil, true, err
 	}
@@ -88,7 +91,7 @@ func (h *hand) act(ctx context.Context, run Helper, before *drive.Look, act driv
 	session := "/session/" + h.session
 	h.mu.Unlock()
 	finger := func(x, y, toX, toY, moveMs, holdMs int) error {
-		perPoint := h.perPoint(ctx, before)
+		perPoint := h.perPoint(ctx, run, before)
 		at := func(v int) float64 { return math.Round(float64(v)/perPoint*10) / 10 }
 		path := []map[string]any{{"type": "pointerMove", "duration": 0, "x": at(x), "y": at(y)}, {"type": "pointerDown", "button": 0}}
 		if moveMs > 0 {
@@ -124,7 +127,7 @@ func (h *hand) act(ctx context.Context, run Helper, before *drive.Look, act driv
 			return err
 		case "enter":
 			if focused(before.Tree) == nil {
-				return drive.Sayf(noFocus, h.sim.Name)
+				return drive.Sayf(noFocus, h.name)
 			}
 			return keys("\n")
 		case "back":
@@ -136,12 +139,11 @@ func (h *hand) act(ctx context.Context, run Helper, before *drive.Look, act driv
 			return finger(x, y, x, y, 0, tapMs)
 		}
 	case drive.DeedOpenApp:
-		_, err := h.simctl(ctx, "open", "launch", h.sim.UDID, act.App)
-		return err
+		return h.at.open(ctx, act.App)
 	case drive.DeedStopApp:
-		return h.stop(ctx, act.App)
+		return h.at.stop(ctx, act.App)
 	}
-	return drive.Refused{Said: "the agent has no way to do this on a simulator"}
+	return drive.Refused{Said: "the agent has no way to do this here"}
 }
 
 // settle takes pictures until two are alike, and gives the last. moving says that none were in its time. narrow is blinkMost in pixels.
@@ -237,8 +239,12 @@ func backButton(t *screen.Tree) *screen.Node {
 	return nil
 }
 
-// stop ends app, when it runs.
-func (h *hand) stop(ctx context.Context, app string) error {
+func (h *aSimulator) open(ctx context.Context, app string) error {
+	_, err := h.simctl(ctx, "open", "launch", h.sim.UDID, app)
+	return err
+}
+
+func (h *aSimulator) stop(ctx context.Context, app string) error {
 	running, err := h.processes(ctx)
 	if err != nil {
 		return err
@@ -250,8 +256,12 @@ func (h *hand) stop(ctx context.Context, app string) error {
 	return err
 }
 
-// Install puts the app at path on the simulator, over an older one. Installable has looked at it. A simulator asks the person nothing.
-func (h *hand) Install(ctx context.Context, path string) error {
+// Install puts the app at path on the device, over an older one. Installable has looked at it. iOS asks the person nothing.
+func (h *hand) Install(ctx context.Context, path string) error { return h.at.install(ctx, path) }
+
+func (h *hand) Uninstall(ctx context.Context, app string) error { return h.at.uninstall(ctx, app) }
+
+func (h *aSimulator) install(ctx context.Context, path string) error {
 	_, err := drive.Timed(ctx, "install", func() (string, error) {
 		_, err := h.on.Mac.Simctl(ctx, "install", h.sim.UDID, path)
 		return "", err
@@ -259,12 +269,43 @@ func (h *hand) Install(ctx context.Context, path string) error {
 	return err
 }
 
-func (h *hand) Uninstall(ctx context.Context, app string) error {
+func (h *aSimulator) uninstall(ctx context.Context, app string) error {
 	_, err := drive.Timed(ctx, "uninstall", func() (string, error) {
 		_, err := h.on.Mac.Simctl(ctx, "uninstall", h.sim.UDID, app)
 		return "", err
 	})
 	return err
+}
+
+// stop ends app on an iPhone, by the number of the process that runs from its own folder.
+func (p *anIPhone) stop(ctx context.Context, app string) error {
+	return p.asked(ctx, "stop", func(ctx context.Context, run wda.Runner) error {
+		folder, _, err := p.where(ctx, run, app)
+		if err != nil || folder == "" {
+			return err
+		}
+		return wda.EndIn(ctx, run, p.phone.UDID, folder)
+	})
+}
+
+func (p *anIPhone) install(ctx context.Context, path string) error {
+	_, err := drive.Timed(ctx, "install", func() (string, error) {
+		return "", p.told(ctx, func(ctx context.Context, run wda.Runner) error {
+			err := wda.Install(ctx, run, p.phone.UDID, path)
+			var refused *wda.Refused
+			if errors.As(err, &refused) && !refused.ForLock() && ctx.Err() == nil && p.away() == nil {
+				return drive.Sayf(notTaken, drive.Clipped(filepath.Base(path), 80), p.name)
+			}
+			return err
+		})
+	})
+	return err
+}
+
+func (p *anIPhone) uninstall(ctx context.Context, app string) error {
+	return p.asked(ctx, "uninstall", func(ctx context.Context, run wda.Runner) error {
+		return wda.Uninstall(ctx, run, p.phone.UDID, app)
+	})
 }
 
 func (h *hand) ClearData(context.Context, string) error { return drive.Sayf(clearData) }

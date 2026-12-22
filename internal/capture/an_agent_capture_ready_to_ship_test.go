@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -340,6 +341,10 @@ func TestTheChecksLastPageIsAnsweredByItsOwnProxyAndNeverSent(t *testing.T) {
 // AMENDED (NTH_AGENT_MCP_M3 round 4): on a simulator, the same three are in internal/drive/simulator/touch.go, held the same way, and
 // iOS's spellings are held too. The one other place that may spell them is internal/simhelper, and only on a line that names the
 // helper's own bundle id: it ends and removes the agent's own helper app, never an app of the person's.
+//
+// AMENDED (NTH_AGENT_MCP_M3B round 4): on a real iPhone Apple's devicectl does it, and internal/wda is the one package that spells its commands,
+// each for one iPhone and one whole bundle id. Its calls are held in place of the spellings: they stand in that same touch.go, and in
+// internal/simhelper for the helper's own id (o.id and on.id, made of the agent's own).
 func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 	asked := map[string]bool{"internal/drive/android_touch.go": false, "internal/drive/fakephone/fakephone.go": false, // the second is a test's stand-in phone
 		"internal/drive/simulator/touch.go": false}
@@ -347,7 +352,10 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 	forbidden := regexp.MustCompile(`(?i)force-stop|forcestop|"pm"\s*,\s*"clear"|\bpm\s+clear\b|"am"\s*,\s*"kill|\bam\s+kill\b|"kill(-all)?"|killall|clear-data`)
 	// iOS's: simctl's, as a call or a command line, and the helper's own way to end an app.
 	forbiddenIOS := regexp.MustCompile(`(?i)simctl\([^)\n]*"(terminate|uninstall|erase|privacy)"|"simctl"\s*,\s*"(terminate|uninstall|erase|privacy)"|` +
-		`\bsimctl\s+(terminate|uninstall|erase|privacy)\b|--terminate-running-process|/wda/apps/(terminate|remove)`)
+		`\bsimctl\s+(terminate|uninstall|erase|privacy)\b|--terminate-running-process|/wda/apps/(terminate|remove)|` +
+		`"process"\s*,\s*"(terminate|signal)"|"uninstall"\s*,\s*"app"|\bdevicectl\s+(device\s+)?(process\s+(terminate|signal)|uninstall)\b|--terminate-existing|` +
+		`\bwda\.(End|EndIn|Uninstall)\(`)
+	devicectls := map[string]bool{"internal/wda/phone.go": false, "internal/wda/outside.go": false} // the only files that spell devicectl's
 	// INSTRUMENT GUARD: the pattern sees each spelling it claims to forbid.
 	for _, planted := range []string{`"shell", "am", "force-stop", "com.android.chrome"`, `"shell", "pm", "clear", "com.android.chrome"`,
 		`adb shell pm clear com.sec.android.app.sbrowser`, `"am", "kill", "com.android.chrome"`, `am kill-all`} {
@@ -357,29 +365,35 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 	}
 	for _, planted := range []string{`h.simctl(ctx, "stop", "terminate", udid, app)`, `h.Mac.Simctl(ctx, "uninstall", udid, app)`,
 		`exec.Command("xcrun", "simctl", "privacy", udid, "reset", "all", app)`, `xcrun simctl erase all`, `Simctl(ctx, "erase", udid)`,
-		`"launch", "--terminate-running-process", udid, app`, `run.Ask(ctx, "POST", "/wda/apps/terminate", app)`} {
+		`"launch", "--terminate-running-process", udid, app`, `run.Ask(ctx, "POST", "/wda/apps/terminate", app)`,
+		`devicectl(ctx, run, udid, "process", "terminate", "--pid", pid)`, `devicectl(ctx, run, udid, "uninstall", "app", id)`,
+		`"process", "launch", "--terminate-existing", app`, `xcrun devicectl device uninstall app --device x y`, `devicectl device process signal --pid 9`,
+		`wda.End(ctx, run, udid, app)`, `wda.EndIn(ctx, run, udid, folder)`, `wda.Uninstall(ctx, run, udid, app)`} {
 		if !forbiddenIOS.MatchString(planted) {
 			t.Fatalf("the seal does not see %q", planted)
 		}
 	}
-	for _, words := range []string{`{name: "uninstall", title: "Uninstall an app"`, `"uninstall": {"an uninstall", "uninstalls"}`, `s.delay(ctx, "terminate")`} {
+	for _, words := range []string{`{name: "uninstall", title: "Uninstall an app"`, `"uninstall": {"an uninstall", "uninstalls"}`, `s.delay(ctx, "terminate")`, `wda.Install(ctx, run, udid, path)`, `"process", "launch", "--json-output", file, app`} {
 		if forbiddenIOS.MatchString(words) {
 			t.Fatalf("the seal takes %q for a stop", words)
 		}
 	}
+	itsOwnID := regexp.MustCompile(`\bwda\.(End|Uninstall)\(ctx, [\w.]+, [\w.]+, (o\.id|on\.id)\)`)
 	ownHelperOnly := func(rel string, source []byte) (where string) { // the first line of the helper's package that ends or removes another app
 		if !strings.HasPrefix(rel, "internal/simhelper/") {
 			return ""
 		}
 		for line := range strings.Lines(string(source)) {
-			if forbiddenIOS.MatchString(line) && !strings.Contains(line, "BundleID") {
+			if forbiddenIOS.MatchString(line) && !strings.Contains(line, "BundleID") && !itsOwnID.MatchString(line) {
 				return strings.TrimSpace(line)
 			}
 		}
 		return ""
 	}
 	if ownHelperOnly("internal/simhelper/x.go", []byte("h.Simctl(ctx, \"terminate\", sim.UDID, BundleID)\n")) != "" ||
-		ownHelperOnly("internal/simhelper/x.go", []byte("h.Simctl(ctx, \"terminate\", sim.UDID, app)\n")) == "" {
+		ownHelperOnly("internal/simhelper/x.go", []byte("h.Simctl(ctx, \"terminate\", sim.UDID, app)\n")) == "" ||
+		ownHelperOnly("internal/simhelper/x.go", []byte("wda.Uninstall(ctx, tool, p.UDID, on.id)\n")) != "" ||
+		ownHelperOnly("internal/simhelper/x.go", []byte("wda.Uninstall(ctx, tool, p.UDID, app)\n")) == "" {
 		t.Fatal("the helper's exception is not as it is said")
 	}
 	scanned := 0
@@ -410,6 +424,10 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 			asked[rel] = forbidden.Match(source) || forbiddenIOS.Match(source)
 			return nil
 		}
+		if _, ok := devicectls[rel]; ok {
+			devicectls[rel] = forbiddenIOS.Match(source)
+			return nil
+		}
 		if loc := forbidden.FindIndex(source); loc != nil {
 			t.Errorf("%s says %q — this agent never stops, clears or kills an app on the customer's phone", path, source[loc[0]:loc[1]])
 		}
@@ -428,6 +446,7 @@ func TestNothingInTheTreeStopsOrClearsAnAppOnThePhone(t *testing.T) {
 	if scanned < 50 {
 		t.Fatalf("scanned %d files — the walk is reading the wrong tree", scanned)
 	}
+	maps.Copy(asked, devicectls)
 	for file, found := range asked {
 		if !found {
 			t.Errorf("%s no longer stops or clears an app: take it off this list", file)

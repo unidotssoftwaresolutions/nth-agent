@@ -40,6 +40,9 @@ func (n *Node) isApple(kinds ...string) bool {
 // bars are drawn over what scrolls beside them, and take the touches that land on them.
 var bars = []string{"NavigationBar", "TabBar", "Toolbar"}
 
+// asks is whether n is one of iOS's own panels that ask something first: while it is there, nothing behind it can be touched.
+func (n *Node) asks() bool { return n.isApple("Alert", "Sheet") }
+
 // pressed is the kinds a person touches to make something happen, whatever their traits say.
 var pressed = []string{"Button", "Link", "Icon", "MenuItem", "MenuButton", "PopUpButton", "Tab", "Switch", "Toggle", "CheckBox", "RadioButton", "Stepper"}
 
@@ -185,7 +188,7 @@ func readApple(el xml.StartElement, scale float64) (n *Node, size [2]float64) {
 		n.ResourceID = name
 	}
 	n.Password = n.isApple("SecureTextField")
-	n.Over = n.isApple(bars...)
+	n.Over = n.isApple(bars...) || n.asks()
 	n.Chosen = traits["Selected"]
 	n.Scrollable = n.isApple("ScrollView", "Table", "CollectionView")
 	n.Clickable = n.isApple(pressed...) || traits["Button"] || traits["Link"] || (n.isApple("Cell") && !traits["Header"])

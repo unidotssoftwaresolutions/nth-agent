@@ -220,3 +220,49 @@ func TestALongPieceOfWorkIsAskedToEndAndThenEnded(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatIsAskedForAnAIToolIsAskedByOneWholeId(t *testing.T) {
+	ctx, c := t.Context(), aPhoneWithIt()
+	c.answers["info apps"] = `{"result":{"apps":[{"bundleIdentifier":"com.example.shop","name":"Shop","url":"file:///private/var/containers/Bundle/Application/1/Shop.app/"},` +
+		`{"bundleIdentifier":"com.example.clip","name":"Clip","appClip":true},{"bundleIdentifier":"com.example.came","name":"Came","defaultApp":true,"hidden":true}]}}`
+	apps, err := wda.Apps(ctx, c.run, thePhone)
+	if want := []wda.App{{ID: "com.example.shop", Name: "Shop", Folder: "/var/containers/Bundle/Application/1/Shop.app"}, {ID: "com.example.clip", Name: "Clip", Hidden: true},
+		{ID: "com.example.came", Name: "Came", Came: true, Hidden: true}}; err != nil || !slices.Equal(apps, want) {
+		t.Errorf("%+v %v", apps, err)
+	}
+	c.answers["process launch"] = `{"result":{"process":{"processIdentifier":44,"executable":"file:///private/var/containers/Bundle/Application/1/Shop.app/Shop"}}}`
+	if pid, program, err := wda.Open(ctx, c.run, thePhone, "com.example.shop"); pid != 44 || program != "Shop" || err != nil {
+		t.Errorf("opened %d %s %v", pid, program, err)
+	}
+	c.answers["info files"] = `{"result":{"files":[{"relativePath":"Shop-2026-12-22-101112.ips"},{"relativePath":"Shop-2026-12-21-101112.000.ips"},{"relativePath":"Shop-Widget-2026-12-22-101112.ips"},{"relativePath":"Shop-2026-12-22-101112.ips.synced"}]}}`
+	names, err := wda.Reports(ctx, c.run, thePhone, "Shop")
+	if want := []string{"Shop-2026-12-21-101112.000.ips", "Shop-2026-12-22-101112.ips"}; err != nil || !slices.Equal(names, want) {
+		t.Errorf("%q %v", names, err)
+	}
+	if err := wda.EndIn(ctx, c.run, thePhone, "/var/containers/Bundle/Application/1/Shop.app"); err != nil {
+		t.Error(err)
+	}
+	const device = "xcrun devicectl device "
+	want := []string{
+		device + "info apps --device " + thePhone + " --include-all-apps",
+		device + "process launch --device " + thePhone + " com.example.shop", // an app that runs is not ended
+		device + "info files --device " + thePhone + ` --domain-type systemCrashLogs --filter name BEGINSWITH "Shop-"`,
+		device + "info processes --device " + thePhone,
+		device + "process terminate --device " + thePhone + " --pid 44",
+		device + "info processes --device " + thePhone,
+	}
+	if got := c.said(); !slices.Equal(got, want) {
+		t.Errorf("devicectl was told\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// No question without a program's whole name, which would be a question about every app that crashed.
+	c.asked = nil
+	for _, name := range []string{"", `Shop" OR name != "`, `a\b`, "../Shop"} {
+		if _, err := wda.Reports(ctx, c.run, thePhone, name); err == nil || len(c.asked) != 0 {
+			t.Errorf("%q was asked for", name)
+		}
+	}
+	c.answers["info apps"] = `{"result":{}}`
+	if _, err := wda.Apps(ctx, c.run, thePhone); err == nil {
+		t.Error("a phone that named no apps has none")
+	}
+}

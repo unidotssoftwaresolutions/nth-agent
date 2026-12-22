@@ -104,7 +104,7 @@ To take it off again: npx nthcase-agent@latest setup-ios --remove
 Building the helper app. The first time takes about a minute.
 Starting it once on Ada's iPhone, to check.
 
-Done. The helper app is on Ada's iPhone and works. AI tools cannot use it yet: a later version of nth-agent will.
+Done. Now ask your AI tool: What is on my iPhone's screen?
 `
 )
 
@@ -281,14 +281,6 @@ func TestAnyOldSettingIsTheOldSetup(t *testing.T) {
 	screen, code := typed(t, h, "no\n", "--udid", adas.UDID, "--wda-project", "WebDriverAgent.xcodeproj", "--derived-data-path", "dd")
 	if code != exitMistake || !strings.Contains(screen, "REGISTER THIS PHONE") || len(h.did) != 0 {
 		t.Errorf("both, in the environment: exit %d after %q:\n%s", code, h.did, screen)
-	}
-}
-
-// What Done says is true of the agent that says it.
-func TestDonePromisesOnlyWhatWorks(t *testing.T) {
-	if now, then := doneSays(adas, false), doneSays(adas, true); now != "Done. The helper app is on Ada's iPhone and works. AI tools cannot use it yet: a later version of nth-agent will." ||
-		then != "Done. Now ask your AI tool: What is on my iPhone's screen?" {
-		t.Errorf("%q\n%q", now, then)
 	}
 }
 

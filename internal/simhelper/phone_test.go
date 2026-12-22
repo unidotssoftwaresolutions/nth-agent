@@ -90,7 +90,7 @@ func phoneOn(t *testing.T, modes ...string) (*Helper, *standInPhone) {
 			defer s.mu.Unlock()
 			return s.profiles[string(data)], err
 		},
-		forward: s.forward, now: func() time.Time { return s.today }}
+		forward: s.forward, cabled: func(string) (bool, error) { s.mu.Lock(); defer s.mu.Unlock(); return !s.cableOut, nil }, now: func() time.Time { return s.today }}
 	t.Cleanup(func() {
 		s.mu.Lock()
 		for _, cmd := range s.running {
@@ -801,5 +801,51 @@ func TestTheRememberedTeamIsTheChosenOne(t *testing.T) {
 	}
 	if _, chosen := h.Chosen(adas, []ios.Team{another}); chosen {
 		t.Error("the team is gone from Xcode, and is chosen all the same")
+	}
+}
+
+// ONLY THE CABLE IS USED. devicectl finds an iPhone over Wi-Fi too, so while the cable is out nothing is started, ended or asked there. What was
+// left running is ended by the next start.
+func TestWithoutTheCableNothingIsAskedOfTheIPhone(t *testing.T) {
+	h, s := phoneOn(t, "answers")
+	setUp(t, h, s)
+	running, err := h.StartOnPhone(t.Context(), adas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.change(func() { s.cableOut = true })
+	time.Sleep(50 * time.Millisecond) // a question that was under way ends
+	s.mu.Lock()
+	before := len(s.command)
+	s.mu.Unlock()
+	if err := running.Stop(t.Context()); !errors.Is(err, ios.ErrNoCable) {
+		t.Errorf("stopped without the cable: %v", err)
+	}
+	if _, err := h.StartOnPhone(t.Context(), adas); !errors.Is(err, ios.ErrNoCable) {
+		t.Errorf("started without the cable: %v", err)
+	}
+	s.mu.Lock()
+	asked := s.command[before:]
+	s.mu.Unlock()
+	if len(asked) != 0 {
+		t.Errorf("without the cable it was asked %q", asked)
+	}
+	s.change(func() { s.cableOut = false; s.command = nil })
+	again, err := h.StartOnPhone(t.Context(), adas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.did("launch", "end", "launch")
+	if err := again.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWhichAppIsTheAgentsOwn(t *testing.T) {
+	for app, own := range map[string]bool{BundleID: true, onAPhone(PhoneID(paid.ID)): true, PhoneID(paid.ID): false, "com.example.WebDriverAgentRunner.xctrunner": false,
+		"com.nthcase.agent.helper.0123456789a.xctrunner": false, "com.nthcase.agent.helper.shop": false, "": false} {
+		if IsHelper(app) != own {
+			t.Errorf("%q: %v", app, !own)
+		}
 	}
 }

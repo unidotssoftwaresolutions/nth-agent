@@ -15,7 +15,8 @@ import (
 // ── THE SEAM BETWEEN THE TOOLS AND A PLATFORM ────────────────────────────────────────────────────────────────────────
 //
 // A Driver is one platform: how its devices are found, read and touched, and what this platform calls things. A Desk knows a platform through it
-// alone. There are two: Android over adb (android.go and the files that begin with android_), and the iOS simulators of a Mac (simulator/).
+// alone. There are two: Android over adb (android.go and the files that begin with android_), and iOS, which is a Mac's simulators and the iPhones on
+// its cable (simulator/).
 //
 // WHAT IS NOT A DRIVER'S, so that no platform can do it differently: which device a call means and the claim on it, its release after five
 // minutes, the time one answer has, the rule that an id is never touched from memory, read-only, secrets, the session log and its step
@@ -25,12 +26,14 @@ import (
 type Driver interface {
 	// Platform is its name, as a person reads it and as NthCase takes it: "Android".
 	Platform() string
-	// Words is what this platform calls the things the shared sentences speak of.
-	Words() Words
+	// Words is what this platform calls the things the shared sentences speak of. A platform may have devices of more than one kind: id is the
+	// one a sentence is about, "" when it is about none, or about several of different kinds.
+	Words(id string) Words
 
 	// Devices is who is here, and what each one is. An error is one the person can act on, in words (Sayf).
 	Devices(ctx context.Context) (inventory.Outcome, error)
-	// StillHere is the one quick question before each action: whether a device found by Devices may still be used.
+	// StillHere is the one quick question before each action: whether a device found by Devices may still be used. ErrAway is one that is away for
+	// now and will be the same when it is back: it is not let go.
 	StillHere(ctx context.Context, id string) (bool, error)
 	// Unusable is the whole line about a device that cannot be used as it is, with the one thing to do about it. waits says whether it can
 	// be used once that is done.
@@ -44,9 +47,9 @@ type Driver interface {
 
 	// IsApp says whether app has the shape of an app's id. Only an id that has it is given to a Device.
 	IsApp(app string) bool
-	// Installable says why the app at path, which may be any path the AI tool gave, cannot be installed, in words (Sayf). When it can be,
+	// Installable says why the app at path, which may be any path the AI tool gave, cannot be installed on the device id, in words (Sayf). When it can be,
 	// it gives the file that changes whenever the app is built again, so that an install of an older build is never taken for this one.
-	Installable(path string) (fs.FileInfo, error)
+	Installable(id, path string) (fs.FileInfo, error)
 	// Untypable is the first character of a text this platform has no key for, 0 when it can type them all.
 	Untypable(text string) rune
 	// Explain is an error of this driver's about the device name, in words (Sayf), or ErrGone; nil when it knows nothing better than the
@@ -63,6 +66,10 @@ type Words struct {
 	// Late is what is said of a device that answered too late, with %s for its name; Held, of one another program holds, with %s for its
 	// name and then for the command that may hold it. "" keeps the sentences every platform had first.
 	Late, Held string
+	// Away is said of a device that is away for now (ErrAway), with %s for its name. Installing, of an app that is still being installed, with %s
+	// for the app and then for the device; Quiet, of an app that runs and logged nothing, with %s for the app and then for the device. "" keeps the
+	// sentence every platform had first.
+	Away, Installing, Quiet string
 	// Saved is said once, after the first test of an app on this platform's device is saved: what NthCase needs to run it that this agent does
 	// not send. "" says nothing.
 	Saved string
@@ -73,6 +80,7 @@ type Words struct {
 type Kind struct {
 	Noun     string // "phone"
 	Emulated string // what one that is no real device is called: "emulator"
+	Real     string // what a real one is called, where that has to be said: beside the others in a list
 	Here     string // what it is while it can be used: "attached"
 	List     string // how the AI tool asks for them again: "devices"
 	Unheard  string // what to do when neither the device nor Program answers
@@ -177,6 +185,12 @@ var (
 
 // ErrGone is a device that is no longer attached.
 var ErrGone = errors.New("it is no longer attached")
+
+// ErrAway is a device that is away for now, as one whose cable is out: what it was doing goes on when it is back.
+var ErrAway = errors.New("it is away for now")
+
+// ErrLocked is a device that is locked behind its code, so that nothing could be begun on it.
+var ErrLocked = errors.New("it is locked behind its code")
 
 // Refused is an action the device did not do, with what it said.
 type Refused struct{ Said string }

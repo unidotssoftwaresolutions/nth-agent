@@ -21,7 +21,6 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/simulator"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcpsetup"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
@@ -90,8 +89,12 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 	uncabled := inv.Bools[inventory.OfferUncabledFlag]
 	probe := android.Probe{Run: android.AdbRunner, Enabled: true, Confirmations: android.NewInstallConfirmations(), OfferUncabled: uncabled}
 	helper := simulatorHelper()
-	simulators := &simulator.Driver{Mac: simulator.Here(helper), IPhones: ios.UsbmuxdLister, Crashes: crashReports()}
+	simulators := &simulator.Driver{Mac: simulator.Here(helper), IPhones: simulator.Attached(helper), SetUp: setupForAITools(), Crashes: crashReports()}
 	defer simulators.Close()
+	var only []string
+	for _, id := range inv.Values[flagDevice] {
+		only = append(only, simulator.IDOf(id)) // `devices` shows an iPhone's own id, which no AI tool is given
+	}
 	desk := &drive.Desk{
 		Driver: &drive.Android{
 			Ask: android.Ask,
@@ -105,8 +108,8 @@ func mcpServe(inv *invocation, stdin io.Reader, stdout, stderr io.Writer) int {
 			ReadAhead:    true,
 		},
 		Also:       []drive.Driver{simulators}, // when the AI tool asks for them
-		Hold:       state.HoldPhone,
-		Only:       inv.Values[flagDevice],
+		Hold:       simulators.Hold(state.HoldPhone),
+		Only:       only,
 		ReadOnly:   inv.Bools[flagReadOnly],
 		AppChanges: inv.Bools[flagAppChanges],
 		Says:       stderr,

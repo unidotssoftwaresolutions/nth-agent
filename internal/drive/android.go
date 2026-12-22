@@ -57,7 +57,7 @@ var (
 
 func (a *Android) Platform() string { return "Android" }
 
-func (a *Android) Words() Words {
+func (a *Android) Words(string) Words {
 	return Words{AppID: "package name", Program: "adb", NoDevice: android.NoPhone,
 		NotFound: "Plug it in with a USB cable and turn on USB debugging on it, then ask again.",
 		Kind:     Phones}
@@ -100,7 +100,9 @@ func (a *Android) open(o inventory.Offerable) *droid { return &droid{on: a, seri
 func (a *Android) IsApp(app string) bool { return appShape.MatchString(app) }
 
 // Installable: an app is installed from an .apk file.
-func (a *Android) Installable(path string) (fs.FileInfo, error) { return InstallableFile(path, ".apk") }
+func (a *Android) Installable(_, path string) (fs.FileInfo, error) {
+	return InstallableFile(path, ".apk")
+}
 
 func (a *Android) Untypable(text string) rune { return unTypable(text) }
 

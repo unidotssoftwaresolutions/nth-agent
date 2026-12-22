@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,6 +141,57 @@ func TestABarCoversTheListBeneathIt(t *testing.T) {
 		x, y, covered := tree.Reach(n, s)
 		if covered != c.covered || !covered && (y < c.y1 || y >= c.y2 || x < 0 || x >= 800) {
 			t.Errorf("%s: %d,%d covered %v", c.label, x, y, covered)
+		}
+	}
+}
+
+// A FLOATING BAR STANDS IN A BRANCH OF ITS OWN, beside the one the list is in, and takes every touch in its place: MEASURED on iOS 26.2, also
+// between its buttons and around its search field. One that says it is as large as the screen, as iOS 27's does, cannot take them all: it takes
+// those from what it holds to the end of the screen it stands at.
+func TestARowUnderAFloatingBar(t *testing.T) {
+	at := func(kind, label string, x, y, w, h int, inside string) string {
+		return fmt.Sprintf(`<XCUIElementType%s type="XCUIElementType%s" enabled="true" label="%s" x="%d" y="%d" width="%d" height="%d">%s</XCUIElementType%s>`, kind, kind, label, x, y, w, h, inside, kind)
+	}
+	whole := func(inside string) string { return at("Other", "", 0, 0, 402, 874, inside) }
+	rows := whole(at("CollectionView", "", 0, 0, 402, 874, at("Cell", "Row 1", 16, 151, 370, 52, "")+at("Cell", "Row 12", 16, 723, 370, 52, "")+
+		at("Cell", "Row 13", 16, 775, 370, 52, "")+at("Cell", "Row 14", 16, 827, 370, 52, "")))
+	search := at("Other", "", 28, 798, 346, 48, at("SearchField", "Search", 32, 803, 337, 38, ""))
+	buttons := at("Other", "", 28, 798, 346, 48, at("Button", "Left", 33, 804, 52, 36, "")+at("Button", "Right", 307, 804, 62, 36, ""))
+	above := at("Other", "", 0, 60, 402, 50, at("Button", "Back", 10, 64, 40, 40, ""))
+	sheet := whole(at("Other", "", 0, 500, 402, 374, at("Cell", "In a sheet", 16, 800, 370, 60, "")))
+	for _, c := range []struct {
+		name, tree string
+		covered    string
+	}{
+		{"as large as it is", rows + whole(at("Toolbar", "", 0, 788, 402, 86, search)), "Row 13, Row 14"},
+		{"as large as the screen", rows + whole(at("Toolbar", "", 0, 0, 402, 874, whole(search))), "Row 13, Row 14"},
+		{"as large as the screen, with buttons", rows + whole(at("Toolbar", "", 0, 0, 402, 874, whole(buttons))), "Row 13, Row 14"},
+		{"as large as the screen, with something at both ends", rows + whole(at("Toolbar", "", 0, 0, 402, 874, above+search)), "Row 13, Row 14"},
+		{"as large as the screen, beside the list itself", at("Toolbar", "", 0, 0, 402, 874, search) + rows, "Row 13, Row 14"},
+		{"as large as the screen, and empty", rows + whole(at("Toolbar", "", 0, 0, 402, 874, whole(""))), ""},
+		{"under a sheet", whole(at("Toolbar", "", 0, 788, 402, 86, search)) + sheet, "Search"},
+		{"behind a panel that asks something", at("NavigationBar", "", 0, 47, 402, 54, at("Button", "Back", 16, 47, 44, 44, "")) + rows +
+			whole(at("Sheet", "Save?", 35, 292, 320, 273, at("Button", "Not Now", 51, 500, 140, 49, "")+at("Button", "Save", 199, 500, 140, 49, ""))), "Back, Row 1, Row 12, Row 13, Row 14"},
+		{"behind an alert", rows + whole(at("Alert", "Sure?", 60, 300, 280, 200, at("Button", "Yes", 70, 440, 260, 44, ""))), "Row 1, Row 12, Row 13, Row 14"},
+		{"an alert over a panel", whole(at("Sheet", "Save?", 35, 292, 320, 273, at("Button", "Save", 199, 500, 140, 49, ""))) +
+			whole(at("Alert", "Sure?", 60, 300, 280, 200, at("Button", "Yes", 70, 440, 260, 44, ""))), "Save"},
+		{"no bar", rows, ""},
+	} {
+		tree, err := ParseApple(at("Application", "Bars", 0, 0, 402, 874, c.tree), 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := ScaleOf(1206, 2622)
+		var covered []string
+		for _, n := range tree.Nodes {
+			if n.isApple("Cell") || n.isApple("SearchField") || n.isApple("Button") {
+				if _, _, is := tree.Reach(n, s); is {
+					covered = append(covered, n.Desc+n.Text)
+				}
+			}
+		}
+		if got := strings.Join(covered, ", "); got != c.covered {
+			t.Errorf("%s: covered are %q, want %q", c.name, got, c.covered)
 		}
 	}
 }

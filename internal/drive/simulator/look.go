@@ -28,7 +28,7 @@ const (
 	// stops at it. Where an element stands says the first (screen.ParseApple).
 	source  = "/source?format=xml&excluded_attributes=visible,accessible"
 	picture = "/screenshot"
-	// lockedPath asks whether the screen is locked. A simulator's never is; an iPhone's is (M3b).
+	// lockedPath asks whether the screen is locked. A simulator's never is; an iPhone's is.
 	lockedPath = "/wda/locked"
 	// answerMost bounds one answer. A picture of the largest iPad is some 15 MB as text.
 	answerMost = 128 << 20
@@ -51,12 +51,12 @@ func (h *hand) ask(ctx context.Context, run Helper, what, method, path string, b
 		}
 		answer, err := run.Ask(ctx, method, path, sent)
 		if err != nil {
-			return "", soon(ctx, err)
+			return "", h.at.unanswered(soon(ctx, err))
 		}
 		defer answer.Body.Close()
 		said, err := io.ReadAll(io.LimitReader(answer.Body, answerMost))
 		if err != nil {
-			return "", soon(ctx, err)
+			return "", h.at.unanswered(soon(ctx, err))
 		}
 		var held struct {
 			Value     json.RawMessage `json:"value"`
@@ -103,34 +103,46 @@ func (h *hand) quicken(run Helper) (session string, err error) {
 	return session, err
 }
 
-// size is a simulator's screen in pixels as it stands upright, and how many of them a point is. The simulator is asked once.
+// size is a device's screen in pixels as it stands upright, and how many of them a point is. The device is asked once.
 type size struct {
-	once          sync.Once
 	width, height int
 	scale         float64
 }
 
-func (h *hand) measured(ctx context.Context) *size {
-	h.size.once.Do(func() {
-		var said [3]float64
-		var asked sync.WaitGroup
-		for i, name := range []string{"WIDTH", "HEIGHT", "SCALE"} {
-			asked.Go(func() {
-				text, _ := h.simctl(ctx, "size", "getenv", h.sim.UDID, "SIMULATOR_MAINSCREEN_"+name)
-				said[i], _ = strconv.ParseFloat(strings.TrimSpace(text), 64)
-			})
+func (h *hand) measured(ctx context.Context, run Helper) size {
+	h.sizing.Lock()
+	defer h.sizing.Unlock()
+	if h.size == nil {
+		s, last := h.at.measure(ctx, run)
+		if !last {
+			return s
 		}
-		asked.Wait()
-		if said[0] >= 1 && said[1] >= 1 && said[2] >= 1 {
-			h.size.width, h.size.height, h.size.scale = int(said[0]), int(said[1]), said[2]
-		}
-	})
-	return &h.size
+		h.size = &s
+	}
+	return *h.size
 }
 
-// Glimpse asks no helper, so listing the simulators builds and starts none.
-func (h *hand) Glimpse(ctx context.Context) (*drive.Look, error) {
-	s := h.measured(ctx)
+func (h *aSimulator) measure(ctx context.Context, _ Helper) (s size, last bool) {
+	var said [3]float64
+	var asked sync.WaitGroup
+	for i, name := range []string{"WIDTH", "HEIGHT", "SCALE"} {
+		asked.Go(func() {
+			text, _ := h.simctl(ctx, "size", "getenv", h.sim.UDID, "SIMULATOR_MAINSCREEN_"+name)
+			said[i], _ = strconv.ParseFloat(strings.TrimSpace(text), 64)
+		})
+	}
+	asked.Wait()
+	if said[0] >= 1 && said[1] >= 1 && said[2] >= 1 {
+		s = size{int(said[0]), int(said[1]), said[2]}
+	}
+	return s, true
+}
+
+// Glimpse asks no helper, so listing the devices builds and starts none.
+func (h *hand) Glimpse(ctx context.Context) (*drive.Look, error) { return h.at.glimpse(ctx) }
+
+func (h *aSimulator) glimpse(ctx context.Context) (*drive.Look, error) {
+	s := h.measured(ctx, nil)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -151,11 +163,11 @@ type seen struct {
 }
 
 // perPoint is how many pixels of l's tree are a point; that of the screen when l was not read here.
-func (h *hand) perPoint(ctx context.Context, l *drive.Look) float64 {
+func (h *hand) perPoint(ctx context.Context, run Helper, l *drive.Look) float64 {
 	if own, _ := l.Own.(*seen); own != nil && own.perPoint > 0 {
 		return own.perPoint
 	}
-	return max(h.measured(ctx).scale, 1)
+	return max(h.measured(ctx, run).scale, 1)
 }
 
 func (h *hand) See(ctx context.Context, need drive.Need) (*drive.Look, error) {
@@ -165,23 +177,23 @@ func (h *hand) See(ctx context.Context, need drive.Need) (*drive.Look, error) {
 			return nil, err
 		}
 		l, err := h.look(ctx, run, need, nil)
-		if err == nil || again || !gone(ctx, run, err) {
+		if err == nil || again || !h.gone(ctx, run, err) {
 			return l, err
 		}
 	}
 }
 
 // gone says whether the helper ended as it was asked. Then another one is started, once.
-func gone(ctx context.Context, run Helper, err error) bool {
+func (h *hand) gone(ctx context.Context, run Helper, err error) bool {
 	var no drive.Refused
-	if errors.As(err, &no) || ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
+	if errors.As(err, &no) || ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, drive.ErrAway) {
 		return false
 	}
 	select {
 	case <-run.Died():
 		return true
 	case <-ctx.Done():
-	case <-time.After(2 * time.Second): // its process is looked at twice a second
+	case <-time.After(h.at.endsWithin()):
 	}
 	return false
 }
@@ -192,6 +204,15 @@ func (h *hand) look(ctx context.Context, run Helper, need drive.Need, still *pho
 	l := &drive.Look{At: time.Now()}
 	own := &seen{}
 	l.Own = own
+	if need != drive.NeedsNothing {
+		locked, err := h.ask(ctx, run, "locked", http.MethodGet, lockedPath, nil)
+		if err != nil {
+			return nil, err
+		}
+		if l.Locked = locked == "true"; l.Locked { // what a locked screen shows is not looked at
+			return l, nil
+		}
+	}
 	if need == drive.NeedsPicture && still == nil {
 		before, err := h.photograph(ctx, run)
 		if err != nil {
@@ -203,19 +224,12 @@ func (h *hand) look(ctx context.Context, run Helper, need drive.Need, still *pho
 		own.shot, l.Shown = *still, still.mark
 		l.Scale = screen.ScaleOf(still.image.Bounds().Dx(), still.image.Bounds().Dy())
 	}
-	if need != drive.NeedsNothing {
-		locked, err := h.ask(ctx, run, "locked", http.MethodGet, lockedPath, nil)
-		if err != nil {
-			return nil, err
-		}
-		l.Locked = locked == "true"
-	}
 	text, err := h.ask(ctx, run, "source", http.MethodGet, source, nil)
 	var no drive.Refused
 	if err != nil && !errors.As(err, &no) {
 		return nil, err
 	}
-	s := h.measured(ctx)
+	s := h.measured(ctx, run)
 	scale := max(s.scale, 1)
 	own.perPoint = scale
 	if l.Tree, err = screen.ParseApple(text, scale); err != nil {
@@ -225,7 +239,9 @@ func (h *hand) look(ctx context.Context, run Helper, need drive.Need, still *pho
 		}
 		return l, nil
 	}
-	l.App = l.Tree.Package()
+	if l.App = l.Tree.Package(); simhelper.IsHelper(l.App) { // the agent's own, which has no screen a person would name
+		l.App = ""
+	}
 	l.Owner, l.Question = l.App, asking(l)
 	unseen(l.Tree)
 	if whole := l.Tree.Nodes[0].Box; l.Scale.Width == 0 && fills(whole, s) {
@@ -267,7 +283,7 @@ func unseen(t *screen.Tree) {
 }
 
 // fills says whether the app is as large as the screen, however that is turned.
-func fills(app screen.Box, s *size) bool {
+func fills(app screen.Box, s size) bool {
 	near := func(a, b int) bool { return a-b <= 3 && b-a <= 3 }
 	return s.width > 0 && (near(app.Width(), s.width) && near(app.Height(), s.height) || near(app.Width(), s.height) && near(app.Height(), s.width))
 }
@@ -294,7 +310,7 @@ func (h *hand) photograph(ctx context.Context, run Helper) (photo, error) {
 	return photo{img, string(sum[:])}, nil
 }
 
-var errNoPicture = errors.New("the simulator gave no picture of its screen")
+var errNoPicture = errors.New("it gave no picture of its screen")
 
 // Picture is the screen as it is now. It is proven when nothing changed since the one taken before the elements were read.
 func (h *hand) Picture(ctx context.Context, l *drive.Look, again bool) (image.Image, bool, error) {

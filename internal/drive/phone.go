@@ -2,10 +2,10 @@
 // with a phone before and after each action (act.go, look.go), and the record of it (record.go).
 //
 // HOW A PHONE IS REACHED is its platform's driver's to say (driver.go). Android over adb is android.go, and the files that begin with android_;
-// the iOS simulators of a Mac are the package simulator. Every other file here is the same for every platform, and names none.
+// the iOS simulators of a Mac and the iPhones on its cable are the package simulator. Every other file here is the same for every platform, and names none.
 //
 // WHICH PHONES. Those `connect` would offer: on this computer's cable, or an emulator this account runs on it; and, when the AI tool asks for
-// them, the iOS simulators that are open. Asked again before every action. A phone is claimed on the whole machine while it is driven
+// them, the iPhones on the cable and the iOS simulators that are open. Asked again before every action. A phone is claimed on the whole machine while it is driven
 // (state.HoldPhone), so a test `connect` runs and an AI tool never drive one phone together.
 package drive
 
@@ -50,7 +50,7 @@ type Desk struct {
 	logSaid  bool
 	installs []*installing      // installs under way, and those that ended and nobody was told of (install.go)
 	done     []sessionlog.Entry // what was done in this session, as the log has it: an action's number is its place here, from 1
-	// toldSaved is the apps whose platform's Words.Saved was said already
+	// toldSaved is the apps for which a Words.Saved was said already, with those words
 	toldSaved map[string]bool
 }
 
@@ -185,18 +185,45 @@ func (d *Desk) pick(ctx context.Context, serial, id string, first func(p *phone)
 			return nil, locked(n.Device.Name())
 		}
 	}
+	for _, u := range o.Unusable() {
+		if line, waits := on.Unusable(u); waits && u.ID == serial && on.Words(serial).Real != "" { // it is here, and waits for a step of the person's
+			return nil, trouble{line}
+		}
+	}
 	switch {
 	case serial != "":
 		return nil, notOffered(on, serial)
 	case len(phones) == 0:
 		return nil, trouble{strings.Join(d.notUsable(on, o), "\n")}
 	}
+	mixed := ofSeveralKinds(on, phones)
 	ids := make([]string, len(phones))
 	for i, p := range phones {
-		ids[i] = p.ID + " (" + p.Name() + ")"
+		ids[i] = p.ID + " (" + p.Name()
+		if mixed {
+			ids[i] += ", " + withArticle(on.Words(p.ID).Noun)
+		}
+		ids[i] += ")"
 	}
-	words := on.Words()
+	if mixed { // which of them is meant is the person's to say, and never this program's or the AI tool's to guess
+		words := on.Words("")
+		return nil, sayf("More than one %s is %s. Ask the person which one they mean, unless they said so, and say it with device: %s.", words.Noun, words.Here, strings.Join(ids, ", "))
+	}
+	words := on.Words(phones[0].ID)
 	return nil, sayf("More than one %s is %s. Say which with device: %s.", words.Noun, words.Here, strings.Join(ids, ", "))
+}
+
+// ofSeveralKinds says whether these devices of one platform are not all of a kind.
+func ofSeveralKinds(on Driver, phones []inventory.Offerable) bool {
+	return slices.ContainsFunc(phones, func(p inventory.Offerable) bool { return on.Words(p.ID).Noun != on.Words(phones[0].ID).Noun })
+}
+
+// withArticle is a device's noun with its article.
+func withArticle(noun string) string {
+	if noun != "" && strings.ContainsRune("aeiouAEIOU", rune(noun[0])) {
+		return "an " + noun
+	}
+	return "a " + noun
 }
 
 // used is the phones of a platform that are in use here.
@@ -211,8 +238,8 @@ func (d *Desk) used(on Driver) []*phone {
 }
 
 func notOffered(on Driver, serial string) error {
-	words := on.Words()
-	return sayf("%q is not a %s offered here, so nothing was done. Call %s to see the ones that are.", clipped(serial, 60), words.Noun, words.List)
+	words := on.Words(serial)
+	return sayf("%q is not %s offered here, so nothing was done. Call %s to see the ones that are.", clipped(serial, 60), withArticle(words.Noun), words.List)
 }
 
 func locked(name string) error {
@@ -229,11 +256,11 @@ func (d *Desk) claim(on Driver, o inventory.Offerable, only bool) (*phone, error
 	if err != nil && !errors.Is(err, state.ErrPhoneHeld) {
 		return nil, sayf("%s cannot be used: %s", o.Name(), fullStop(err.Error()))
 	}
-	if held := on.Words().Held; err != nil && held != "" {
+	if held := on.Words(o.ID).Held; err != nil && held != "" {
 		return nil, sayf(held, o.Name(), command.Line("connect"))
 	}
 	if err != nil {
-		return nil, sayf("%s is in use: %s, or another AI tool, holds it. Use another %s, or ask the person to stop that one.", o.Name(), command.Line("connect"), on.Words().Noun)
+		return nil, sayf("%s is in use: %s, or another AI tool, holds it. Use another %s, or ask the person to stop that one.", o.Name(), command.Line("connect"), on.Words(o.ID).Noun)
 	}
 	p := &phone{Offerable: o, release: release, only: only, on: on, dev: on.Open(o)}
 	if d.phones == nil {
@@ -313,7 +340,7 @@ func (d *Desk) late(ctx context.Context, p *phone) error {
 	if err := d.there(ctx, p); err != nil {
 		return err
 	}
-	words := p.on.Words()
+	words := p.on.Words(p.ID)
 	if words.Late != "" {
 		return sayf(words.Late, p.Name())
 	}
@@ -325,8 +352,10 @@ func (d *Desk) late(ctx context.Context, p *phone) error {
 func (d *Desk) there(ctx context.Context, p *phone) error {
 	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), stillThereWithin)
 	defer stop()
-	words := p.on.Words()
+	words := p.on.Words(p.ID)
 	switch still, err := p.on.StillHere(ctx, p.ID); {
+	case errors.Is(err, ErrAway):
+		return p.away()
 	case err != nil:
 		return sayf("%s did not answer in time, and neither did %s. %s, then call %s.", p.Name(), words.Program, words.Unheard, words.List)
 	case !still:
@@ -338,8 +367,11 @@ func (d *Desk) there(ctx context.Context, p *phone) error {
 // stillThereWithin bounds that question, which the computer answers at once.
 const stillThereWithin = 5 * time.Second
 
+// away is a phone that is not here for now. It is kept, with its helper and the list of its elements, and nothing says that it was let go.
+func (p *phone) away() error { return sayf(p.on.Words(p.ID).Away, p.Name()) }
+
 func (p *phone) gone() error {
-	words := p.on.Words()
+	words := p.on.Words(p.ID)
 	return sayf("%s is no longer %s. Ask the person to %s, then call %s.", p.Name(), words.Here, words.Back, words.List)
 }
 
@@ -349,6 +381,12 @@ func (d *Desk) inWords(ctx context.Context, p *phone, err error) error {
 	var t trouble
 	if errors.As(err, &t) {
 		return t
+	}
+	switch {
+	case errors.Is(err, ErrAway):
+		return p.away()
+	case errors.Is(err, ErrLocked):
+		return locked(name)
 	}
 	var no Refused
 	refused := errors.As(err, &no)

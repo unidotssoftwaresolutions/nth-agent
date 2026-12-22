@@ -2,6 +2,7 @@ package simulator
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/mcp"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
@@ -61,6 +61,8 @@ type aMac struct {
 	opens      string // the page an app shows when it is opened
 	typed      string // what the helper typed, as a field would hold it
 	slow       bool   // a finger never comes back
+	cut        bool   // nothing reaches the helper, as with a cable that is out
+	letGo      string // what ending the helper is called, where it is not taken off
 }
 
 // turn is an act's: the screen turns to the page set for it.
@@ -200,7 +202,7 @@ func (a *anApp) Died() <-chan struct{} { return a.died }
 func (a *anApp) LetGo(context.Context) error {
 	a.on.mu.Lock()
 	defer a.on.mu.Unlock()
-	a.on.done("take off the helper")
+	a.on.done(cmp.Or(a.on.letGo, "take off the helper"))
 	a.die()
 	return nil
 }
@@ -227,8 +229,11 @@ func (a *anApp) Ask(ctx context.Context, method, path string, body io.Reader) (*
 		}
 	}
 	a.on.mu.Lock()
-	slow := a.on.slow
+	slow, cut := a.on.slow, a.on.cut
 	a.on.mu.Unlock()
+	if cut {
+		return nil, errors.New(`Get "http://127.0.0.1:50123": connection reset`)
+	}
 	if slow && path == "/session/S/actions" {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -240,6 +245,8 @@ func (a *anApp) Ask(ctx context.Context, method, path string, body io.Reader) (*
 		return &http.Response{StatusCode: code, Body: io.NopCloser(bytes.NewReader(b))}, err
 	}
 	switch {
+	case path == "/wda/screen":
+		return says(200, map[string]any{"value": map[string]any{"screenSize": map[string]any{"width": 402, "height": 874}, "scale": 3}})
 	case path == lockedPath:
 		return says(200, map[string]any{"value": a.on.locked})
 	case method == http.MethodPost && path == "/session/S/actions":
@@ -269,16 +276,11 @@ func (a *anApp) Ask(ctx context.Context, method, path string, body io.Reader) (*
 	case method == http.MethodPost && (path == "/session" || path == "/session/S/appium/settings"):
 		return says(200, map[string]any{"value": nil, "sessionId": "S"})
 	case path == picture:
-		img := image.NewRGBA(image.Rect(0, 0, 1206, 2622))
-		if a.on.typing != "" {
-			a.on.typing += "."
-			img.Set(len(a.on.typing), 0, color.White)
+		if a.on.typing == "" {
+			return says(200, map[string]any{"value": blank()})
 		}
-		var b bytes.Buffer
-		if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, img); err != nil {
-			return nil, err
-		}
-		return says(200, map[string]any{"value": base64.StdEncoding.EncodeToString(b.Bytes())})
+		a.on.typing += "."
+		return says(200, map[string]any{"value": pictureOf(len(a.on.typing))})
 	case path == source && a.on.page == "":
 		return says(500, map[string]any{"value": map[string]any{"message": "it could not be read"}})
 	case path == source:
@@ -286,6 +288,22 @@ func (a *anApp) Ask(ctx context.Context, method, path string, body io.Reader) (*
 	}
 	a.on.t.Errorf("the helper was asked %s %s", method, path)
 	return nil, errors.New("no such thing")
+}
+
+// blank is the picture of a screen that holds still, made once: making it is most of what a test of this package takes.
+var blank = sync.OnceValue(func() string { return pictureOf(0) })
+
+// pictureOf is a picture with one pixel of its own, for each n above 0.
+func pictureOf(n int) string {
+	img := image.NewRGBA(image.Rect(0, 0, 1206, 2622))
+	if n > 0 {
+		img.Set(n, 0, color.White)
+	}
+	var b bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, img); err != nil {
+		panic(err)
+	}
+	return base64.StdEncoding.EncodeToString(b.Bytes())
 }
 
 // finger is a touch as a person would say it, in points.
@@ -352,8 +370,11 @@ type entries []sessionlog.Entry
 func (e *entries) Add(one sessionlog.Entry) error { *e = append(*e, one); return nil }
 
 // at is an AI tool on a computer whose Android side says nothing to be relied on: the tests of package drive hold that one.
-func at(t *testing.T, mac *aMac, iphones ...ios.Device) *talk {
-	ai := &talk{T: t, driver: &Driver{Mac: mac, Crashes: t.TempDir(), IPhones: func(context.Context) ([]ios.Device, error) { return iphones, nil }}}
+func at(t *testing.T, mac *aMac, attached ...*somebodysPhones) *talk {
+	ai := &talk{T: t, driver: &Driver{Mac: mac, Crashes: t.TempDir(), SetUp: "nth-agent setup-ios"}}
+	for _, one := range attached {
+		ai.driver.IPhones = one
+	}
 	ai.desk = &drive.Desk{Driver: ai.driver, Also: []drive.Driver{ai.driver}, Hold: func(string) (func(), error) { return func() {}, nil }, Log: &ai.log, Now: time.Now}
 	t.Cleanup(func() { ai.desk.LetGo(); ai.driver.Close() })
 	return ai

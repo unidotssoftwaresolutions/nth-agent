@@ -95,7 +95,7 @@ func TestLiveAPasswordIsInNoPictureAndNoLog(t *testing.T) {
 	}
 	x, y := field.Box.Center()
 	tap := map[string]any{"actions": []any{map[string]any{"type": "pointer", "id": "finger", "parameters": map[string]any{"pointerType": "touch"}, "actions": []any{
-		map[string]any{"type": "pointerMove", "duration": 0, "x": float64(x) / h.measured(t.Context()).scale, "y": float64(y) / h.measured(t.Context()).scale},
+		map[string]any{"type": "pointerMove", "duration": 0, "x": float64(x) / h.measured(t.Context(), nil).scale, "y": float64(y) / h.measured(t.Context(), nil).scale},
 		map[string]any{"type": "pointerDown"}, map[string]any{"type": "pause", "duration": 80}, map[string]any{"type": "pointerUp"}}}}}
 	if _, err := h.ask(t.Context(), run, "", http.MethodPost, "/session/"+session+"/actions", tap); err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestLiveAPasswordIsInNoPictureAndNoLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	processes, err := h.processes(t.Context())
+	processes, err := h.at.(*aSimulator).processes(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ system. Run it again after each step. When everything is ready, its last line is
 ```
 npx {{PACKAGE}}@latest devices      # what is attached here, what is not, and what to do about it
 npx {{PACKAGE}}@latest doctor       # what this machine NEEDS to run tests, what it has, and what to do
-npx {{PACKAGE}}@latest setup-ios    # the one-time WebDriverAgent build a real iPhone needs, on this machine
+npx {{PACKAGE}}@latest setup-ios    # the one-time WebDriverAgent build a real iPhone needs, or the helper app your AI tool needs on it
 npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
 npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
 npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
@@ -67,11 +67,18 @@ and one of these two.
 2. **A phone with USB debugging on,** plugged in with a USB cable. Search the phone's Settings for "Build number" and tap it
    seven times, then turn on USB debugging in Developer options. Tap Allow when the phone asks.
 
-**An iOS Simulator.** Real iPhones come later.
+**An iOS Simulator.**
 
 1. **A Mac with Xcode,** Apple's free program that runs the iOS Simulator. Install it from the App Store and open it once.
 2. **A simulator that is open.** Run this in a terminal, and wait for its Home Screen:
    `open -a Simulator 2>/dev/null || open -a "Device Hub"`. It opens the app your Xcode has for its simulators.
+
+**A real iPhone.** Unreleased: coming with the next release.
+
+1. **A Mac with Xcode,** opened once, with your Apple account in its Settings > Accounts. A free one works.
+2. **An iPhone with iOS 17 or later,** connected with its cable and unlocked. Tap Trust when it asks.
+3. **A small helper app on it.** Run this in a terminal, once: `npx {{PACKAGE}}@latest setup-ios`. If something is missing, such as
+   Developer Mode, it says what to do, one step at a time. With a free Apple account the app lasts 7 days, and you run this again.
 
 Then connect your tool:
 
@@ -88,6 +95,9 @@ have to restart your AI tool.
 - **It sees everything on the screen while it uses it,** names, messages and notifications too, and sends what it
   reads to its own provider. We get nothing, unless you ask it to save a test. Password fields are painted over in the pictures, and left out of the text.
 - **On a simulator, Apple's own log on your Mac keeps what is typed, passwords too.** Nothing can turn that off: use a test account.
+- **On a real iPhone** (Unreleased: coming with the next release), Apple's own log on the iPhone may keep it: use a test account
+  there too. The iPhone has to be unlocked and on its cable. Your AI tool never unlocks it, and tells you when the cable is out: connect
+  it again and go on. The helper app stays on the iPhone, stopped, when your AI tool lets it go.
 - **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
 - **On a simulator, a small helper app is added the first time,** which takes about a minute, once. It is taken off when your AI
   tool lets the simulator go.
@@ -198,7 +208,7 @@ where it looked. The signing identity is `--ios-signing-id`; unset, it is **`App
 name a free Personal Team's certificate carries, and Appium's own default. The build lands under your
 user config directory unless `--derived-data-path` says otherwise.
 
-**Without a team and a bundle id,** here or in the environment, it sets up an iPhone for your AI tool instead:
+**Without a team and a bundle id,** here or in the environment, it sets up an iPhone for your AI tool instead (Unreleased: coming with the next release):
 
 ```
 npx {{PACKAGE}}@latest setup-ios
@@ -213,7 +223,7 @@ time. Before it builds anything it says what it will do and waits for your yes. 
 npx {{PACKAGE}}@latest setup-ios --remove
 ```
 
-AI tools cannot use a real iPhone yet, so today this only prepares it.
+Then ask your AI tool: *"What is on my iPhone's screen?"*
 
 ### `upload` — put a build where BrowserStack can run it
 
@@ -747,7 +757,8 @@ iOS real devices — THE SIGNATURE BELONGS TO THIS MACHINE:
   profile that build needs is in place.
 ```
 
-An AI tool cannot use a real iPhone yet: these options are for `connect`, `doctor` and `setup-ios`.
+These options are for `connect`, `doctor` and `setup-ios`. An AI tool needs none of them: `setup-ios` alone gets an iPhone ready for it
+(Unreleased: coming with the next release).
 
 ### `setup-ios`, its options
 
@@ -766,7 +777,8 @@ setup-ios — the one-time build, so you do not have to assemble it from a log:
   --derived-data-path PATH where to build (default: beside this agent's own state)
   --yes                    answer the question in advance; without it you are asked
 
-setup-ios without a team and a bundle id — the helper app for your AI tool, on one iPhone:
+setup-ios without a team and a bundle id — the helper app for your AI tool, on one iPhone
+(Unreleased: coming with the next release):
   npx {{PACKAGE}}@latest setup-ios [--udid UDID] [--yes]
   npx {{PACKAGE}}@latest setup-ios --remove [--udid UDID]
 
@@ -844,6 +856,19 @@ and lists the simulators that are open; the AI tool is told to ask for them when
 and `install` the `.app` folder Xcode builds for a simulator. iOS has no recents key and no wake, and cannot clear one app's
 data: the AI tool is told so, with what to do instead.
 
+**On a real iPhone** (Unreleased: coming with the next release) they are the same again, after `setup-ios`. `devices` with
+`platform: ios` lists it beside the simulators and says which is which. When both are there, the AI tool is told to ask you which
+one you mean. What differs:
+
+- **It is known by an id of ours,** `iphone-` and eight letters or digits. Your iPhone's own id is never given to an AI tool. After
+  `--device` you can write either.
+- **It has to be unlocked, and on its cable.** Nothing here unlocks it. A cable that comes out is a pause: put it back and go on.
+- **`logs` reads only an app the AI tool opened,** from that moment on: an iPhone's log can be read only as it is written. Only the
+  app's own lines are read, and they stay in memory. iOS writes `<private>` in place of a value the app did not mark as public. It is the
+  same with a crash: no other app's crash report is opened.
+- **`install`** takes an `.ipa` file or `.app` folder that was signed for this iPhone. A build for a simulator, for the App Store or
+  for other iPhones is refused before anything is sent.
+
 **`test_steps`, what it did as a test.** Ask your AI tool: *"Stop the app, open it, do it once
 more, then show me the steps as a test."* It shows the steps a test would have, with the numbers `mcp log` has, and what is left out:
 what failed, what changed nothing, what is inside a web page, and what a test cannot do, such as pressing Home. A secret is never
@@ -859,7 +884,7 @@ Connect, and ask again.
 - **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
 - **A test saved from a simulator** runs on NthCase's own build of the app, not on
   the one on your Mac. If the app in NthCase has none yet, upload the `.app` folder Xcode built, zipped. The answer says so once,
-  after the first save.
+  after the first save. After one saved from a real iPhone (Unreleased: coming with the next release) it asks for the app's `.ipa` file.
 - **The link** can save tests in the one workspace you chose, and read the names of its apps and saved logins. It cannot run a test
   or see a result. It is kept in `account.json` in the agent's state folder, which only your account can open.
 - **To end it:** `mcp unlink`, or Settings > Connected apps on nthcase.com.
@@ -876,7 +901,7 @@ itself, is the same to the last pixel as when it was last read, the status bar a
 **Passwords.** What is typed into a password field, or typed as a secret, is never sent back to the AI tool, never written
 to the record, and never an argument of a program on this computer. It does go to your AI tool first, since it is the one
 that types it: use a test account, or type it on the phone yourself. On a simulator, Apple's own log on your Mac keeps what is
-typed, passwords too. A phone locked behind its code is never unlocked.
+typed, passwords too. On a real iPhone, Apple's own log on the iPhone may keep it. A phone locked behind its code is never unlocked.
 
 **The record** is in the folder `mcp-sessions` of the agent's state folder: one file a session, readable by your account
 alone, 5 MB each at most, the newest 20, for 30 days. It holds what was touched, on which screen, and what you were told; what

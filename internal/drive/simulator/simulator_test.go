@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive"
-	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/simhelper"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/state"
 )
@@ -35,35 +34,36 @@ func timed(t *testing.T, name string, test func(t *testing.T)) {
 
 func TestDevicesListsTheSimulatorsThatAreOpenAndSaysWhyThereIsNone(t *testing.T) {
 	asked := map[string]any{"platform": "ios"}
-	adas := ios.Device{UDID: "00008110-0000C0FFEE0000B2", Model: "iPhone of Ada", Connection: "USB"}
-	const adasLine = "iPhone of Ada: an AI tool cannot use a real iPhone yet. It can use the iOS Simulator on this Mac."
-	const noneOpen = "No iOS Simulator is open. Run this in a terminal: `open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. When its Home Screen shows, ask again."
+	waiting := adas(t)
+	waiting.about.DeveloperMode = false
+	adasLine := adasID + ", Ada's iPhone: Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. Then ask again."
+	const noneOpen = "No iPhone is connected, and no iOS Simulator is open. Connect an iPhone with its cable and unlock it, or open a simulator with this in a terminal: " +
+		"`open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. Then ask again."
 	for _, c := range []struct {
 		name    string
 		open    []simhelper.Simulator
 		closed  error
-		iphones []ios.Device
+		iphones []*aPhone
 		says    string
 	}{
 		{"one", []simhelper.Simulator{iPhone17}, nil, nil, udid + ": iPhone 17 (simulator), iOS 26.2, 1206x2622, ready"},
 		{"two", []simhelper.Simulator{iPhone17, {UDID: other, Name: "iPad Air", IOS: "18.0"}}, nil, nil,
 			other + ": iPad Air (simulator), iOS 18.0, 1206x2622, ready\n" + udid + ": iPhone 17 (simulator), iOS 26.2, 1206x2622, ready"},
-		{"one, and a real iPhone", []simhelper.Simulator{iPhone17}, nil, []ios.Device{adas}, udid + ": iPhone 17 (simulator), iOS 26.2, 1206x2622, ready\n" + adasLine},
+		{"one, and a real iPhone", []simhelper.Simulator{iPhone17}, nil, []*aPhone{waiting}, udid + ": iPhone 17 (simulator), iOS 26.2, 1206x2622, ready\n" + adasLine},
 		{"no Xcode", nil, simhelper.ErrNoXcode, nil,
 			"This Mac needs Xcode, Apple's free program that runs the iOS Simulator. Install it from the App Store, open it once, then ask again."},
 		{"no iOS version", nil, simhelper.ErrNoIOS, nil,
-			"Xcode has no iOS simulator yet. In Xcode, open Settings > Components and get an iOS version. Then ask again."},
+			"No iPhone is connected, and Xcode has no iOS simulator yet. Connect an iPhone with its cable and unlock it, or get an iOS version in Xcode, under Settings > Components. Then ask again."},
 		{"Xcode was never opened", nil, simhelper.ErrXcodeWaits, nil, "Xcode could not list its simulators. Open Xcode once, accept anything it asks, then ask again."},
 		{"none open", nil, simhelper.ErrNoneOpen, nil, noneOpen},
-		{"none open, and a real iPhone", nil, simhelper.ErrNoneOpen, []ios.Device{adas}, adasLine + "\n" + noneOpen},
-		{"no Xcode, and an iPhone that does not trust this Mac", nil, simhelper.ErrNoXcode, []ios.Device{{UDID: adas.UDID, Connection: "USB"}},
-			"The attached iPhone: an AI tool cannot use a real iPhone yet. It can use the iOS Simulator on this Mac.\n" + simhelper.ErrNoXcode.Error()},
+		{"none open, and a real iPhone", nil, simhelper.ErrNoneOpen, []*aPhone{waiting}, adasLine + "\nNo simulator is open."},
+		{"no Xcode, and a real iPhone", nil, simhelper.ErrNoXcode, []*aPhone{waiting}, adasLine + "\n" + simhelper.ErrNoXcode.Error()},
 		{"not a Mac", nil, simhelper.ErrNeedsAMac, nil, "iPhones and iOS simulators need a Mac. To see the Android phones here, call devices without platform."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			mac := newMac(t)
 			mac.open, mac.closed = c.open, c.closed
-			ai := at(t, mac, c.iphones...)
+			ai := at(t, mac, &somebodysPhones{t: t, phones: c.iphones})
 			ai.is("devices", asked, c.says)
 			if len(c.open) == 0 { // and every other tool says the same, not only the one that lists them
 				ai.is("elements", nil, c.says)
@@ -449,12 +449,12 @@ func TestWhatTheAIToolIsTold(t *testing.T) {
 	// The design's rule for the words: nothing only a programmer of this agent knows.
 	var all []string
 	d := &Driver{}
-	w := d.Words()
+	w := d.Words(udid)
 	all = append(all, Instructions, needsMac, w.NoDevice, w.NotFound, w.Unheard, w.Back, w.Restart, gettingReady, stillBuilding, stillStarting, sentHome,
 		simhelper.ErrNoXcode.Error(), simhelper.ErrNoIOS.Error(), simhelper.ErrNoneOpen.Error(), simhelper.ErrXcodeWaits.Error(),
 		(&simhelper.BuildFailed{}).Error(), (&simhelper.StoppedTwice{}).Error(), w.Late, w.Held, noBack, recents, wake, clearData, noFocus)
 	for _, path := range []string{"Shop.app", "/nowhere/Shop.app", "/Shop.ipa", "/shop.apk", "/Shop.zip"} {
-		_, err := d.Installable(path)
+		_, err := d.Installable(udid, path)
 		all = append(all, err.Error())
 	}
 	for _, words := range all[len(all)-12:] { // each new sentence is one fact, then one step

@@ -1,29 +1,38 @@
 package simhelper
 
-import "strconv"
+import (
+	"errors"
+	"strconv"
+)
 
 // ── WHAT A PERSON IS TOLD ABOUT THEIR IPHONE ─────────────────────────────────────────────────────────────────────────
 //
 // One thing at a time: a fact, and what to do about it, in words that need no knowledge of Xcode or of signing. A sentence ends before "Then
 // run this again" or "Then ask again", which who says it adds.
 
-// ToolsUsePhones is whether this agent's AI tools can use a real iPhone. Until they can, no sentence says that they do: `doctor` keeps its line
-// about iPhones back, and `setup-ios` ends with what is true.
-const ToolsUsePhones = false
-
 // Step is one thing a person has to do before an AI tool can use their iPhone.
 type Step struct {
 	Says   string
 	Reason string // what was seen, for who looks into it; "" when Says is all
+	kind   error  // one of the two below, or nil
 }
 
 func (s *Step) Error() string { return s.Says }
+
+func (s *Step) Unwrap() error { return s.kind }
+
+var (
+	// ErrLocked is every Step about an iPhone that is locked.
+	ErrLocked = errors.New("the iPhone is locked")
+	// ErrNoPhone is the Step for no iPhone at all.
+	ErrNoPhone = errors.New("no iPhone is connected")
+)
 
 var (
 	needsAMac   = &Step{Says: "Only a Mac can set up an iPhone. Do this on a Mac."}
 	needsXcode  = &Step{Says: "This Mac needs Xcode, Apple's free program for making apps. Install it from the App Store and open it once."}
 	xcodeWaits  = &Step{Says: "Xcode did not answer. Open it once and accept anything it asks."}
-	needsAPhone = &Step{Says: "No iPhone is connected to this Mac. Connect yours with its cable and unlock it."}
+	needsAPhone = &Step{Says: "No iPhone is connected to this Mac. Connect yours with its cable and unlock it.", kind: ErrNoPhone}
 	notTrusted  = &Step{Says: "This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code."}
 
 	developerModeOff = &Step{Says: "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts."}
@@ -37,7 +46,7 @@ func tooOld(p Phone) error {
 }
 
 func isLocked(p Phone) error {
-	return &Step{Says: p.first() + " is locked. Unlock it."}
+	return &Step{Says: p.first() + " is locked. Unlock it.", kind: ErrLocked}
 }
 
 func didNotStart(p Phone, err error) error {

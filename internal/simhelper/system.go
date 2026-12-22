@@ -34,13 +34,14 @@ type system struct {
 	teams   func(ctx context.Context) ([]ios.Team, error)
 	profile func(ctx context.Context, file string) (ios.Profile, error)
 	forward func(udid string, port uint16) (base string, stop func(), err error)
+	cabled  func(udid string) (bool, error) // is it on the cable? devicectl would also reach it over Wi-Fi
 	now     func() time.Time
 }
 
 func thisComputer() system {
 	return system{goos: runtime.GOOS, arch: processor(), source: source(), patience: startPatience,
 		xcode: xcodeHere, run: run, read: read, alive: alive,
-		iPhones: iPhonesHere, tool: wda.ExecWith, teams: ios.Teams, profile: ios.ReadProfile, forward: ios.HoldForward, now: time.Now}
+		iPhones: iPhonesHere, tool: wda.ExecWith, teams: ios.Teams, profile: ios.ReadProfile, forward: ios.HoldForward, cabled: ios.OnTheCable, now: time.Now}
 }
 
 // run runs one of Apple's tools with env alone, and answers all it printed. A tool that fails is named by its last words.

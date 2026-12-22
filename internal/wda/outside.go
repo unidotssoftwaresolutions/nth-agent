@@ -77,7 +77,7 @@ func processOf(ctx context.Context, udid, app string, run Runner) (int, error) {
 	return processIn(ctx, udid, folder, run)
 }
 
-// folderOf is the folder of the one app on the phone whose bundle id is exactly app.
+// folderOf is the folder of the one app on the phone whose bundle id is exactly app. It is looked for among the apps a developer put there.
 func folderOf(ctx context.Context, udid, app string, run Runner) (string, error) {
 	var installed struct {
 		Result struct {
@@ -149,9 +149,9 @@ func onThePhone(address string) string {
 }
 
 // devicectlAnswer reads one list of the phone's. devicectl's words are for people; its answer for programs goes to a file.
-func devicectlAnswer(ctx context.Context, run Runner, udid, list string, into any) error {
+func devicectlAnswer(ctx context.Context, run Runner, udid, list string, into any, more ...string) error {
 	_, err := answerIn(into, func(file string) (string, error) {
-		return devicectl(ctx, run, udid, "info", list, "--json-output", file)
+		return devicectl(ctx, run, udid, "info", list, append(more, "--json-output", file)...)
 	})
 	return err
 }

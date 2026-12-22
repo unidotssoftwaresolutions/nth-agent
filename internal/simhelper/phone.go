@@ -27,6 +27,8 @@ import (
 //   - IT STAYS ON THE IPHONE, stopped while nobody uses it. iOS forgets that a person trusts a developer when the last app of that developer
 //     goes, so taking it off each time could cost a person with a free account that step each time. `setup-ios --remove` takes it off.
 //   - Apple's devicectl starts and ends it (internal/wda), and the agent reaches it over the cable, through a port of 127.0.0.1.
+//   - ONLY THE CABLE IS USED. devicectl also finds an iPhone over Wi-Fi, so it is asked nothing while the cable is out: not whether the helper
+//     still runs, and not to end it. One that was let go meanwhile is ended by the next start, or by `setup-ios --remove`.
 //
 // ONLY WHO HOLDS THE IPHONE (state.HoldPhone) may start it or take it off: one that runs is ended first, since then it is nobody's.
 
@@ -71,6 +73,25 @@ var (
 	phoneShape   = regexp.MustCompile(`^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}|[0-9a-f]{40})$`)
 	phoneIDShape = regexp.MustCompile(`^com\.nthcase\.agent\.helper\.[0-9a-f]{10}$`)
 )
+
+// IsHelper says whether app is this agent's own helper, on a simulator or on an iPhone, whichever team signed it. A person is never shown it as
+// an app of theirs.
+func IsHelper(app string) bool {
+	id, ending := strings.CutSuffix(app, ".xctrunner")
+	return app == BundleID || ending && phoneIDShape.MatchString(id)
+}
+
+// Devicectl is Apple's tool for the iPhones, of the Xcode that was found.
+func (h *Helper) Devicectl(ctx context.Context) (wda.Runner, error) {
+	if h.on.goos != "darwin" {
+		return nil, needsAMac
+	}
+	x, err := h.on.xcode(ctx)
+	if err != nil {
+		return nil, needsXcode
+	}
+	return h.on.tool(x.environment()), nil
+}
 
 // Phones is the iPhones on this Mac's cable, and never none without a Step that says what to do.
 func (h *Helper) Phones(ctx context.Context) ([]Phone, error) {
@@ -289,6 +310,9 @@ func (h *Helper) StartOnPhone(ctx context.Context, p Phone) (*Running, error) {
 		return nil, err
 	}
 	on := &onPhone{helper: h, tool: h.on.tool(x.environment()), phone: p, id: onAPhone(kept.ID)}
+	if !on.cabled() {
+		return nil, ios.ErrNoCable
+	}
 	// Asked before anything is ended: iOS opens nothing on a locked iPhone, and would have ended the one that runs.
 	if locked, err := wda.Locked(ctx, on.tool, p.UDID); err == nil && locked {
 		return nil, isLocked(p)
@@ -401,8 +425,17 @@ func (o *onPhone) could(done string, err error) error {
 	return errors.Join(errors.New("the helper app could not be "+done+" "+o.phone.Called()), err)
 }
 
+// cabled: usbmuxd that does not answer has not said that the cable is out.
+func (o *onPhone) cabled() bool {
+	there, err := o.helper.on.cabled(o.phone.UDID)
+	return there || err != nil
+}
+
 // alive: a phone that cannot be asked, because its cable is out, has not said that the helper is gone.
 func (o *onPhone) alive(ctx context.Context, r *Running) bool {
+	if !o.cabled() {
+		return true
+	}
 	pid, err := wda.ProcessIn(ctx, o.tool, o.phone.UDID, o.folder)
 	return err != nil || pid == r.pid
 }
@@ -427,6 +460,9 @@ func (o *onPhone) watch(r *Running) {
 
 func (o *onPhone) end(ctx context.Context, _ *Running) error {
 	defer o.close()
+	if !o.cabled() {
+		return ios.ErrNoCable
+	}
 	if err := wda.End(ctx, o.tool, o.phone.UDID, o.id); err != nil {
 		return errors.Join(errors.New("the helper app is still running on "+o.phone.Called()), err)
 	}

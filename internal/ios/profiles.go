@@ -40,6 +40,7 @@ type Profile struct {
 	// currently selected device"). Nil when the plist carries no such array — a distribution/enterprise profile,
 	// which does not restrict by device — and nil is therefore "covers any device", not "covers none".
 	ProvisionedDevices []string
+	AllDevices         bool // it says that it covers every device: a company's own apps. With neither, it is one for the App Store
 }
 
 var (
@@ -49,6 +50,7 @@ var (
 	expiration    = regexp.MustCompile(`(?s)<key>ExpirationDate</key>\s*<date>([^<]*)</date>`)
 	// One more regex beside the four already here — the same decoded plist, the field nobody read.
 	provisionedDevices = regexp.MustCompile(`(?s)<key>ProvisionedDevices</key>\s*<array>(.*?)</array>`)
+	allDevices         = regexp.MustCompile(`<key>ProvisionsAllDevices</key>\s*<true/>`)
 	deviceEntry        = regexp.MustCompile(`<string>([^<]+)</string>`)
 )
 
@@ -117,6 +119,7 @@ func ReadProfile(ctx context.Context, file string) (Profile, error) {
 		TeamID:             first(teamIdentifer, text),
 		Expires:            first(expiration, text),
 		ProvisionedDevices: devices(text),
+		AllDevices:         allDevices.MatchString(text),
 	}, nil
 }
 

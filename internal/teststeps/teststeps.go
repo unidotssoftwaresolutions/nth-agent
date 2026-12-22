@@ -79,6 +79,7 @@ type LeftOut struct {
 type Test struct {
 	App      string
 	Platform string // of the phone it was done on, as NthCase takes it
+	Phone    string // the id of that phone
 	Noun     string // what that platform's devices are called in words, "phone" when nobody said
 	From, To int    // the actions it was made from
 	Opened   bool   // the app was opened before its first step, as every test opens it
@@ -132,6 +133,7 @@ func Of(session []sessionlog.Entry, from, to int) Test {
 		from = max(opening, 1)
 	}
 	t.From = from
+	t.Phone = phone
 	m := maker{Test: &t, phone: phone}
 	if asked {
 		if began := lastOpening(session[:min(from, to)], t.App, phone); began > 0 {

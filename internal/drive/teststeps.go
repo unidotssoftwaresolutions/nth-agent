@@ -62,7 +62,7 @@ func (d *Desk) test(from, to int) teststeps.Test {
 	}
 	t := teststeps.Of(session, from, to)
 	if on := d.driverOf(t.Platform); on != nil {
-		t.Noun = on.Words().Noun
+		t.Noun = on.Words(t.Phone).Noun
 	}
 	return t
 }

@@ -67,7 +67,7 @@ func (p *Paper) Did() []drive.Act {
 
 func (p *Paper) Platform() string { return Name }
 
-func (p *Paper) Words() drive.Words {
+func (p *Paper) Words(string) drive.Words {
 	return drive.Words{AppID: "page name", Program: "the drawer", NoDevice: "No telephone was drawn. Draw one, then ask again.",
 		NotFound: "Draw it again, then ask again.", Kind: drive.Phones}
 }
@@ -104,7 +104,7 @@ func (p *Paper) Open(inventory.Offerable) drive.Device { return hand{p} }
 
 func (p *Paper) IsApp(app string) bool { return strings.HasPrefix(app, "com.") }
 
-func (p *Paper) Installable(path string) (fs.FileInfo, error) {
+func (p *Paper) Installable(_, path string) (fs.FileInfo, error) {
 	return drive.InstallableFile(path, ".pages")
 }
 

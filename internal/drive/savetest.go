@@ -24,18 +24,22 @@ type Account interface {
 
 // saveTest is the tool save_test.
 func (d *Desk) saveTest(ctx context.Context, g given) mcp.Answer {
-	test, err := d.toSave(g)
+	test, phone, err := d.toSave(g)
 	if err != nil {
 		return failed(err)
 	}
 	words, no, saved := d.Account.SaveTest(ctx, test, g.text("app"))
-	if on := d.driverOf(test.Platform); saved && on != nil && on.Words().Saved != "" && !d.toldSaved[test.PackageID] {
+	told := ""
+	if on := d.driverOf(test.Platform); on != nil {
+		told = on.Words(phone).Saved
+	}
+	if about := test.PackageID + "\n" + told; saved && told != "" && !d.toldSaved[about] {
 		// ONCE AN APP'S TEST IS SAVED, AND ONCE ONLY: it is then that the person can run it, and every later save would say it again.
 		if d.toldSaved == nil {
 			d.toldSaved = map[string]bool{}
 		}
-		d.toldSaved[test.PackageID] = true
-		words += "\n" + on.Words().Saved
+		d.toldSaved[about] = true
+		words += "\n" + told
 	}
 	a := answer(words)
 	a.Failed = no
@@ -45,26 +49,26 @@ func (d *Desk) saveTest(ctx context.Context, g given) mcp.Answer {
 // loginShape is a saved login's field: the login's name, a dot, and which of its two fields.
 var loginShape = regexp.MustCompile(`^[^{}\pC]*[^{}\pC\s][^{}\pC]*\.(username|password)$`)
 
-// toSave is the save a call asks for, or why there is none.
-func (d *Desk) toSave(g given) (save teststeps.Save, err error) {
+// toSave is the save a call asks for and the phone its steps were done on, or why there is none.
+func (d *Desk) toSave(g given) (save teststeps.Save, phone string, err error) {
 	from, to, err := d.rangeOf(g)
 	if err != nil {
-		return save, err
+		return save, "", err
 	}
 	t := d.test(from, to)
 	holes := t.Holes()
 	switch {
 	case len(t.Steps) == 0:
-		return save, trouble{testWords(t)}
+		return save, "", trouble{testWords(t)}
 	case len(holes) > 0:
-		return save, trouble{holeWords(t, holes)}
+		return save, "", trouble{holeWords(t, holes)}
 	case !t.Opened:
-		return save, trouble{notOpened}
+		return save, "", trouble{notOpened}
 	}
 	// A SECRET IS NOT SENT IN THE AI TOOL'S OWN WORDS EITHER.
 	for _, words := range append(wordsIn(g), wordsIn(append(g.list("checks"), g.list("secrets")...)...)...) {
 		if d.mask(words) != words {
-			return save, sayf("The name, a check or a login holds a text that was typed as a secret, so nothing was sent. Say it without that text.")
+			return save, "", sayf("The name, a check or a login holds a text that was typed as a secret, so nothing was sent. Say it without that text.")
 		}
 	}
 
@@ -77,9 +81,9 @@ func (d *Desk) toSave(g given) (save teststeps.Save, err error) {
 		}
 		switch {
 		case at < 0 || t.Steps[at].Kind != "type" || !slices.Contains(t.Steps[at].Actions, n):
-			return save, sayf("Step %d typed nothing that this test has, so it takes no saved login. Call test_steps to see the steps.", n)
+			return save, "", sayf("Step %d typed nothing that this test has, so it takes no saved login. Call test_steps to see the steps.", n)
 		case !loginShape.MatchString(s.text("login")):
-			return save, sayf("A saved login is named as Login.password or Login.username: its name, a dot, and which of the two. Ask the person for its name, not for the password.")
+			return save, "", sayf("A saved login is named as Login.password or Login.username: its name, a dot, and which of the two. Ask the person for its name, not for the password.")
 		}
 		logins[at] = s.text("login")
 	}
@@ -88,12 +92,12 @@ func (d *Desk) toSave(g given) (save teststeps.Save, err error) {
 		after := len(t.Steps)
 		if n := c.number("after"); n != nil {
 			if after = t.At(int(*n)) + 1; after == 0 {
-				return save, sayf("Step %s is not a step of this test, so nothing can be checked after it. Call test_steps to see the steps.", fmt.Sprint(int(*n)))
+				return save, "", sayf("Step %s is not a step of this test, so nothing can be checked after it. Call test_steps to see the steps.", fmt.Sprint(int(*n)))
 			}
 		}
 		save.Checks = append(save.Checks, teststeps.Check{After: after, Shows: c.text("shows"), Check: c.text("check")})
 	}
-	return save, nil
+	return save, t.Phone, nil
 }
 
 // wordsIn is every text among the arguments.

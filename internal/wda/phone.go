@@ -5,23 +5,30 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
 // ── ONE APP ON A REAL IPHONE, FROM OUTSIDE ───────────────────────────────────────────────────────────────────────────
 //
-// What Apple's devicectl does for the helper app on an iPhone (internal/simhelper): put it there, start it, find its process, end it, take it
-// off. Each call names ONE phone by its UDID and ONE app by its whole bundle id. Nothing is chosen by a name or by a part of one, and no list
-// of the phone's apps or processes leaves this package.
+// What Apple's devicectl does for the helper app on an iPhone (internal/simhelper), and for an app of the person's that their own AI tool names
+// (internal/drive/simulator): put it there, start it, find its process, end it, take it off. Each call names ONE phone by its UDID and ONE app
+// by its whole bundle id. Nothing is chosen by a name or by a part of one. No list of the phone's processes leaves this package, and of its
+// crash reports only those of the one program that was named are asked for. The list of its apps leaves it for the AI tool alone (Apps).
 
 const (
 	// askWithin bounds one short question or command. On the cable each took less than a second.
 	askWithin = 30 * time.Second
 	// launchWithin is longer: devicectl itself waits 10 seconds before it says that a phone is locked.
 	launchWithin = 45 * time.Second
-	// installWithin is for the app's few megabytes, and for a phone that Xcode has to get ready first.
-	installWithin = 2 * time.Minute
+	// installWithin is for the megabytes of an app of the person's, and for a phone that Xcode has to get ready first.
+	installWithin = 5 * time.Minute
 )
 
 // PhoneState is what devicectl knows of one real iPhone. What it does not say stays empty.
@@ -164,15 +171,139 @@ func Launch(ctx context.Context, run Runner, udid, app string, env map[string]st
 	return started.Result.Process.PID, nil
 }
 
+// App is an app on a phone.
+type App struct {
+	ID, Name string
+	Folder   string // where it is on the phone
+	Came     bool   // it came with the phone; else the person put it there
+	Hidden   bool   // it has no icon
+}
+
+// Apps is every app on the phone. It is the person's own list: it is for the AI tool that person asked, and is neither kept nor printed.
+func Apps(ctx context.Context, run Runner, udid string) ([]App, error) {
+	ctx, done := context.WithTimeout(ctx, askWithin)
+	defer done()
+	var installed struct {
+		Result struct {
+			Apps []struct {
+				ID     string `json:"bundleIdentifier"`
+				Name   string `json:"name"`
+				Folder string `json:"url"`
+				Came   bool   `json:"defaultApp"`
+				Hidden bool   `json:"hidden"`
+				Clip   bool   `json:"appClip"`
+			} `json:"apps"`
+		} `json:"result"`
+	}
+	if err := devicectlAnswer(ctx, run, udid, "apps", &installed, "--include-all-apps"); err != nil {
+		return nil, err
+	}
+	if installed.Result.Apps == nil {
+		return nil, errors.New("devicectl named no list of apps")
+	}
+	var apps []App
+	for _, a := range installed.Result.Apps {
+		apps = append(apps, App{ID: a.ID, Name: a.Name, Folder: onThePhone(a.Folder), Came: a.Came, Hidden: a.Hidden || a.Clip})
+	}
+	return apps, nil
+}
+
+// Open opens the app as its icon does: one that runs already comes to the front as it is. It answers its process, and the name of its program.
+func Open(ctx context.Context, run Runner, udid, app string) (pid int, program string, err error) {
+	ctx, done := context.WithTimeout(ctx, launchWithin)
+	defer done()
+	var opened struct {
+		Result struct {
+			Process struct {
+				PID     int    `json:"processIdentifier"`
+				Program string `json:"executable"`
+			} `json:"process"`
+		} `json:"result"`
+	}
+	if err := refusable(func(file string) (string, error) {
+		return devicectl(ctx, run, udid, "process", "launch", "--json-output", file, app)
+	}, &opened); err != nil {
+		return 0, "", err
+	}
+	if opened.Result.Process.PID <= 1 {
+		return 0, "", errors.New("the launch named no process")
+	}
+	return opened.Result.Process.PID, path.Base(onThePhone(opened.Result.Process.Program)), nil
+}
+
+// ── ONE PROGRAM'S CRASH REPORTS ──────────────────────────────────────────────────────────────────────────────────────
+
+// crashLogs is the part of a phone devicectl reads them from.
+const crashLogs = "systemCrashLogs"
+
+// Reports is the names of the crash reports iOS keeps of one program, the newest last. ITS NAME IS IN THE QUESTION, so the answer holds no other
+// program's: which apps of a person's crashed is nobody's to list.
+func Reports(ctx context.Context, run Runner, udid, program string) ([]string, error) {
+	if program == "" || strings.ContainsAny(program, "\"\\/") {
+		return nil, errors.New("not a program's name")
+	}
+	ctx, done := context.WithTimeout(ctx, askWithin)
+	defer done()
+	var kept struct {
+		Result struct {
+			Files []struct {
+				Name string `json:"relativePath"`
+			} `json:"files"`
+		} `json:"result"`
+	}
+	if err := devicectlAnswer(ctx, run, udid, "files", &kept, "--domain-type", crashLogs, "--filter", `name BEGINSWITH "`+program+`-"`); err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, f := range kept.Result.Files { // "Shop-2026-12-22-101112.ips", and not "Shop-Extension-2026-…"
+		if when, ok := strings.CutPrefix(f.Name, program+"-"); ok && reportShape.MatchString(when) {
+			names = append(names, f.Name)
+		}
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+var reportShape = regexp.MustCompile(`^\d{4}-\d\d-\d\d-\d{6}[.0-9]*\.ips$`)
+
+// Report is one crash report that Reports named. It is read through a folder of this account's alone, which is gone when it returns.
+func Report(ctx context.Context, run Runner, udid, name string) ([]byte, error) {
+	ctx, done := context.WithTimeout(ctx, askWithin)
+	defer done()
+	folder, err := os.MkdirTemp("", "nth-agent-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(folder)
+	file := filepath.Join(folder, "report")
+	if _, err := devicectl(ctx, run, udid, "copy", "from", "--domain-type", crashLogs, "--source", name, "--destination", file); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(file)
+}
+
 // End ends the process of the app of exactly this bundle id, and is done when it is gone. An app that does not run is ended already.
 func End(ctx context.Context, run Runner, udid, app string) error {
-	for {
+	return end(ctx, run, udid, func() (int, error) {
 		place, err := PlaceOf(ctx, run, udid, app)
-		if err != nil || place.PID == 0 {
+		return place.PID, err
+	})
+}
+
+// EndIn is End for the app in that folder, which may be any app and not a developer's alone.
+func EndIn(ctx context.Context, run Runner, udid, folder string) error {
+	return end(ctx, run, udid, func() (int, error) { return ProcessIn(ctx, run, udid, folder) })
+}
+
+// end ends the process that running names, until it names none.
+func end(ctx context.Context, run Runner, udid string, running func() (int, error)) error {
+	for {
+		pid, err := running()
+		if err != nil || pid == 0 {
 			return err
 		}
 		asked, done := context.WithTimeout(ctx, askWithin)
-		_, err = devicectl(asked, run, udid, "process", "terminate", "--pid", strconv.Itoa(place.PID))
+		_, err = devicectl(asked, run, udid, "process", "terminate", "--pid", strconv.Itoa(pid))
 		done()
 		select {
 		case <-ctx.Done():
