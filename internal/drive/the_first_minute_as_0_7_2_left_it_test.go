@@ -53,7 +53,7 @@ func listOf(t *testing.T, d *Desk) string {
 // The list is 0.7.2's with two tools more, test_steps and save_test, and one that only looks has neither.
 func TestTheToolListGainsTwoToolsAndNothingToLook(t *testing.T) {
 	for name, d := range map[string]*Desk{"list": {}, "list-read-only": {ReadOnly: true}, "list-app-changes": {AppChanges: true}} {
-		got := listOf(t, d)
+		got := withoutWhoseWords(t, listOf(t, d))
 		want := as072(t, name+".json", got)
 		if !d.ReadOnly && !*update {
 			from := strings.Index(got, `{"annotations":{"destructiveHint":false,"openWorldHint":false,"readOnlyHint":true},"description":"The steps save_test`)

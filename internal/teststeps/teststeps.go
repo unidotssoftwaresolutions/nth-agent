@@ -36,7 +36,9 @@ type Step struct {
 	Into    string `json:"-"` // of typing: the field, in the words of Instruction
 	// ByPlace: Selector counts the element's place among others named like it, which on another device may be another one's.
 	ByPlace bool `json:"-"`
-	unique  bool // Selector names one element without counting
+	// Texts is the texts of the screen that Selector and ScrollContainer find their element by. Its sentence may show another one, or the beginning of one.
+	Texts  []string `json:"-"`
+	unique bool     // Selector names one element without counting
 	// anchor is the text near the element that Selector finds it by, when others are named like it; anchorAt is that text's own address.
 	anchor, anchorAt string
 }
@@ -123,7 +125,7 @@ func Of(session []sessionlog.Entry, from, to int) Test {
 		t.App, t.Platform, phone = e.Step.Value, platformOf(e), phoneOf(e)
 	} else {
 		for _, e := range session[:to] {
-			if app := appOf(e); e.OK && e.Step != nil && app != "" && !AsksPermission(app) && !e.Question {
+			if app := appOf(e); e.OK && e.Step != nil && app != "" && !asks(e) && !e.Question {
 				t.App, t.Platform, phone = app, platformOf(e), phoneOf(e)
 			}
 		}
@@ -207,7 +209,16 @@ func appOf(e sessionlog.Entry) string {
 	return e.App
 }
 
-// AsksPermission says whether an app is the part of Android that asks a person for a permission.
+// asks says whether an action was done on the platform's question for a permission: as the phone said it, else by the app's name.
+func asks(e sessionlog.Entry) bool {
+	if e.Asks != nil {
+		return *e.Asks
+	}
+	return AsksPermission(appOf(e))
+}
+
+// AsksPermission says whether an app has the name of the part of Android that asks a person for a permission. Where a phone can be asked, a name is not
+// enough: any app may choose one like it (drive, Look.Asks).
 func AsksPermission(app string) bool {
 	return strings.HasSuffix(app, ".permissioncontroller") || strings.HasSuffix(app, ".packageinstaller")
 }
@@ -262,7 +273,7 @@ func (m *maker) leaves(e sessionlog.Entry) (why Reason, moved bool) {
 	}
 	app := appOf(e)
 	switch {
-	case AsksPermission(app):
+	case asks(e):
 		return Permission, false // the test is never asked, so its next step begins where this one's did
 	case e.Question:
 		return Question, false // as a permission: it is the system's, whatever app it seems to be in
@@ -325,13 +336,13 @@ func (m *maker) add(n int, e sessionlog.Entry) {
 	case "scroll":
 		s.Direction = turned(e.Step.Direction)
 		if e.Step.Addressable {
-			s.ScrollContainer = e.Step.ScrollContainer
+			s.ScrollContainer, s.Texts = e.Step.ScrollContainer, e.Step.Texts
 		}
 	case "tap", "longpress":
-		s.Selector, s.unique = e.Step.Selector, e.Step.Unique
+		s.Selector, s.unique, s.Texts = e.Step.Selector, e.Step.Unique, e.Step.Texts
 		s.anchored(e.Step)
 	case "type":
-		s.Selector, s.unique, s.Value = e.Step.Selector, e.Step.Unique, e.Step.Value
+		s.Selector, s.unique, s.Value, s.Texts = e.Step.Selector, e.Step.Unique, e.Step.Value, e.Step.Texts
 		s.anchored(e.Step)
 		s.Into = intoOf(s.Instruction, s.Value)
 		s.typed(e.Step.Secret || strings.Contains(s.Value, sessionlog.Hidden))
@@ -409,9 +420,9 @@ func (m *maker) until(s Step) {
 	for _, more := range m.Steps[at+1:] {
 		one.Actions = append(one.Actions, more.Actions...)
 	}
-	one.Selector = s.Selector
+	one.Selector, one.Texts = s.Selector, append(slices.Clone(one.Texts), s.Texts...)
 	if s.anchorAt != "" {
-		one.Selector = s.anchorAt
+		one.Selector, one.Texts = s.anchorAt, append(slices.Clone(m.Steps[at].Texts), s.anchor)
 	}
 	one.Instruction = plain(one.Instruction + " until " + targetOf(s) + " shows")
 	m.Steps = append(m.Steps[:at], one)
@@ -435,7 +446,7 @@ const typedLong = 60
 
 // TypedWords is a typed text as a step's sentence has it.
 func TypedWords(text string) string {
-	words := strings.Join(strings.Fields(text), " ")
+	words := screen.Readable(text)
 	if words == "" {
 		return "a space"
 	}

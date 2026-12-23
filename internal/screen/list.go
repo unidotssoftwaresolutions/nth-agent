@@ -115,12 +115,13 @@ func (t *Tree) Describe(scale Scale, letter string, mask func(string) string) *L
 					number++
 					item.ID = fmt.Sprintf("%s%d", letter, number)
 					l.byID[item.ID] = n
-					if item.Name == "" && !blank(n.ResourceID) {
+					if Readable(item.Name) == "" && !blank(n.ResourceID) {
 						item.Name = "#" + n.ResourceID[strings.LastIndex(n.ResourceID, "/")+1:]
 					}
 				}
-				item.Name = clip(oneLine(mask(item.Name)), nameLong)
-				l.Items = append(l.Items, item)
+				if item.Name = clip(Readable(mask(item.Name)), nameLong); item.Name != "" || item.ID != "" {
+					l.Items = append(l.Items, item)
+				}
 			}
 		}
 		for _, in := range n.Children {
@@ -254,7 +255,7 @@ func (i Item) Line(mask func(string) string) string {
 		b.WriteString(i.ID + " " + i.Role + " ")
 	}
 	if i.Name != "" {
-		b.WriteString(`"` + i.Name + `" `)
+		b.WriteString(Quoted(i.Name, nameLong) + " ")
 	}
 	if i.Node.Editable() {
 		if v := i.Node.Contents(mask); v != "" {
@@ -270,7 +271,7 @@ func (i Item) Line(mask func(string) string) string {
 
 // LineOf is the line that tells of n, under another id: its own, or that of the control whose name says n's words too.
 func (l *List) LineOf(n *Node, id string, mask func(string) string) string {
-	item := Item{Node: n, Role: "text", Name: clip(oneLine(masked(n.OwnName(), mask)), nameLong), Box: l.Scale.ToPicture(n.Box)}
+	item := Item{Node: n, Role: "text", Name: clip(Readable(masked(n.OwnName(), mask)), nameLong), Box: l.Scale.ToPicture(n.Box)}
 	for p := n; p != nil; p = p.Parent {
 		if i := slices.IndexFunc(l.Items, func(i Item) bool { return i.Node == p }); i >= 0 && (p == n || !p.Scrolls()) {
 			item = l.Items[i]
@@ -296,7 +297,7 @@ func (n *Node) Contents(mask func(string) string) string {
 	if mask != nil {
 		text = mask(text)
 	}
-	return "= " + `"` + clip(oneLine(text), nameLong) + `"`
+	return "= " + Quoted(text, nameLong)
 }
 
 // Text is the whole list, one line an element. find keeps only the lines that hold it, whatever their case.
@@ -305,7 +306,7 @@ func (l *List) Text(find string, mask func(string) string) string {
 	left := 0
 	for _, item := range l.Items {
 		line := item.Line(mask)
-		if find != "" && !strings.Contains(strings.ToLower(line), strings.ToLower(find)) {
+		if find != "" && !item.holds(find, line, mask) {
 			continue
 		}
 		if len(lines) == listLines {
@@ -326,6 +327,15 @@ func (l *List) Text(find string, mask func(string) string) string {
 	return strings.Join(lines, "\n")
 }
 
+// holds says whether find is in the item's line or in the text the line was made from, whatever its case.
+func (i Item) holds(find, line string, mask func(string) string) bool {
+	texts := []string{line, i.Name, masked(i.Node.OwnName(), mask)}
+	if i.Node.Editable() && !i.Node.Password {
+		texts = append(texts, masked(i.Node.Text, mask))
+	}
+	return slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(strings.ToLower(text), strings.ToLower(find)) })
+}
+
 // Find is the element an id names, or nil.
 func (l *List) Find(id string) *Node { return l.byID[id] }
 
@@ -340,9 +350,9 @@ func (l *List) Name(n *Node) string {
 			case item.Name == "":
 				return "a " + role
 			case role == "item" || role == "text":
-				return `"` + clip(item.Name, 60) + `"`
+				return Quoted(item.Name, 60)
 			}
-			return `"` + clip(item.Name, 60) + `" ` + role
+			return Quoted(item.Name, 60) + " " + role
 		}
 	}
 	return ""

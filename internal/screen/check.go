@@ -95,11 +95,11 @@ func (t *Tree) CheckAddress(n *Node, value string, may func(string) bool) Addres
 	}
 	a := Address{}
 	switch {
-	case t.IsApple() && own(t.apple[n.raw].name):
+	case t.IsApple() && own(t.apple[n.raw].byName()):
 		a = t.appleMint(n)
 	case !t.IsApple() && own(n.ResourceID):
 		a = t.placed(n, "resource-id", n.ResourceID)
-	case !t.IsApple() && own(n.Desc):
+	case !t.IsApple() && own(short(n.Desc)):
 		a = t.placed(n, "accessibility-id", n.Desc)
 	}
 	a.Node = n
@@ -140,11 +140,11 @@ func (t *Tree) ownAddress(n *Node, usable func(string) bool) (Address, bool) {
 			return first == n.raw && !slices.ContainsFunc(t.apple[first+1:], yes)
 		}
 		switch {
-		case usable(a.name) && alone(func(o appled) bool { return o.name == a.name }):
+		case usable(a.byName()) && alone(func(o appled) bool { return o.name == a.name }):
 			selector = "accessibility-id=" + a.name
-		case usable(a.label) && alone(func(o appled) bool { return o.kind == a.kind && o.label == a.label }):
+		case usable(a.byLabel()) && alone(func(o appled) bool { return o.kind == a.kind && o.label == a.label }):
 			selector = "classchain=**/" + a.kind + "[`label == \"" + chainLiteral(a.label) + "\"`]"
-		case a.is(fieldKinds) && usable(a.placeholder) && alone(func(o appled) bool { return o.kind == a.kind && o.placeholder == a.placeholder }):
+		case usable(a.byPlaceholder()) && alone(func(o appled) bool { return o.kind == a.kind && o.placeholder == a.placeholder }):
 			selector = "classchain=**/" + a.kind + "[`placeholderValue == \"" + chainLiteral(a.placeholder) + "\"`]"
 		}
 	} else {
@@ -152,7 +152,7 @@ func (t *Tree) ownAddress(n *Node, usable func(string) bool) (Address, bool) {
 		switch {
 		case usable(n.ResourceID) && c.id[n.ResourceID] == 1:
 			selector = "resource-id=" + n.ResourceID
-		case usable(n.Desc) && c.desc[n.Desc] == 1:
+		case usable(short(n.Desc)) && c.desc[n.Desc] == 1:
 			selector = "accessibility-id=" + n.Desc
 		}
 	}
@@ -175,7 +175,7 @@ func (t *Tree) spots() []spot {
 	if t.IsApple() {
 		all = make([]spot, len(t.apple))
 		for i, a := range t.apple {
-			all[i] = spot{parent: a.parent, end: a.end, kind: a.kind, id: a.name, attr: "label", says: a.label}
+			all[i] = spot{parent: a.parent, end: a.end, kind: a.kind, id: a.byName(), attr: "label", says: a.label}
 		}
 		for _, n := range t.Nodes {
 			all[n.raw].node = n
@@ -276,13 +276,29 @@ func (t *Tree) beside(n *Node, usable, own func(string) bool) (Address, bool) {
 			for i := best; all[i].parent != up; i = all[i].parent {
 				path += "/.."
 			}
-			return Address{Selector: path + t.way(all, up, under(best, up), below, me, own), Unique: true, Node: n, Anchor: s.says}, true
+			return Address{Selector: path + t.way(all, up, under(best, up), below, me, own), Unique: true, Node: n, Anchor: s.says,
+				AnchorSelector: t.ownTextAddress(best, s)}, true
 		}
 		if inRow || all[up].scrolls {
 			break
 		}
 	}
 	return Address{}, false
+}
+
+// ownTextAddress is the own address of a text that no other element shows, by the forms a run reads off the page.
+func (t *Tree) ownTextAddress(i int, s spot) string {
+	switch {
+	case t.IsApple():
+		names := map[string]int{}
+		for _, a := range t.apple {
+			names[a.name]++
+		}
+		return t.appleTextAddress(i, names)
+	case s.attr == "text":
+		return "text=" + s.says
+	}
+	return "accessibility-id=" + s.says
 }
 
 // way is the rest of the path, from one part of up to me, in another: by me's id where no other element of up has it, else from part to part.
@@ -332,8 +348,24 @@ func gap(a, b Box) int {
 
 // ── A WHOLE VALUE ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-// fold is a text as two are compared: whatever its case, and every space one plain space.
-func fold(s string) string { return strings.ToLower(oneLine(s)) }
+// fold is a text as two are compared: whatever its case, and as it is told, since that is how an AI tool gives one back.
+func fold(s string) string { return strings.ToLower(Readable(s)) }
+
+// Real is the text of this screen that is told as told is, when what the screen shows is not that very text: it holds something nobody sees. "" when none
+// is. What is looked for on a phone is the text it has.
+func (t *Tree) Real(told string) string {
+	for _, n := range t.Nodes {
+		if n.Password {
+			continue
+		}
+		for _, text := range t.shown(n) {
+			if own := oneLine(text); own != Readable(text) && Readable(text) == Readable(told) {
+				return own
+			}
+		}
+	}
+	return ""
+}
 
 // holdsValue says whether text holds value whole, both folded: "$28.00" is not in "$128.00", nor "28" in "28.50" or "10:28", "28.00" in "1 128.00", or
 // "$28.00" in "-$28.00".

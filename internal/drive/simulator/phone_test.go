@@ -343,8 +343,8 @@ func TestTheLogOfAnIPhoneIsHeardLive(t *testing.T) {
 		phone.says(shop, ios.Line{At: when, Words: "a library's own", Subsystem: "com.apple.UIKit"})
 		phone.says(shop, ios.Line{At: when, Wrong: "error", Category: "cart", Words: "no such tray"})
 		synctest.Wait()
-		ai.is("logs", map[string]any{"app": shop}, shop+" on Ada's iPhone, newest last:\n10:11:12 added tray 3\n10:11:12 error [cart] no such tray")
-		ai.is("logs", map[string]any{"app": shop, "errors": true}, shop+" on Ada's iPhone, newest last:\n10:11:12 error [cart] no such tray")
+		ai.is("logs", map[string]any{"app": shop}, shop+" on Ada's iPhone, newest last:\napp| 10:11:12 added tray 3\napp| 10:11:12 error [cart] no such tray")
+		ai.is("logs", map[string]any{"app": shop, "errors": true}, shop+" on Ada's iPhone, newest last:\napp| 10:11:12 error [cart] no such tray")
 		// The cable: what was heard stays, and it is listened to again.
 		phone.cable(true)
 		time.Sleep(10 * time.Second)
@@ -422,7 +422,7 @@ func TestOnlyACrashOfAnAppTheAIToolOpenedIsRead(t *testing.T) {
 			phone.reports["ShopDemo-2026-12-22-101010.ips"] = aReport(shop, "2026-12-22 10:10:10.00 +0100", "the cart was empty")
 			phone.reports["ShopDemo-Extension-2026-12-22-101011.ips"] = aReport("com.example.other", "2026-12-22 10:10:11.00 +0100", "another program's")
 		})
-		ai.is("logs", map[string]any{"app": shop}, shop+" is not running on Ada's iPhone. Its last crash:\n2026-12-22 10:10:10 crashed: EXC_CRASH, SIGABRT\nthe cart was empty\nat ShopDemo Cart.add (Cart.swift:12)")
+		ai.is("logs", map[string]any{"app": shop}, shop+" is not running on Ada's iPhone. Its last crash:\napp| 2026-12-22 10:10:10 crashed: EXC_CRASH, SIGABRT\napp| the cart was empty\napp| at ShopDemo Cart.add (Cart.swift:12)")
 		if told := phone.told(); told != "read ShopDemo-2026-12-22-101010.ips" {
 			t.Errorf("the iPhone was told %s", told)
 		}

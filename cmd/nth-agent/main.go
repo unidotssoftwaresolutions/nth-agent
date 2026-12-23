@@ -184,10 +184,7 @@ func liveViewJudge(ctx context.Context, chooser *liveview.Chooser) func(platform
 	drivers := sync.OnceValue(func() liveview.Drivers {
 		bounded, cancel := context.WithTimeout(ctx, probeTimeout)
 		defer cancel()
-		return liveview.ReadDrivers(bounded, exec.LookPath, func(ctx context.Context, name string, args ...string) (string, error) {
-			out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
-			return string(out), err
-		})
+		return liveview.ReadDrivers(bounded, exec.LookPath, appium.Run)
 	})
 	return func(platform inventory.Platform, udid string) liveview.Availability {
 		return liveview.Judge(liveview.Facts{Platform: platform, Reservation: chooser.For(udid), Drivers: drivers()})
@@ -860,10 +857,7 @@ func watchSignals(signals <-chan os.Signal, cancel func(), stop func(), code *at
 // CheckedAtUtc, so the consumer can apply its trust rule whatever this process did.
 func deviceFindingsProvider(iosTeamID, iosWdaBundleID string, wdaPortFor func(ctx context.Context, udid string) uint16) func(ctx context.Context, outcomes []inventory.Outcome) map[string][]farm.WireFinding {
 	env := doctor.Env{
-		Run: func(ctx context.Context, name string, args ...string) (string, error) {
-			out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
-			return string(out), err
-		},
+		Run:            appium.Run,
 		IosWdaBundleID: iosWdaBundleID,
 		IosTeamID:      iosTeamID,
 		IosProfiles: func(ctx context.Context) ([]ios.Profile, error) {

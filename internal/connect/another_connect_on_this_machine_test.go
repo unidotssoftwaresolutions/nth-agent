@@ -41,3 +41,65 @@ func TestAPhoneAnotherConnectHoldsIsNotOffered(t *testing.T) {
 		t.Fatalf("it is said once, got %d times:\n%s", said, out.String())
 	}
 }
+
+// THE CLAIM ON A PHONE IS KEPT WHILE NOBODY SAYS THE PHONE IS GONE: a platform that does not answer has said nothing about it. It is given back when the
+// platform answers without the phone. The other platform's phones are judged by their own answer.
+func TestAPlatformThatDoesNotAnswerKeepsItsPhonesClaimed(t *testing.T) {
+	const phone, iPhone = "R5CT30ABCDE", "00008030-HEALTHY"
+	silent := func(platform inventory.Platform) inventory.Outcome {
+		return inventory.CouldNotAsk(platform, "it took too long", "try again")
+	}
+	here := func(platform inventory.Platform, id string) inventory.Outcome {
+		return inventory.Answered(platform, []inventory.Offerable{{ID: id}}, nil)
+	}
+	gone := func(platform inventory.Platform) inventory.Outcome { return inventory.Answered(platform, nil, nil) }
+	looks := []struct {
+		answer []inventory.Outcome
+		held   string // the phones claimed after this look
+	}{
+		{[]inventory.Outcome{here(inventory.Android, phone), here(inventory.IOS, iPhone)}, "both"},
+		{[]inventory.Outcome{silent(inventory.Android), here(inventory.IOS, iPhone)}, "both"},
+		{[]inventory.Outcome{here(inventory.Android, phone), silent(inventory.IOS)}, "both"},
+		{[]inventory.Outcome{silent(inventory.Android), silent(inventory.IOS)}, "both"},
+		{[]inventory.Outcome{silent(inventory.Android), gone(inventory.IOS)}, phone},
+		{[]inventory.Outcome{gone(inventory.Android), gone(inventory.IOS)}, ""},
+		{[]inventory.Outcome{here(inventory.Android, phone), gone(inventory.IOS)}, phone},
+	}
+	_, server := newStubFarm(t)
+	var out strings.Builder
+	cfg := config(server, &out, len(looks))
+	held, taken, looked := map[string]bool{}, 0, 0
+	say := func() string {
+		if len(held) == 2 {
+			return "both"
+		}
+		for id := range held {
+			return id
+		}
+		return ""
+	}
+	cfg.HoldPhone = func(serial string) (func(), error) {
+		if held[serial] {
+			t.Errorf("%s is claimed twice", serial)
+		}
+		held[serial] = true
+		taken++
+		return func() { delete(held, serial) }, nil
+	}
+	cfg.Probes = func(context.Context) []inventory.Outcome {
+		if looked > 0 && looked <= len(looks) && say() != looks[looked-1].held {
+			t.Errorf("after look %d what is claimed is %q, want %q", looked, say(), looks[looked-1].held)
+		}
+		looked++
+		return looks[min(looked, len(looks))-1].answer
+	}
+	if err := connect.Run(context.Background(), cfg); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if looked < len(looks) || taken != 3 {
+		t.Errorf("the phones were looked at %d times and claimed %d times", looked, taken)
+	}
+	if len(held) != 0 {
+		t.Errorf("connect has ended and still holds %v", held)
+	}
+}

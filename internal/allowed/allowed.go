@@ -525,6 +525,20 @@ func inSession(method, path string, body []byte, farmURL string, own func(string
 	refused := func(what string) string {
 		return "the farm asked the Appium on this machine for " + what + " — so it was refused, and nothing was sent to Appium"
 	}
+	if older, ok := strings.CutPrefix(rest, "/appium/device/"); ok && theOlderRoutesToTheConsole[older] {
+		_, twice, ok := exactMembers(body)
+		if twice != "" {
+			return refused(twice)
+		}
+		var said map[string]any
+		if len(bytes.TrimSpace(body)) > 0 && (!ok || decodeNumbers(body, &said) != nil) {
+			return refused("appium/device/" + older + " with a body this agent cannot read")
+		}
+		if moreThanOneLine(said) {
+			return refused(consoleTakesOneLine("appium/device/" + older))
+		}
+		return ""
+	}
 	switch rest {
 	case "/appium/settings":
 		if strings.EqualFold(method, "POST") {
@@ -591,9 +605,7 @@ func inSession(method, path string, body []byte, farmURL string, own func(string
 			return refuse(fmt.Sprintf("mobile: %s, which %s", safe(name), what))
 		}
 		if throughTheEmulatorsConsole[command] && moreThanOneLine(args) {
-			return refused(fmt.Sprintf("mobile: %s with a line break or another control character in what it says, which "+
-				"Appium writes to the emulator's console on this computer as one line, so it would start a second console "+
-				"command", safe(name)))
+			return refused(consoleTakesOneLine("mobile: " + safe(name)))
 		}
 		if installs[command] {
 			for _, address := range buildsNamedIn(args) {
@@ -682,3 +694,9 @@ func buildsNamedIn(args []any) []string {
 
 // safe is a value the farm chose, folded to one line and cut, before it stands in a sentence a terminal prints.
 func safe(s string) string { return farm.SafeForTerminal(s, "") }
+
+// consoleTakesOneLine is why a request that says more than one line to an emulator's console is refused.
+func consoleTakesOneLine(what string) string {
+	return what + " with a line break or another control character in what it says, which Appium writes to the emulator's console on this computer as one " +
+		"line, so it would start a second console command"
+}

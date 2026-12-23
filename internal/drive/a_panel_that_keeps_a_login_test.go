@@ -37,7 +37,8 @@ A test of com.example.shop, 4 steps:
  11  Tap the Live button
 Left out: 9, a tap on a question of Android's own, which a test is not asked.
 Step 5 typed a secret, which is never saved: the test needs a saved login there.
-It checks nothing yet. Give save_test a text the screen should show.`)
+It checks nothing yet. Give save_test a text the screen should show.
+A check on a number may be found by a text near it, which is then saved with the check.`)
 		v.connected(t)
 		login := []any{map[string]any{"step": 5.0, "login": "Login.password"}}
 		for _, args := range []map[string]any{{}, {"to": 9.0}} {

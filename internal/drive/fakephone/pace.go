@@ -66,7 +66,7 @@ func kind(args []string) string {
 	}
 	line := strings.Join(args[min(3, len(args)):], " ")
 	for _, k := range []struct{ begins, kind string }{
-		{"screencap -p", "png"}, {"screencap 2>/dev/null | gzip", "photo"}, {"screencap ", "picture"}, {"rm -f ", "read"}, {"dumpsys window ", "windows"},
+		{"screencap -p", "png"}, {"screencap 2>/dev/null | gzip", "photo"}, {"screencap ", "picture"}, {"umask 077; rm -f ", "read"}, {"dumpsys window ", "windows"},
 		{"dumpsys power ", "awake"}, {"dumpsys SurfaceFlinger ", "lock"}, {"dumpsys input_method", "keyboard"}, {"wm size", "size"},
 		{"cmd package ", "apps"}, {"( input tap ", "tap"}, {"( input swipe ", "tap"}, {"( input keyevent ", "key"}, {"( i=0; ", "type"}, {"( am start ", "open"},
 	} {

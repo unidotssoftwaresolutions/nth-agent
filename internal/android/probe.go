@@ -2,6 +2,7 @@
 package android
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -66,6 +67,10 @@ func (p Probe) Outcome(ctx context.Context) inventory.Outcome {
 	offerable, unusable = p.emulatorsThisAccountRuns(offerable, unusable)
 	if p.OfferUncabled {
 		for _, d := range uncabled {
+			if d.State != "" {
+				unusable = append(unusable, inventory.NewUnusable(d.ID, d.State, remedyFor(d.State)))
+				continue
+			}
 			offerable = append(offerable, inventory.Offerable{ID: d.ID})
 		}
 		uncabled = nil
@@ -228,6 +233,13 @@ func parse(out string) ([]inventory.Offerable, []inventory.Unusable, []inventory
 			offerable = append(offerable, inventory.Offerable{ID: serial})
 			continue
 		}
+		// ONE ON THE NETWORK IS LEFT OUT WHATEVER ITS STATE, as one that is ready is: asleep or offline, it is no more this machine's to tell the farm of.
+		// Its name says so. A phone whose name does not is kept, because adb gives one that is not ready no usb: key on every system.
+		if valueOf(fields, "usb") == "" && onTheNetwork(serial) {
+			state = cmp.Or(state, "not ready")
+			uncabled = append(uncabled, inventory.LeftOut{ID: serial, How: howReached(serial) + ", and is " + state, State: state})
+			continue
+		}
 		unusable = append(unusable, inventory.NewUnusable(serial, state, remedyFor(state)))
 	}
 	return offerable, unusable, uncabled
@@ -255,6 +267,11 @@ func LocalEmulator(serial string) bool {
 		n = n*10 + int(r-'0')
 	}
 	return n >= 5554 && n <= 5682 && n%2 == 0
+}
+
+// onTheNetwork says whether adb's name for a transport is one it gives only to a phone it reaches over a network.
+func onTheNetwork(serial string) bool {
+	return strings.Contains(serial, ":") || strings.Contains(serial, "._adb-tls-connect._tcp") || strings.Contains(serial, "._adb._tcp")
 }
 
 // howReached says, from the serial adb gives it, how a transport with no usb: key is reached: adb names an emulator

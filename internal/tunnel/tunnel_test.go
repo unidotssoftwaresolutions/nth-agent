@@ -139,8 +139,9 @@ func TestARequestFrameRoundTripsExactly(t *testing.T) {
 	if saw["body"] != sessionBody {
 		t.Fatalf("the body must arrive byte-exact, got %q", saw["body"])
 	}
-	if saw["contentType"] != "application/json; charset=utf-8" {
-		t.Fatalf("Content-Type must cross (the one header the reference forwards), got %q", saw["contentType"])
+	// AMENDED (0.11.1): what the body is, the agent says itself. WAS: the frame's own Content-Type crossed, "application/json; charset=utf-8" here.
+	if saw["contentType"] != "application/json" {
+		t.Fatalf("a body is said to be the JSON it was judged as, got %q", saw["contentType"])
 	}
 
 	if response["id"] != "11111111-2222-3333-4444-555555555555" {

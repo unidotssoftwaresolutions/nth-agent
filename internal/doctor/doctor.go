@@ -16,6 +16,7 @@ package doctor
 import (
 	"context"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/appium"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/capture"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ios"
@@ -263,13 +264,10 @@ func RealEnv(appiumURL string, appiumStatus func(context.Context, string) error,
 	wdaProjectPath string, iosLocalPortStatus func(ctx context.Context, port uint16) wda.RunnerStatus) Env {
 	sdk := android.ThisMachine()
 	return Env{
-		LookPath: exec.LookPath,
-		System:   runtime.GOOS,
-		SDK:      &sdk,
-		Run: func(ctx context.Context, name string, args ...string) (string, error) {
-			out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
-			return string(out), err
-		},
+		LookPath:         exec.LookPath,
+		System:           runtime.GOOS,
+		SDK:              &sdk,
+		Run:              appium.Run,
 		DialTimeout:      net.DialTimeout,
 		AdbServer:        func() (string, string) { return android.ServerAddress(os.Getenv) },
 		AdbServerOwner:   netcap.OwnerOfListenerBehind,

@@ -20,6 +20,7 @@ import (
 //   - names (SensitiveNames): the same three lists, the same reading of a name, the same three reaches;
 //   - headers: the four always-sensitive names, the five fragments, and every name the rule holds;
 //   - the published credential shapes, JWT, Bearer and Basic, and a `"name": value` pair in any text;
+//   - a text inside a text, read to the same number of levels, and a pair's encoded value (levels.go);
 //   - query and form pairs, multipart parts, and a JSON body's fields — the JSON reader (jsonspans.go) reads what
 //     The runner's Utf8JsonReader reads (comments, trailing commas, several values in one body, a document cut short) and
 //     replaces only the masked spans, so a masked body keeps its own bytes and layout, as the runner's does;
@@ -329,7 +330,7 @@ func applyHeuristics(input string) string {
 
 var (
 	formShape         = regexp.MustCompile(`^[^` + netSpace + `=&]+=[^` + netSpace + `&]*(?:&[^` + netSpace + `=&]+=[^` + netSpace + `&]*)*&?[` + netSpace + `]*\z`)
-	multipartPart     = regexp.MustCompile(`(?i)(content-disposition:[ \t]*form-data[^\r\n]*?;[ \t]*name="([^"\r\n]*)"[^\r\n]*(?:\r?\n[^\r\n]+)*\r?\n\r?\n)([\s\S]*?)(\r?\n--)`)
+	multipartPart     = regexp.MustCompile(`(?i)(content-disposition[ \t]*:[ \t]*form-data([^\r\n]*)(?:\r?\n[^\r\n]+)*\r?\n\r?\n)([\s\S]*?)(\r?\n--)`)
 	jsonPairInText    = regexp.MustCompile(`"((?:[^"\\\r\n]|\\.){1,128})"[` + netSpace + `]*:[` + netSpace + `]*(?:"((?:[^"\\]|\\.)*)"|(-?\p{Nd}+(?:\.\p{Nd}+)?(?:[eE][+\-]?\p{Nd}+)?))`)
 	escapedPairInText = regexp.MustCompile(`\\"([^"\\\r\n]{1,128})\\"[` + netSpace + `]*:[` + netSpace + `]*\\"([^"\\]*)\\"`)
 )
@@ -371,21 +372,20 @@ func maskPairs(text string, whole bool) string {
 	return maskPairsAs(text, readAsText)
 }
 
-// maskPairsAs masks every held pair in text, its value read as reading says.
+// maskPairsAs masks every held pair in text, its value read as reading says, and then what the encoded value of any other pair holds.
 func maskPairsAs(text string, reading pairReading) string {
+	return maskPairsAt(text, reading, depthOf(text))
+}
+
+func maskPairsAt(text string, reading pairReading, d depth) string {
+	return maskEncodedValues(maskHeldPairs(text, reading), reading, d)
+}
+
+func maskHeldPairs(text string, reading pairReading) string {
 	if text == "" || !strings.Contains(text, "=") {
 		return text
 	}
-	query, fragment := len(text), len(text)
-	if reading == readAsAddress {
-		if i := strings.IndexByte(text, '#'); i >= 0 {
-			fragment = i
-		}
-		query = fragment // no query: the path runs to the fragment
-		if i := strings.IndexByte(text[:fragment], '?'); i >= 0 {
-			query = i
-		}
-	}
+	query, fragment := marks(text, reading)
 	var b strings.Builder
 	copied := 0
 	for at := 0; at < len(text); {
@@ -406,7 +406,7 @@ func maskPairsAs(text string, reading pairReading) string {
 			at++ // NOT past the value: a pair nested in it is read too
 			continue
 		}
-		from, to := heldValue(text, nameEnd+1, reading, query, fragment)
+		from, to := heldValue(text, nameEnd+1, reading, query, fragment, nil)
 		if to > from {
 			b.WriteString(text[copied:from])
 			b.WriteString(Mask)
@@ -456,11 +456,14 @@ func pairName(text string, start int) (int, bool) {
 	return at, false
 }
 
-// heldValue is the span a held name's value covers, read from the byte after its `=`.
-func heldValue(text string, start int, reading pairReading, query, fragment int) (int, int) {
+// heldValue is the span a name's value covers, read from the byte after its `=`. scan remembers the ends it finds, for whoever reads values inside values;
+// nil remembers nothing.
+func heldValue(text string, start int, reading pairReading, query, fragment int, scan *pairScan) (int, int) {
+	nextAnd := func(at int) int { return scan.end(0, at, func(at int) int { return indexFrom(text, at, "&") }) }
+	endOfRun := func(at int) int { return scan.end(1, at, func(at int) int { return runEnd(text, at) }) }
 	switch reading {
 	case readAsForm:
-		end := indexFrom(text, start, "&")
+		end := nextAnd(start)
 		if end == len(text) { // a body's trailing line end is not its last value's
 			end = start + len(strings.TrimRightFunc(text[start:end], isNetSpace))
 		}
@@ -468,11 +471,11 @@ func heldValue(text string, start int, reading pairReading, query, fragment int)
 	case readAsAddress:
 		switch {
 		case start <= query: // a path parameter
-			return start, min(indexFrom(text, start, ";/?#"), query)
+			return start, min(scan.end(2, start, func(at int) int { return indexFrom(text, at, ";/?#") }), query)
 		case start > fragment:
-			return start, indexFrom(text, start, "&")
+			return start, nextAnd(start)
 		default:
-			return start, min(indexFrom(text, start, "&"), fragment)
+			return start, min(nextAnd(start), fragment)
 		}
 	}
 	if start == len(text) {
@@ -483,16 +486,16 @@ func heldValue(text string, start int, reading pairReading, query, fragment int)
 		if close := strings.IndexByte(text[start+1:], c); close >= 0 {
 			return start + 1, start + 1 + close
 		}
-		return start + 1, runEnd(text, start+1)
+		return start + 1, endOfRun(start + 1)
 	case c == '\\' && start+1 < len(text) && (text[start+1] == '"' || text[start+1] == '\''):
 		if close := strings.Index(text[start+2:], text[start:start+2]); close >= 0 {
 			return start + 2, start + 2 + close
 		}
-		return start + 2, runEnd(text, start+2)
+		return start + 2, endOfRun(start + 2)
 	case c == '<' || c == '>':
-		return start, runEnd(text, start)
+		return start, endOfRun(start)
 	}
-	return start, wordEnd(text, start)
+	return start, scan.end(3, start, func(at int) int { return wordEnd(text, at) })
 }
 
 // runEnd is where a run of text ends: at white space, &, #, ; or the end.
@@ -573,7 +576,7 @@ func maskMultipart(text string) string {
 		return text
 	}
 	return replaceMatches(multipartPart, text, func(s string, m []int) string {
-		if nameSensitive(s[m[4]:m[5]]) {
+		if namesACredential(s[m[4]:m[5]]) {
 			return s[m[2]:m[3]] + Mask + s[m[8]:m[9]]
 		}
 		return s[m[0]:m[1]]
@@ -647,20 +650,6 @@ func maskBodyText(preview, mimeType string) string {
 		masked = maskMultipart(masked)
 	}
 	return maskText(masked)
-}
-
-// maskedWithin is HarRedactor.MaskedWithin: a string's own content masked — JSON inside it, or pairs — reporting
-// whether anything changed.
-func maskedWithin(value string) (string, bool) {
-	within := value
-	trimmed := strings.TrimLeftFunc(within, isNetSpace)
-	if trimmed != "" && (trimmed[0] == '{' || trimmed[0] == '[') {
-		within = maskJSONFields(within)
-	}
-	if strings.Contains(within, "=") {
-		within = maskPairsAs(within, readingOf(within))
-	}
-	return within, within != value
 }
 
 // ── small helpers ────────────────────────────────────────────────────────────────────────────────────────────

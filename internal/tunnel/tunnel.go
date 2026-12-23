@@ -930,8 +930,11 @@ func (t *Tunnel) clientFor(dest destination) *http.Client {
 	return t.local
 }
 
+// judgedAs is what every body this agent sends on is, in the words of the header: JSON, which is UTF-8 and has no other encoding (RFC 8259).
+const judgedAs = "application/json"
+
 // forward replays one request frame against the LOCAL Appium — the reference's ForwardToAppiumAsync,
-// behaviour for behaviour: target = AppiumURL + path; only Content-Type and X-Appium-Is-Sensitive cross; the
+// behaviour for behaviour: target = AppiumURL + path; of the frame's headers only X-Appium-Is-Sensitive crosses; the
 // response carries status, Content-Type and the body; any failure is a 502 text/plain naming itself.
 //
 // EVERY ANSWER TO A FRAME SENT TO THE HUB has the customer's access key replaced before it is relayed (
@@ -1058,8 +1061,10 @@ func (t *Tunnel) forward(ctx context.Context, frame requestFrame) (answer respon
 	if err != nil {
 		return errorResponse(frame.ID, "Relay forward error: "+err.Error())
 	}
-	if contentType, ok := frame.Headers["Content-Type"]; ok && body != nil {
-		request.Header.Set("Content-Type", contentType)
+	// WHAT A BODY IS, THIS AGENT SAYS ITSELF. It read the body as JSON to judge it, so whoever gets it is told to read it as JSON too, and as nothing else.
+	// WAS: the frame's own Content-Type.
+	if body != nil {
+		request.Header.Set("Content-Type", judgedAs)
 	}
 	// …and the one header that changes only what Appium writes in its own log, exactly as the frame carries it (sensitive.go).
 	if sensitive, ok := frame.Headers[appiumIsSensitive]; ok {

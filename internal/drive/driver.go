@@ -172,11 +172,17 @@ type Look struct {
 	// questions, or by what only a panel of the system's own is made of, never by its words. One that is told by its own app
 	// (teststeps.AsksPermission) leaves it false.
 	Question bool
+	// Asks says whether the app in front is the one the platform asks for permissions with; nil when the platform does not say, and then the app's name does.
+	Asks *bool
 	// Panel says that the question is such a panel, which is shown over the app after something was done in it, as one that offers to keep a
 	// password. The answer that ends it says so.
 	Panel bool
 	Tree  *screen.Tree
 	Why   error // why there is no Tree, when it was asked for and could not be read
+
+	// Over says which window came in front of which app while this look was made, in words that go on a sentence: a touch that was meant for the screen
+	// before it is not made. "" when none did.
+	Over string
 
 	Shown  string // a mark of the picture on the screen, the same for the same picture; "" when none was taken
 	Proof  string // the same, when equal marks prove equal screens

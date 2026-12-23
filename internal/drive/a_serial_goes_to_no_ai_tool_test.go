@@ -241,7 +241,7 @@ func TestAnAppsOwnLogIsPassedOnAsItIs(t *testing.T) {
 		p := fakephone.New()
 		said := "nth-running\n12-22 23:05:12.345 I/Shop( 1234): this is " + fakephone.Serial + "\n"
 		d, _ := deskOver(t, to("pidof", said, nil)(p.Answer), whereabouts("linux"), false)
-		works(t, d, "logs", map[string]any{"app": fakephone.Shop}, "Pixel 8, newest last:\n23:05:12 I/Shop: this is "+fakephone.Serial)
+		works(t, d, "logs", map[string]any{"app": fakephone.Shop}, "Pixel 8, newest last:\napp| 23:05:12 I/Shop: this is "+fakephone.Serial)
 	})
 }
 

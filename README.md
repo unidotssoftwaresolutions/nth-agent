@@ -78,13 +78,16 @@ It prints the line or the file for each tool. Add yours, then ask it: *"What is 
 have to restart your AI tool.
 
 - **To see what it did:** `npx nthcase-agent@latest mcp log`. The record stays on this computer.
-- **To let it look and not touch:** add `--read-only` after `mcp setup`.
+- **To let it look, and not tap or type:** add `--read-only` after `mcp setup`. On an iPhone or a simulator, starting it goes to the
+  Home Screen.
 - **It sees everything on the screen while it uses it,** names, messages and notifications too, and sends what it
-  reads to its own provider. We get nothing, unless you ask it to save a test. Password fields are painted over in the pictures, and left out of the text.
+  reads to its own provider. We get nothing, unless you ask it to save a test. While a password field shows dots, your AI tool cannot see what is in
+  it. If its letters are shown, it can.
 - **On a simulator, Apple's own log on your Mac keeps what is typed, passwords too.** Nothing can turn that off: use a test account.
 - **On a real iPhone**, Apple's own log on the iPhone may keep it: use a test account
   there too. The iPhone has to be unlocked and on its cable. Your AI tool never unlocks it, and tells you when the cable is out: connect
-  it again and go on. The helper app stays on the iPhone, stopped, when your AI tool lets it go.
+  it again and go on. The helper app stays on the iPhone, stopped, when your AI tool lets it go. If the cable is out just then, it
+  stops the next time you use it.
 - **To stop it,** close the AI tool. It also lets the phone go after five minutes without use.
 - **On a simulator, a small helper app is added the first time,** which takes about a minute, once. It is taken off when your AI
   tool lets the simulator go.
@@ -202,8 +205,8 @@ Developer Mode**, the **iOS signing identity**, the **iOS provisioning profile**
 project** and the **iOS WebDriverAgent port** — and last, one **live view** line per phone (*Watching a run on
 your phone*, below). Each is reported in one of six states. After them `--why` says whether network capture is on, which phones are set up for it, and when its
 certificate authority ends. One line says whether your AI tool can drive a phone here, and what to do if it cannot (*Use it
-from your AI tool*, above); it comes first when nothing shows that this computer is for test runs, and never counts against a run. `doctor` **installs nothing, changes nothing and starts nothing**: it reads facts that are
-already true and reports the ones it could not.
+from your AI tool*, above); it comes first when nothing shows that this computer is for test runs, and never counts against a run. `doctor` **installs nothing**: it reads facts that are already true and reports
+the ones it could not. It may start adb, and it remembers which phones you test.
 
 ```
 npx nthcase-agent@latest doctor --appium http://127.0.0.1:4723 \
@@ -337,7 +340,7 @@ running here is your own virtual device on your own desk, so it is offered like 
 it as an `Android emulator`, by its virtual device's name, once the system says your account holds its two ports. adb names it `emulator-5554` (its console port on this
 machine), and only an adb server on this machine's `127.0.0.1`, run by you, is ever asked. A phone that adb or the Apple
 device daemon reaches over Wi-Fi or the network (`adb connect`, wireless debugging, an iPhone shown on Wi-Fi) is left
-out: `connect` names each one once, with how it is reached, `devices` and `doctor` list them, and the farm is not
+out, also while it is asleep: `connect` names each one once, with how it is reached, `devices` and `doctor` list them, and the farm is not
 told about them at all. To offer them too, say so:
 
 ```
@@ -598,9 +601,9 @@ been answered for a connection of this agent's own.
 exits 0 when the phone passed its check, 1 when the check failed or could not run, and 2 when you stopped it or must
 name the phone; `capture disable` exits 1 when anything is left undone, and says what.
 
-nth-agent never signs or re-signs your apps, and never touches your signing certificates or keychain. When you turn on
-network capture, it makes one certificate authority of its own, on this machine, used only to stand in for the servers
-the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to trust it. The agent
+nth-agent never signs or re-signs your apps. `setup-ios` has your Xcode sign a helper app with your Apple team, and asks you
+first. When you turn on network capture, the agent makes one certificate authority of its own, on this machine, used only to
+stand in for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to trust it. The agent
 never sends its private key anywhere and keeps it out of backups (a backup made before that, or by a tool that ignores
 it, may still hold a copy); it lasts one year, and you can remove it any time (npx nthcase-agent@latest capture disable, then
 delete the certificate on the phone).
@@ -863,9 +866,9 @@ network capture — OFF until you turn it on here, set up each phone, and a scen
   a backup made before that, or by a tool that ignores it, may still hold a copy. The CA lasts one year. To turn it
   all off: npx nthcase-agent@latest capture disable, then remove the certificate on the phone (on a Samsung, in both places).
 
-  nth-agent never signs or re-signs your apps, and never touches your signing certificates or keychain. When you
-  turn on network capture, it makes one certificate authority of its own, on this machine, used only to stand in
-  for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to
+  nth-agent never signs or re-signs your apps. setup-ios has your Xcode sign a helper app with your Apple team, and
+  asks you first. When you turn on network capture, the agent makes one certificate authority of its own, on this
+  machine, used only to stand in for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to
   trust it. The agent never sends its private key anywhere and keeps it out of backups (a backup made before that,
   or by a tool that ignores it, may still hold a copy); it lasts one year, and you can remove it any time
   (npx nthcase-agent@latest capture disable, then delete the certificate on the phone).
@@ -879,7 +882,7 @@ npx nthcase-agent@latest mcp log       what the last AI tool did, a line each (-
 npx nthcase-agent@latest mcp unlink    unlink this computer from your NthCase workspace, which save_test linked it to
 npx nthcase-agent@latest mcp           what the AI tool starts by itself; you never type it
 
-  --read-only           look, and not touch: the tools that touch are not in the AI tool's list at all
+  --read-only           look, and not tap or type: the tools that touch are not in the AI tool's list at all
   --allow-app-changes   add install, uninstall and clear_data, for apps you installed; without it they are not in the list
   --device ID           only this phone, by the id devices shows (repeatable)
   --offer-uncabled-devices   phones reached over Wi-Fi or the network too
@@ -890,8 +893,8 @@ npx nthcase-agent@latest mcp           what the AI tool starts by itself; you ne
 no link opener and no way to a setting but the phone's own screens.
 
 **An Android phone is known to the AI tool by an id of ours**, `android-` and eight
-letters or digits. Its serial number is never given to an AI tool. Only a line your app itself wrote to its log is passed on by `logs`
-as it is. After `--device` you can write the serial that the `devices` command shows you, or that id; what you set up before goes on to
+letters or digits. Its serial number is never given to an AI tool. Only a line your app itself wrote to its log is passed on by `logs`,
+with `app|` before it. After `--device` you can write the serial that the `devices` command shows you, or that id; what you set up before goes on to
 work. An emulator keeps its own name, such as `emulator-5554`.
 
 **On an iOS simulator** the tools are the same. `devices` takes `platform: ios`
@@ -922,8 +925,9 @@ an NthCase account. The first time, the answer gives a link and a short code: op
 Connect, and ask again.
 
 - **What is sent:** the test's name, the app's package name or bundle id, the steps `test_steps` shows with the text that was typed, and the checks
-  you asked for. A check on a number is sent with the id or the place of the element that shows it. No picture, nothing else that was on
-  the screen, nothing about your phone. A password typed as a secret is never sent: the test uses a login saved in your workspace.
+  you asked for. With each step, and with a check on a number, goes how to find that button or field again: its id, its name, a short text
+  near it, or its place. When that is a text the step does not show you, `test_steps` says so before you save. No picture, nothing else
+  that was on the screen, nothing about your phone. A password typed as a secret is never sent: the test uses a login saved in your workspace.
 - **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
 - **A test saved from a simulator** runs on NthCase's own build of the app, not on
   the one on your Mac. If the app in NthCase has none yet, upload the `.app` folder Xcode built, zipped. The answer says so once,
@@ -947,7 +951,7 @@ that types it: use a test account, or type it on the phone yourself. On a simula
 typed, passwords too. On a real iPhone, Apple's own log on the iPhone may keep it. A phone locked behind its code is never unlocked.
 
 **The record** is in the folder `mcp-sessions` of the agent's state folder: one file a session, readable by your account
-alone, 5 MB each at most, the newest 20, for 30 days. It holds what was touched, on which screen, and what you were told; what
+alone, 5 MB each at most, the newest 20. Those older than 30 days are deleted when the next session begins. It holds what was touched, on which screen, and what you were told; what
 was typed into a plain field is in it, a secret is not.
 
 **On Android, plain adb has limits.** Only the characters of an English keyboard can be typed: Android's own command for typing does
@@ -955,7 +959,8 @@ not cover the others, and nothing is installed on the phone to get round it. A s
 tool then uses the picture. What is inside a web page is seen as far as Android itself describes it.
 
 It speaks the Model Context Protocol over standard input and output, revision 2026-07-28, and the earlier ones back to
-2024-11-05. It opens no port.
+2024-11-05. On Android it opens no port. For an iPhone or a simulator it uses one on this Mac's own address, which the network
+cannot reach.
 
 ### Exit codes of `devices`
 
@@ -981,7 +986,13 @@ different package.
 one it fetched earlier, or one installed with `npm i -g` — however old it is. With `@latest` after the name, as every
 command on this page has it, `npx` asks the registry for the newest release each time. **Pin it when you care which
 build runs:** `npx nthcase-agent@X.Y.Z …` runs exactly that release, every time, on every machine, until you
-change the pin.
+change the pin. **Your AI tool starts the newest release each time,** because its line has `@latest` too. To choose the release
+yourself, write `nthcase-agent@X.Y.Z` in that line.
+
+**In a project you do not trust, install the agent for good.** `npx` reads the settings and the packages of the folder it is started
+in, so there it can start something else. If you open such projects with your AI tool, run `npm install -g nthcase-agent` in your home
+folder, and in the line `mcp setup` prints give your AI tool the command `nth-agent mcp` in place of `npx -y nthcase-agent@latest mcp`. It
+then runs the release you installed, until you install a newer one.
 
 **`--version` prints the release you are running**, and the npm package and the binary always agree: the publish
 workflow stamps the package from the release tag, runs the binary it is about to publish, and refuses to publish
@@ -993,10 +1004,9 @@ that picks it, and nothing else.
 **What you get if your machine is not one of the five targets** — `darwin-arm64`, `darwin-x64`, `linux-x64`,
 `linux-arm64`, `win32-x64` — is a sentence saying so and naming what is built, not a broken install.
 
-⚠️ **npm verifies what it downloads and there is no separate checksum step for you to run.** Every tarball the
-registry serves carries an integrity hash that npm checks before it unpacks anything; a corrupted or substituted
-download fails there. There is nothing further to verify by hand, and a checksum run against an npm install is
-checking a box npm has already ticked.
+⚠️ **npm checks what it downloads.** Every package has an integrity hash in the registry, and npm compares the two before it
+unpacks anything, so a damaged download fails there. The hash comes from the same registry as the package: it shows that
+you got what the registry has, not who put it there.
 
 ⚠️ **There is no self-update — the agent never replaces itself — and that is still a decision.** It has no
 update code path: nothing it
@@ -1005,7 +1015,7 @@ fetches a newer version" — `npx` does, when you type a command that asks for o
 
 - a **self-updating binary** rewrites itself *unasked*, on its own schedule, and has to be told where to fetch
   from — and whoever can answer that owns every device that machine drives;
-- **`npx`** fetches *when you type the command*, from a registry you can inspect, list and audit, and `@X.Y.Z`
+- **`npx`** fetches *when you type the command*, or when your AI tool starts its line, from a registry you can inspect, list and audit, and `@X.Y.Z`
   pins it. The fleet does not move underneath somebody debugging it unless somebody ran something.
 
 ## Third-party notices

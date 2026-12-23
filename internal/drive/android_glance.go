@@ -47,7 +47,7 @@ const (
 )
 
 // statusBar is the bar's size, as Android 12 and 13, and later ones, write it.
-const statusBar = `type=(ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[([0-9]+),([0-9]+)\].* visible=true`
+const statusBar = `(?m)^\s*InsetsSource .*?\btype=(ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[([0-9]+),([0-9]+)\].* visible=true`
 
 // askPicture takes the screen's picture and prints its width, height, pixel format and colours, then the md5 of every pixel after the first
 // skip bytes of them, which are the status bar's. It says whether uiautomator had begun to write the elements by then, and the time.
@@ -60,7 +60,9 @@ func askPicture(skip int) string {
 const askClock = `echo "nth-clock $EPOCHREALTIME"`
 
 // askElements reads the elements. The file is there from the moment uiautomator begins to write it until after the clock is printed.
-const askElements = "rm -f " + screenFile + "; uiautomator dump " + screenFile + " 2>&1; " + askClock + "; cat " + screenFile + " 2>/dev/null; echo; rm -f " + screenFile
+//
+// ITS OWNER ALONE MAY READ IT meanwhile: what is on the screen is not another program's on the phone to read.
+const askElements = "umask 077; rm -f " + screenFile + "; uiautomator dump " + screenFile + " 2>&1; " + askClock + "; cat " + screenFile + " 2>/dev/null; echo; rm -f " + screenFile
 
 var (
 	didLine     = regexp.MustCompile(`(?m)^nth-did (\d+)\r?$`)
@@ -69,7 +71,7 @@ var (
 	pictureSum  = regexp.MustCompile(`(?m)^([0-9a-f]{32})\b`)
 	statusLine  = regexp.MustCompile(statusBar)
 	displayLine = regexp.MustCompile(`(?m)^Display \S+ \(`)
-	focusWhole  = regexp.MustCompile(`mCurrentFocus=[^\r\n]*`)
+	focusWhole  = regexp.MustCompile(`(?m)^\s*mCurrentFocus=[^\r\n]*`)
 )
 
 // sumOfNothing is the md5 of no bytes at all: a phone whose picture did not come through, which would be the same every time.
@@ -86,8 +88,8 @@ func clockIn(out string) int64 {
 }
 
 // barBytes is the bytes of the picture the status bar takes: 0 when there is none, -1 for a bar larger than one can be.
-func barBytes(facts string, s screen.Scale) (skip int) {
-	if m := statusLine.FindStringSubmatch(facts); m != nil {
+func barBytes(windows string, s screen.Scale) (skip int) {
+	if m := statusLine.FindStringSubmatch(windows); m != nil {
 		w, _ := strconv.Atoi(m[2])
 		h, _ := strconv.Atoi(m[3])
 		skip = w * h * 4
@@ -133,10 +135,10 @@ var flagName = regexp.MustCompile(`^[A-Z][A-Z0-9_]+$`)
 
 // photographable says whether a picture shows all that is on the screen: one display, every window's flags readable, and none that is
 // seen asking to be kept out of pictures.
-func photographable(facts string) bool {
+func photographable(f facts) bool {
 	read, hidden, secure, seen := false, false, false, true
 	end := func() { hidden = hidden || (secure && seen); secure, seen = false, true }
-	for _, line := range strings.Split(facts, "\n") {
+	for _, line := range strings.Split(f.windows, "\n") {
 		line = strings.TrimSpace(line)
 		switch flags, isFlags := strings.CutPrefix(line, "fl="); {
 		case strings.HasPrefix(line, "Window #"):
@@ -152,7 +154,7 @@ func photographable(facts string) bool {
 		}
 	}
 	end()
-	return read && !hidden && len(displayLine.FindAllString(facts, -1)) == 1
+	return read && !hidden && len(displayLine.FindAllString(f.displays, -1)) == 1
 }
 
 // ── THE QUESTIONS ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -225,7 +227,7 @@ func refusedIn(said string, bad bool) string {
 }
 
 // facts is what a look says besides the elements.
-func (e eye) facts(ctx context.Context) (string, error) {
+func (e eye) facts(ctx context.Context) (facts, error) {
 	lines := []string{askWindows, askAwake, askLock}
 	said, failed := make([]string, len(lines)), make([]error, len(lines))
 	var all sync.WaitGroup
@@ -238,16 +240,17 @@ func (e eye) facts(ctx context.Context) (string, error) {
 	}
 	all.Wait()
 	if err := errors.Join(failed...); err != nil {
-		return "", firstNonNil(failed...)
+		return facts{}, firstNonNil(failed...)
 	}
-	if !turnedLine.MatchString(said[0]) { // a phone that does not say how large its screen is among its windows
-		size, err := e.says(ctx, "facts", askSize, "")
-		if err != nil {
-			return "", err
+	f := facts{windows: said[0], awake: said[1]}
+	f.displays, f.trust = lockApart(said[2])
+	if len(f.turnedSizes()) != 1 { // a phone that does not say how large its screen is among its windows, or says it of several displays
+		var err error
+		if f.size, err = e.says(ctx, "facts", askSize, ""); err != nil {
+			return facts{}, err
 		}
-		said[0] += size
 	}
-	return strings.Join(said, "\n"), nil
+	return f, nil
 }
 
 // shot is one picture's sum.
@@ -344,9 +347,10 @@ func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
 	}()
 
 	var before []shot
-	skip := -1
-	if first, err := e.facts(ctx); err == nil {
-		skip = barBytes(first, scaleIn(first))
+	skip, focus := -1, ""
+	if f, err := e.facts(ctx); err == nil {
+		first := parseFacts(f, e.now())
+		skip, focus = first.bar, first.focus
 	}
 	var dump answer
 	if skip < 0 {
@@ -380,10 +384,14 @@ func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
 	}
 	early = early[max(0, len(early)-2):]
 
-	facts := make(chan answer, 1)
+	type fact struct {
+		out facts
+		err error
+	}
+	after := make(chan fact, 1)
 	go func() {
 		out, err := e.facts(ctx)
-		facts <- answer{out, err}
+		after <- fact{out, err}
 	}()
 	all := before
 	proven, last := false, ""
@@ -416,12 +424,13 @@ func (e eye) read(ctx context.Context, tries int, take camera) (*look, error) {
 		}
 		cut()
 	}
-	said := <-facts
+	said := <-after
 	if said.err != nil {
 		return nil, said.err
 	}
 	l := parseLook(dump.out, said.out, e.now())
 	l.blinks = focusedField(l.tree) != nil
+	l.came = focus != "" && focus != l.focus
 	l.see(last, said.out)
 	if l.photo, l.photoSum = img, photoSum; !proven {
 		l.pic = ""
@@ -456,7 +465,15 @@ func (p *droid) look(ctx context.Context, o doing, take camera) (l *look, did bo
 	if p.restless {
 		tries = 0
 	}
-	if l, err = e.read(ctx, tries, take); err != nil {
+	if l, err = e.read(ctx, tries, take); err == nil && p.knows(l).apart() {
+		// ANOTHER WINDOW CAME UP WHILE THE SCREEN WAS READ: it is read once more, and no more than that. What is still apart then is said and never
+		// touched (Look.Over).
+		under := l.app
+		if l, err = e.read(ctx, tries, take); err == nil {
+			p.knows(l).under = under
+		}
+	}
+	if err != nil {
 		return nil, did, err
 	}
 	p.remember(l)
@@ -474,7 +491,7 @@ func (p *droid) glance(ctx context.Context, elements bool, take camera) (*look, 
 			tries = blinkTries
 		}
 	}
-	var said string
+	var said facts
 	var err error
 	skip := p.skip()
 	asked := make(chan struct{})
@@ -483,7 +500,7 @@ func (p *droid) glance(ctx context.Context, elements bool, take camera) (*look, 
 		if ask(); err != nil {
 			return nil, err
 		}
-		skip = barBytes(said, scaleIn(said))
+		skip = parseFacts(said, p.on.Now()).bar
 	} else {
 		go ask()
 	}
@@ -533,7 +550,7 @@ func (p *droid) see(ctx context.Context, need Need) (*look, error) {
 	if need == NeedsPicture {
 		take = p.camera()
 	}
-	if fresh := p.catchUp(ctx, elements && p.seen == nil); fresh != nil && (take == nil || p.seen == nil) {
+	if fresh := p.catchUp(ctx, elements && p.seen == nil); fresh != nil && !fresh.apart() && (take == nil || p.seen == nil) {
 		return fresh, nil // read while this call waited for it
 	}
 	if !elements || p.seen != nil {
@@ -624,9 +641,15 @@ func (l *look) inTheWay() bool {
 
 // ── WHAT IS KEPT OF A PHONE BETWEEN TWO CALLS ────────────────────────────────────────────────────────────────────────
 
+// knows marks a look whose window and elements name the same two apps as the reading before it did.
+func (p *droid) knows(l *look) *look {
+	l.settled = l.twoApps() != "" && l.twoApps() == p.two
+	return l
+}
+
 // remember keeps a reading its picture proves, and forgets the one before it.
 func (p *droid) remember(l *look) {
-	p.seen, p.restless = nil, l.moving
+	p.seen, p.restless, p.two = nil, l.moving, l.twoApps()
 	if l.tree != nil && l.pic != "" {
 		p.seen = l
 	}
@@ -634,11 +657,11 @@ func (p *droid) remember(l *look) {
 }
 
 // see takes a picture for the screen's, and as proof of it when all that is on the screen is on the picture.
-func (l *look) see(sum, facts string) {
+func (l *look) see(sum string, f facts) {
 	if sum == "" || !ofSize(sum, l.scale) {
 		return
 	}
-	if l.shown, l.provable = sum, photographable(facts); l.provable && skipOf(sum) == l.bar {
+	if l.shown, l.provable = sum, photographable(f); l.provable && skipOf(sum) == l.bar {
 		l.pic = sum
 	}
 }
@@ -648,6 +671,7 @@ func (p *droid) recognise(l *look) {
 	p.bar = l.bar + 1
 	if s := p.seen; s != nil && l.pic != "" && l.pic == s.pic && l.focus == s.focus && l.scale == s.scale {
 		l.tree, l.app, l.activity = s.tree, s.app, s.activity
+		p.knows(l)
 	}
 }
 
@@ -713,7 +737,7 @@ func (p *droid) catchUp(ctx context.Context, wait bool) (fresh *look) {
 	p.ahead = nil
 	keep(ctx, a.took)
 	if a.look != nil {
-		p.remember(a.look)
+		p.remember(p.knows(a.look))
 	}
 	if waited {
 		return a.look

@@ -156,7 +156,7 @@ func (t *Tree) Fingerprint() string {
 	return b.String()
 }
 
-// New is the names on l that were not on before, in the order they stand, at most most of them.
+// New is the names on l that were not on before, each in its quotation marks, in the order they stand, at most most of them.
 func (l *List) New(before *List, most int) []string {
 	had := map[string]int{}
 	for _, item := range before.Items {
@@ -179,7 +179,7 @@ func (l *List) New(before *List, most int) []string {
 		if len(names) == most {
 			break
 		}
-		names = append(names, clip(item.Name, 60))
+		names = append(names, Quoted(item.Name, 60))
 	}
 	return names
 }

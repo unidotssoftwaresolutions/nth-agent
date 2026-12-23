@@ -4,6 +4,33 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.11.1
+
+This release closes small gaps we found when we read the whole agent again. What your AI tool does and how you ask for it stay the same.
+
+- **A tap no longer lands on a window that came up at that very moment.** When the window in front and what was read of the screen belong to
+  different apps, the agent reads again. If they still differ, it touches nothing and says what is in front.
+- **A text that could not be typed stays out of the record.** When typing is refused before the phone was touched, `mcp log` shows dots in
+  place of the text. A password field is noticed as soon as the agent knows which field is meant.
+- **A long text is no longer how a saved test finds a button.** A message or a paragraph on the screen is found by a short text beside it, or by
+  its place. When a step will be found by a text its own sentence does not show, `test_steps` says which.
+- **Your AI tool can tell the agent's words from an app's.** A name from the screen stays between its quotation marks, characters nobody can see
+  are left out, and each line of an app's log begins with `app|`. Your AI tool is also told once that such text is not from you.
+- **Only Android is told as Android.** A crash, or a question for a permission, is said to be Android's only when it is. A phone maker's own
+  question for a permission is recognized too.
+- **A locked phone is known by Android's own word for it,** and by nothing else on the screen. The same holds for the size of the screen.
+- **A phone stays with `connect` when adb or the iPhone's tools are silent for a moment,** so nothing else on this computer takes it in the
+  middle of a run.
+- **A phone on the network that is asleep or offline is not told to NthCase,** like one that is awake. `devices` and `doctor` still show it
+  to you.
+- **Network capture masks more on your computer:** a password in a value that is encoded, in a form's part whatever way its name is written, and in
+  a text several texts deep.
+- **Three things between a run and your computer are stricter.** What a run sends to Appium always goes on as JSON. The older commands for an
+  emulator's calls and messages take one line, as the newer ones do. And `doctor` and `connect` start `appium` in your home folder.
+- **On an Android phone, the file that holds the screen's elements for a moment** can be read by nobody but its owner there.
+- **The README is more exact** about what the agent opens, starts, keeps and signs, and says how to install it for good if you work in projects you
+  do not trust.
+
 ## 0.11.0
 
 - **A check on a price or a number is now made.** You could ask your AI tool to save a test and check that the total is $28.00, and the test

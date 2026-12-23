@@ -44,6 +44,8 @@ type Address struct {
 	// self is the place of the one the address counted, which is the element's title when it takes its address from inside it.
 	like func(int) bool
 	self int
+	// wordy: its own words are too long to be its address.
+	wordy bool
 }
 
 // counts is how many elements carry each value.
@@ -75,10 +77,7 @@ func (t *Tree) handle(n *Node, c counts) string {
 		}
 		return t.appleMint(n).Selector
 	}
-	desc, id, text := n.Desc, n.ResourceID, n.Text
-	if blank(desc) {
-		desc = ""
-	}
+	desc, id, text := short(n.Desc), n.ResourceID, short(n.Text)
 	if blank(id) {
 		id = ""
 	}
@@ -99,6 +98,9 @@ func (t *Tree) handle(n *Node, c counts) string {
 	case text != "":
 		return "text=" + text
 	}
+	if t.wordy(n) {
+		return t.byClass(n)
+	}
 	// Two fields with no handle of their own are each the field of that class, by its place among them.
 	if n.Editable() && !n.Password {
 		if _, of := t.among(n, func(o *Node) bool { return o.Class == n.Class }); of > 1 {
@@ -109,7 +111,32 @@ func (t *Tree) handle(n *Node, c counts) string {
 }
 
 // lentLong is the longest name a control takes from inside it: a paragraph is not a name.
+//
+// AN ELEMENT'S OWN TEXT IS ITS ADDRESS UP TO THE SAME BOUND, and so is its description. WAS: whatever its length, so that a step on a message
+// carried the whole message, of which the step's sentence shows the beginning. A longer one is found by a text near it, else by its place
+// (ofWordy).
 const lentLong = 64
+
+// short is a text of the screen as an address may hold it, "" for one that says nothing or is longer than a name.
+func short(text string) string {
+	if blank(text) || len(text) > lentLong {
+		return ""
+	}
+	return text
+}
+
+// wordy says whether n has words of its own and none short enough to be its address. An id, which is a programmer's, is another matter.
+func (t *Tree) wordy(n *Node) bool {
+	if t.IsApple() {
+		a := t.apple[n.raw]
+		return a.byName() == "" && a.byLabel() == "" && a.byPlaceholder() == "" && (!blank(a.name) || !blank(a.label) || (a.is(fieldKinds) && !blank(a.placeholder)))
+	}
+	text := n.Text
+	if n.Changes() {
+		text = ""
+	}
+	return blank(n.ResourceID) && short(n.Desc) == "" && short(text) == "" && (!blank(n.Desc) || !blank(text))
+}
 
 // title is the element that names n: n itself, or the first one inside it that says something, however deep. A control inside n, such as
 // the switch at the end of a row, has a name of its own and does not lend it. nil when nothing names n, or when n holds so many words that
@@ -157,16 +184,13 @@ func (t *Tree) lent(n *Node, c counts) (a Address, ok bool) {
 	if in == nil || in == n || in.Box.Empty() || !n.Box.Encloses(in.Box) {
 		return Address{}, false
 	}
-	desc, text := in.Desc, in.Text
-	if blank(desc) || len(desc) > lentLong {
-		desc = ""
-	}
-	if blank(text) || len(text) > lentLong || in.Changes() {
+	desc, text := short(in.Desc), short(in.Text)
+	if in.Changes() {
 		text = ""
 	}
 	switch {
 	case t.IsApple():
-		if a = t.appleMint(in); a.Selector == "" || !t.appleHandle(in) {
+		if a = t.appleMint(in); a.Selector == "" || !t.appleHandle(in) || t.wordy(in) {
 			return Address{}, false
 		}
 	case desc != "" && (c.desc[desc] == 1 || text == "" || c.text[text] > 1):
@@ -240,7 +264,10 @@ func (t *Tree) mint(n *Node, c counts) Address {
 	}
 	switch attr, value, _ := strings.Cut(t.handle(n, c), "="); attr {
 	case "":
-	case "uiautomator": // a field by its class and its place, which handle gives only when others are of its class too
+	case "uiautomator": // a field by its class and its place, which handle gives only when others are of its class too, or one whose words are too long
+		if t.wordy(n) {
+			return t.ofWordy(n, t.ofClass(n, Address{Selector: attr + "=" + value, Node: n}))
+		}
 		return t.ofClass(n, Address{Selector: attr + "=" + value, Unique: true, Node: n})
 	default:
 		return t.placed(n, attr, value)
@@ -253,6 +280,13 @@ func (t *Tree) mint(n *Node, c counts) Address {
 		return t.ofClass(n, Address{Selector: t.byClass(n), Unique: of == 1, Node: n})
 	}
 	return Address{Node: n}
+}
+
+// ofWordy is a, the address by its kind and its place of an element whose own words are too long to be one. IT IS NEVER CALLED UNIQUE, even while no
+// other is of its kind here: nothing in the address says which one is meant (anchored looks for a text near it that does).
+func (t *Tree) ofWordy(n *Node, a Address) Address {
+	a.Unique, a.wordy = false, true
+	return a
 }
 
 // ofClass is a, an address by n's class and its place among that class.
@@ -398,7 +432,7 @@ func (n *Node) OwnName() string {
 // Called is what a person would call n: its own name, or its title's. "" when nothing names it.
 func (n *Node) Called() string {
 	if in := n.title(); in != nil {
-		return clip(oneLine(in.OwnName()), calledLong)
+		return clip(Readable(in.OwnName()), calledLong)
 	}
 	return ""
 }

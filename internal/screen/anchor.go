@@ -28,15 +28,20 @@ import (
 
 // anchored is a, found by the text around it when its address counts its place among others.
 func (t *Tree) anchored(a Address) Address {
-	if a.Selector == "" || a.alike < 2 || a.Node == nil || a.like == nil {
+	if a.Selector == "" || (a.alike < 2 && !a.wordy) || a.Node == nil || a.like == nil {
 		return a
 	}
 	var found Address
 	ok := false
-	if t.IsApple() {
+	if a.wordy && a.alike < 2 { // the only one of its kind here, which says nothing of another screen
+		found, ok = t.beside(a.Node, tellsShortly, tellsShortly)
+	} else if t.IsApple() {
 		found, ok = t.appleAnchored(a.Node, a.like, a.self)
 	} else {
 		found, ok = t.androidAnchored(a.Node, a.like, a.self)
+	}
+	if !ok && a.wordy && a.alike > 1 { // among several of its kind, step by step from the text beside it, as a check's element is found
+		found, ok = t.beside(a.Node, tellsShortly, tellsShortly)
 	}
 	if !ok {
 		a.ByPlace = true
@@ -44,6 +49,9 @@ func (t *Tree) anchored(a Address) Address {
 	}
 	return found
 }
+
+// tellsShortly says whether a text can stand in an address.
+func tellsShortly(text string) bool { return short(text) != "" }
 
 // xpathLiteral is a value as an XPath writes it: between double quotes, else single ones. Not ok when it holds both.
 func xpathLiteral(v string) (string, bool) {
@@ -84,10 +92,10 @@ func (t *Tree) appleAnchored(n *Node, like func(int) bool, self int) (Address, b
 	own := raw[target]
 	var steps []func(appled) bool
 	var written []string
-	if lit, ok := xpathLiteral(own.name); ok && own.name != "" {
+	if lit, ok := xpathLiteral(own.name); ok && own.byName() != "" {
 		steps, written = append(steps, func(o appled) bool { return o.name == own.name }), append(written, "*[@name="+lit+"]")
 	}
-	if lit, ok := xpathLiteral(own.label); ok && own.label != "" {
+	if lit, ok := xpathLiteral(own.label); ok && own.byLabel() != "" {
 		steps = append(steps, func(o appled) bool { return o.kind == own.kind && o.label == own.label })
 		written = append(written, own.kind+"[@label="+lit+"]")
 	}
@@ -158,13 +166,13 @@ func (t *Tree) androidAnchored(n *Node, like func(int) bool, self int) (Address,
 	c := t.count()
 	type handle struct{ attr, method, value string }
 	var owns []handle
-	if !blank(n.Desc) {
+	if short(n.Desc) != "" {
 		owns = append(owns, handle{"content-desc", "description", n.Desc})
 	}
 	if !blank(n.ResourceID) {
 		owns = append(owns, handle{"resource-id", "resourceId", n.ResourceID})
 	}
-	if !blank(n.Text) && !n.Changes() {
+	if short(n.Text) != "" && !n.Changes() {
 		owns = append(owns, handle{"text", "text", n.Text})
 	}
 	if n.Class != "" {

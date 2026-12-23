@@ -1,6 +1,6 @@
 package tunnel
 
-// appiumIsSensitive is THE ONE HEADER OF A FRAME'S THIS AGENT PASSES ON BESIDE Content-Type (THE_HEADER_THAT_REACHES_APPIUM).
+// appiumIsSensitive is THE ONE HEADER OF A FRAME'S THIS AGENT PASSES ON (THE_HEADER_THAT_REACHES_APPIUM). What a body is, it says itself (judgedAs).
 //
 // WHAT IT DOES. The platform sets X-Appium-Is-Sensitive on each request that carries a value typed into the app under test — a
 // saved login, a person's recorded text, the model's text — and the farm carries it in the frame's headers. Appium (base driver

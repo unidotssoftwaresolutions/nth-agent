@@ -48,10 +48,12 @@ type droid struct {
 	serial string
 
 	seen     *look             // the last reading a picture proves
+	two      string            // the window and the elements' app of the last reading, when they named two apps
 	restless bool              // the last reading had none: something on the screen moves all the time
 	bar      int               // one more than the bytes of its status bar, 0 while they are not known
 	ahead    *ahead            // a reading under way
 	opens    map[string]string // what each app's icon opens, once asked
+	came     map[string]bool   // whether an app came with the phone, once asked
 }
 
 // The shapes of the words that go into a command line on the phone: an app's package name, and one of its screens.
@@ -231,8 +233,9 @@ func (l *look) told() *Look {
 	if l == nil {
 		return nil
 	}
+	asks := l.asks
 	return &Look{At: l.at, Off: l.off, Locked: l.locked, Scale: l.scale, App: l.app, Activity: l.activity, Owner: l.owner, Tree: l.tree, Why: l.why,
-		Question: keepsLogin(l.tree), Panel: keepsLogin(l.tree), Shown: l.shown, Proof: l.pic, Moving: l.moving, Own: l}
+		Question: keepsLogin(l.tree), Panel: keepsLogin(l.tree), Shown: l.shown, Proof: l.pic, Moving: l.moving, Over: l.over(), Asks: &asks, Own: l}
 }
 
 // lookIn is the look a Look was made of.
@@ -246,16 +249,37 @@ func lookIn(l *Look) *look {
 
 func (p *droid) Glimpse(ctx context.Context) (*Look, error) {
 	out, err := p.shell(ctx, "", "wm size; dumpsys power | grep mWakefulness=; echo nth-trust; dumpsys trust | grep 'current):'; echo nth-screen")
-	return parseFacts(out, p.on.Now()).told(), err
+	before, trust := lockApart(out)
+	return parseFacts(facts{size: before, awake: before, trust: trust}, p.on.Now()).told(), err
 }
 
 func (p *droid) See(ctx context.Context, need Need) (*Look, error) {
 	if need == NeedsAnew {
 		l, _, err := p.look(ctx, doing{}, nil)
-		return l.told(), err
+		return p.tells(ctx, l), err
 	}
 	l, err := p.see(ctx, need)
-	return l.told(), err
+	return p.tells(ctx, l), err
+}
+
+// tells is told, once it is known whether the app in front is the one that asks for permissions. IT IS PART OF ANDROID, so it came with the phone: an app
+// the person installed is never it, whatever that calls itself or its screens. So no list of makers is needed. The phone is asked which apps the
+// person installed once for each app that may be it, and one that does not say is taken at its word: a real question is never left untold.
+func (p *droid) tells(ctx context.Context, l *look) *Look {
+	if l != nil && l.mayAsk() {
+		came, known := p.came[l.app]
+		if !known {
+			_, installed, err := p.appsOn(ctx)
+			if came = !installed[l.app]; err == nil {
+				if p.came == nil {
+					p.came = map[string]bool{}
+				}
+				p.came[l.app] = came
+			}
+		}
+		l.asks = came
+	}
+	return l.told()
 }
 
 func (p *droid) Do(ctx context.Context, before *Look, act Act, elements bool) (*Look, bool, error) {
@@ -268,7 +292,7 @@ func (p *droid) Do(ctx context.Context, before *Look, act Act, elements bool) (*
 		was = &look{} // nothing is known of the screen before, so it is read afterwards
 	}
 	l, did, err := p.carry(ctx, was, o, elements)
-	return l.told(), did, err
+	return p.tells(ctx, l), did, err
 }
 
 func (p *droid) Picture(ctx context.Context, shown *Look, again bool) (image.Image, bool, error) {
@@ -295,7 +319,12 @@ func (p *droid) Picture(ctx context.Context, shown *Look, again bool) (image.Ima
 	return img, l.pic != "" && sum == l.pic, nil
 }
 
-func (p *droid) InFront(l *Look) (what, title string) { return inFront(l.Tree, l.App) }
+func (p *droid) InFront(l *Look) (what, title string) {
+	if what, title = inFront(l.Tree, l.App); what == "" && l.Asks != nil && *l.Asks {
+		return "Android is asking for a permission", titleOf(l.Tree, l.App)
+	}
+	return what, title
+}
 
 func (p *droid) KeyboardOpen(ctx context.Context) bool {
 	out, _ := p.shell(ctx, "", "dumpsys input_method | grep mInputShown=")
@@ -373,7 +402,7 @@ func (p *droid) HasIcon(ctx context.Context, app string) (bool, error) {
 	return p.opens[app] != "", nil
 }
 
-func (p *droid) AppsChanged() { p.opens = nil }
+func (p *droid) AppsChanged() { p.opens, p.came = nil, nil }
 
 func (p *droid) Install(ctx context.Context, path string) error {
 	out, err := p.on.Ask(ctx, android.Question{Args: []string{"-s", p.serial, "install", "-r", path}})

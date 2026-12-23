@@ -194,7 +194,7 @@ func TestAValueFrameWithoutTheHeaderReachesAppiumAsItDidBefore(t *testing.T) {
 		t.Fatalf("a request without the header must reach Appium as before: got %s, want %s", got, want)
 	}
 	if seen.Header.Get("Content-Type") != "application/json" || !strings.Contains(seen.Body, typedValue) {
-		t.Fatalf("Content-Type and the body reach Appium unchanged: %+v", seen)
+		t.Fatalf("the body reaches Appium unchanged, and is said to be JSON: %+v", seen)
 	}
 	theFramesOwnHeadersNeverCrossed(t, seen)
 	if got := strings.Join(names(appium.last(t, "/session").Header), ","); got != strings.Join(headersAppiumSawBefore, ",") {
@@ -253,5 +253,31 @@ func theFramesOwnHeadersNeverCrossed(t *testing.T, seen seenWithHeaders) {
 	}
 	if seen.Host == "farm.example.test" || !strings.HasPrefix(seen.Host, "127.0.0.1:") {
 		t.Fatalf("the request reached Appium with another Host than its own address: %q", seen.Host)
+	}
+}
+
+// WHAT A BODY IS, THE AGENT SAYS, and always the same: it judged the body as JSON. Whatever the frame calls it, in a create, in a session, and with no word
+// about it at all. A request without a body says nothing.
+func TestABodyIsSaidToBeWhatItWasJudgedAs(t *testing.T) {
+	for _, named := range []string{"application/json; charset=utf-8", "application/json; charset=utf-7", "application/x-www-form-urlencoded", "text/plain", ""} {
+		appium, _, _, ask := startHeaderRig(t)
+		create, value := sessionFrame("c1", localCreate), valueFrame("v1", "local-session-1", "")
+		for _, f := range []map[string]any{create, value} {
+			if f["headers"] = map[string]string{"Content-Type": named}; named == "" {
+				f["headers"] = map[string]string{}
+			}
+			if got := status(ask(f)); got != http.StatusOK {
+				t.Fatalf("a body called %q was answered %d", named, got)
+			}
+		}
+		for _, path := range []string{"/session", "/session/local-session-1/element/e-1/value"} {
+			if got := appium.last(t, path).Header.Values("Content-Type"); len(got) != 1 || got[0] != "application/json" {
+				t.Errorf("a body the frame calls %q reaches %s as %q", named, path, got)
+			}
+		}
+		ask(map[string]any{"id": "g1", "method": "GET", "path": "/session/local-session-1/source", "headers": map[string]string{"Content-Type": named}})
+		if got := appium.last(t, "/session/local-session-1/source").Header.Values("Content-Type"); len(got) != 0 {
+			t.Errorf("a request without a body says %q", got)
+		}
 	}
 }

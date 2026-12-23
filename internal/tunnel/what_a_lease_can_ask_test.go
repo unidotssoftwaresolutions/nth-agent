@@ -76,6 +76,22 @@ func TestAnEmulatorConsoleCommandCarriesNoSecondLine(t *testing.T) {
 	}
 }
 
+// …and the older routes to the same console are held to the same line; what a run says to them in one line passes byte for byte.
+func TestAnOlderRouteToTheConsoleCarriesNoSecondLine(t *testing.T) {
+	const s = "/session/local-session-1/appium/device/"
+	reader, send, appium, out, _ := startedSession(t)
+	send(inSession("two", "POST", s+"send_sms", `{"phoneNumber":"5551234","message":"hi\nkill"}`))
+	refused(t, "send_sms", answerOf(t, reader, "two"), appium, out, "emulator's console", "nothing was sent to Appium")
+	const body = `{"phoneNumber":"5551234","message":"Your code is 1234, ça va"}`
+	send(inSession("one", "POST", s+"send_sms", body))
+	if r := answerOf(t, reader, "one"); r["status"] != float64(http.StatusOK) {
+		t.Fatalf("a message of one line passes: %v %s", r["status"], decodeBody(t, r))
+	}
+	if seen := appium.seen(); len(seen) != 1 || seen[0].Body != body {
+		t.Fatalf("it reaches Appium byte for byte: %+v", seen)
+	}
+}
+
 // A character Go does not count as white space and JavaScript does (U+FEFF) hid a refused command from the agent while the
 // driver, which trims the script as JavaScript does, still ran it. The name is read once, the way the driver reads it, and
 // a command's name holds letters and digits only.

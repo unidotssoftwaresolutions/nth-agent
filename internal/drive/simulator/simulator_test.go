@@ -397,8 +397,8 @@ func TestLogsAreTheAppsOwnProcess(t *testing.T) {
 	mac.log = line(4242, "Default", "", "added  tray 3") + line(99, "Default", "", "typed hunter2") + line(4242, "Error", "cart", "no such tray") +
 		line(4242, "Default", "", "") + `{"count":4,"finished":1}` + "\n"
 	ai := at(t, mac)
-	ai.is("logs", map[string]any{"app": shop}, shop+" on iPhone 17, newest last:\n18:48:56 added tray 3\n18:48:56 error [cart] no such tray")
-	ai.is("logs", map[string]any{"app": shop, "errors": true, "lines": 1.0}, shop+" on iPhone 17, newest last:\n18:48:56 error [cart] no such tray")
+	ai.is("logs", map[string]any{"app": shop}, shop+" on iPhone 17, newest last:\napp| 18:48:56 added tray 3\napp| 18:48:56 error [cart] no such tray")
+	ai.is("logs", map[string]any{"app": shop, "errors": true, "lines": 1.0}, shop+" on iPhone 17, newest last:\napp| 18:48:56 error [cart] no such tray")
 	const which = "processIdentifier == 4242 AND eventType == logEvent AND NOT subsystem BEGINSWITH 'com.apple.'"
 	if mac.told() != which+", "+which+" AND messageType IN {16, 17}" {
 		t.Errorf("the log was asked for %s", mac.told())
@@ -436,8 +436,8 @@ func TestTheLastCrashIsThisSimulators(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ai.driver.Crashes, "e.ips"), []byte("{\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ai.is("logs", map[string]any{"app": notes}, notes+" is not running on iPhone 17. Its last crash:\n2026-12-20 18:48:56 crashed: EXC_CRASH, SIGABRT\n"+
-		"the cart was empty\nat libswiftCore.dylib fail\nat ShopDemo Cart.add (Cart.swift:12)")
+	ai.is("logs", map[string]any{"app": notes}, notes+" is not running on iPhone 17. Its last crash:\napp| 2026-12-20 18:48:56 crashed: EXC_CRASH, SIGABRT\n"+
+		"app| the cart was empty\napp| at libswiftCore.dylib fail\napp| at ShopDemo Cart.add (Cart.swift:12)")
 }
 
 // ── BESIDE ANOTHER PLATFORM ──────────────────────────────────────────────────────────────────────────────────────────

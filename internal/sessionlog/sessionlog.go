@@ -110,6 +110,9 @@ type Step struct {
 	// ByPlace: what was touched is named like other elements and nothing near it shows a text of its own, so Selector counts its place among
 	// them, which on another device may be another element's.
 	ByPlace bool `json:"byPlace,omitempty"`
+	// Texts is the texts of the screen that Selector and ScrollContainer find their element by. For the running agent's own reading alone: what the log
+	// holds of them stands in the addresses themselves.
+	Texts []string `json:"-"`
 }
 
 // Finger is the way a finger moves over the screen: up, down, left or right. A finger that moves up brings in what is further down.
@@ -142,6 +145,9 @@ type Entry struct {
 	// Question: a question of the system's own stood in front of the app (drive.Look.Question). Android's questions for a permission are told by
 	// their app instead, and never set it.
 	Question bool `json:"systemQuestion,omitempty"`
+	// Asks: the app in front was, or was not, the one the platform asks for permissions with (drive.Look.Asks); nil when nobody said, and then its name
+	// does. For the running agent's own reading alone: it is what the phone said, and no line of the log holds it.
+	Asks *bool `json:"-"`
 }
 
 // Asked is one question asked of adb in an action, or several of a kind that were asked side by side. At is when the first was asked, in

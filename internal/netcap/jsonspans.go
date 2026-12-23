@@ -22,7 +22,9 @@ import (
 // maskJSONFields is HarRedactor.MaskJsonFields: the value of a credential's name, everything inside an object or a list
 // under a strong one, and a string that itself holds JSON or pairs masked within. Text that is not JSON comes back as it
 // was; a document cut short is masked up to the fault.
-func maskJSONFields(text string) string {
+func maskJSONFields(text string) string { return maskJSONFieldsAt(text, depthOf(text)) }
+
+func maskJSONFieldsAt(text string, d depth) string {
 	first := 0
 	for first < len(text) {
 		r, size := utf8.DecodeRuneInString(text[first:])
@@ -66,7 +68,7 @@ func maskJSONFields(text string) string {
 			if inside || pending != reachNone {
 				spans = append(spans, span{tok.start, tok.end, maskedJSONString})
 			} else if tok.valid {
-				if within, changed := maskedWithin(tok.text); changed {
+				if within, changed := maskedWithin(tok.text, d); changed {
 					spans = append(spans, span{tok.start, tok.end, quoteJSON(within)})
 				}
 			}

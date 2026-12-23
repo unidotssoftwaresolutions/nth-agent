@@ -1,9 +1,9 @@
 // Package browserstack carries the one thing the walking skeleton has to prove: that the tunnel's forward()
 // can create a REAL BrowserStack session with credentials the platform never holds.
 //
-// THE PROPERTY THIS EXISTS TO PRESERVE. forward() builds its outbound request itself and lets only
-// Content-Type cross from the platform's frame. The platform sends a method, a path, a body and a content
-// type; it cannot inject a header and it will never hold a key. Everything here runs on the agent's side of
+// THE PROPERTY THIS EXISTS TO PRESERVE. forward() builds its outbound request itself, and says itself what
+// the body is. The platform sends a method, a path and a body, and may mark a request as sensitive for Appium's own log;
+// it cannot inject a header and it will never hold a key. Everything here runs on the agent's side of
 // that line, and the credential is read from this machine's own flags or environment — so there is no string
 // containing a secret for the farm to store or log. That is the product, not a precaution.
 package browserstack

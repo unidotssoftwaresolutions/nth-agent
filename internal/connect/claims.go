@@ -3,6 +3,7 @@ package connect
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/ui"
@@ -14,6 +15,9 @@ import (
 // another connect holds — this account's, started with another state folder, or another account's that shares a root-run
 // adb server or the system's usbmuxd — is not offered by this one, and that is said once. A claim is kept while the phone
 // is offered and given back when it is not, so the other connect can offer it then.
+//
+// A PLATFORM THAT DID NOT ANSWER SAID NOTHING ABOUT ITS PHONES. A claim is given back when the platform answered and the phone was not in the answer, and
+// never because adb or the iPhone's tools were silent once: a run may be on the phone, and nothing else on this machine is to take it from under that.
 
 type phoneClaims struct {
 	hold func(serial string) (func(), error)
@@ -32,9 +36,11 @@ func claimed(probes func(context.Context) []inventory.Outcome, hold func(string)
 
 func (c *phoneClaims) keep(outcomes []inventory.Outcome, n *narrator) []inventory.Outcome {
 	offered := map[string]bool{}
+	silent := map[inventory.Platform]bool{} // asked, and it did not answer
 	out := make([]inventory.Outcome, 0, len(outcomes))
 	for _, o := range outcomes {
 		if !o.IsAnswered() {
+			silent[o.Platform()] = silent[o.Platform()] || o.IsCouldNotAsk()
 			out = append(out, o)
 			continue
 		}
@@ -70,7 +76,8 @@ func (c *phoneClaims) keep(outcomes []inventory.Outcome, n *narrator) []inventor
 		out = append(out, o)
 	}
 	for key, release := range c.held {
-		if !offered[key] {
+		platform, _, _ := strings.Cut(key, " ")
+		if !offered[key] && !silent[inventory.Platform(platform)] {
 			release()
 			delete(c.held, key)
 		}

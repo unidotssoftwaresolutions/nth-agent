@@ -64,6 +64,24 @@ var (
 		"Slider", "Stepper", "SegmentedControl", "PageIndicator", "Picker", "PickerWheel", "DatePicker"}
 )
 
+// byName, byLabel and byPlaceholder are what of a its address may be, "" for what may not: a text of the screen is one only as long as a name is
+// (lentLong). A NAME THAT IS THE LABEL AGAIN IS SUCH A TEXT; any other is an identifier a programmer set, however long.
+func (a appled) byName() string {
+	if fold(a.name) == fold(a.label) {
+		return short(a.name)
+	}
+	return a.name
+}
+
+func (a appled) byLabel() string { return short(a.label) }
+
+func (a appled) byPlaceholder() string {
+	if !a.is(fieldKinds) {
+		return ""
+	}
+	return short(a.placeholder)
+}
+
 func (a appled) is(kinds []string) bool {
 	return slices.Contains(kinds, strings.TrimPrefix(a.kind, apple))
 }
@@ -131,10 +149,11 @@ func NameInChain(selector string) string {
 	return ""
 }
 
-// appleHandle says whether n has an address of its own on a screen of Apple's: a name, a label, or, of a field, a placeholder.
+// appleHandle says whether n has an address of its own on a screen of Apple's: a name, a label, or, of a field, a placeholder; or words too long to be
+// one, which are found by their kind and place.
 func (t *Tree) appleHandle(n *Node) bool {
 	a := t.apple[n.raw]
-	return a.name != "" || a.label != "" || (a.is(fieldKinds) && a.placeholder != "")
+	return a.byName() != "" || a.byLabel() != "" || a.byPlaceholder() != "" || t.wordy(n)
 }
 
 // appleMint is n's address on a screen of Apple's; one with no Selector when it has none.
@@ -148,23 +167,27 @@ func (t *Tree) appleMint(n *Node) Address {
 		return Address{Selector: selector + "[" + strconv.Itoa(place) + "]", Node: n, alike: of, like: func(i int) bool { return yes(t.apple[i]) }, self: n.raw}
 	}
 	switch {
-	case a.name != "":
+	case a.byName() != "":
 		place, of := t.rankOf(n, func(o appled) bool { return o.name == a.name })
 		if of <= 1 || place == 0 {
 			return Address{Selector: "accessibility-id=" + a.name, Unique: true, Node: n}
 		}
 		return Address{Selector: "classchain=**/*[`name == \"" + chainLiteral(a.name) + "\"`][" + strconv.Itoa(place) + "]", Node: n, alike: of,
 			like: func(i int) bool { return t.apple[i].name == a.name }, self: n.raw}
-	case a.label != "":
+	case a.byLabel() != "":
 		return numbered("classchain=**/"+a.kind+"[`label == \""+chainLiteral(a.label)+"\"`]", func(o appled) bool { return o.kind == a.kind && o.label == a.label })
-	case a.is(fieldKinds) && a.placeholder != "":
+	case a.byPlaceholder() != "":
 		return numbered("classchain=**/"+a.kind+"[`placeholderValue == \""+chainLiteral(a.placeholder)+"\"`]", func(o appled) bool {
 			return o.kind == a.kind && o.placeholder == a.placeholder // a run's class chain finds a named one that says it too
 		})
-	case a.is(fieldKinds) || a.is(controlKinds):
+	case a.is(fieldKinds) || a.is(controlKinds) || t.wordy(n):
 		if s := t.appleByKind(n); s != "" {
 			_, of := t.rankOf(n, func(o appled) bool { return o.kind == a.kind })
-			return Address{Selector: s, Unique: of == 1, Node: n, alike: alike(of), like: func(i int) bool { return t.apple[i].kind == a.kind }, self: n.raw}
+			at := Address{Selector: s, Unique: of == 1, Node: n, alike: alike(of), like: func(i int) bool { return t.apple[i].kind == a.kind }, self: n.raw}
+			if t.wordy(n) {
+				return t.ofWordy(n, at)
+			}
+			return at
 		}
 	}
 	return Address{Node: n}

@@ -102,14 +102,17 @@ func NewUnusable(id, state, remedy string) Unusable {
 	return Unusable{ID: id, State: strings.ToLower(strings.TrimSpace(state)), Remedy: remedy}
 }
 
-// LeftOut is a device the probe SAW, ready to use, and did not offer because it is not on this machine's USB cable — an
+// LeftOut is a device the probe SAW and did not offer because it is not on this machine's USB cable — an
 // emulator, or a phone reached over Wi-Fi or the network — and the customer did not ask for those to be offered too
 // (A_MACHINE_THAT_STAYS_THE_CUSTOMERS, decision 1). It is said on this machine, by connect and doctor, and NEVER sent to the
-// farm: the farm is told only about what is offered, and what is attached and unusable.
+// farm: the farm is told only about what is offered, and what is attached and unusable. AMENDED (0.11.1): ready to use or not. WAS: ready alone, and a phone on
+// the network that was asleep was told to the farm as one that is attached.
 type LeftOut struct {
 	ID string
 	// How the device is reached, in the words a sentence about it uses: "an emulator", "reached over Wi-Fi".
 	How string
+	// State is what keeps it from use, in the platform's own word; "" when it is ready. How says it too.
+	State string
 }
 
 // OfferUncabledFlag is the flag that offers them too. THE ONE HOME of its name: the probes, the CLI table and every

@@ -63,3 +63,41 @@ func TestABuildIsTheFarmsOnlyOnItsHostOverHttps(t *testing.T) {
 		}
 	}
 }
+
+// THE OLDER ROUTES TO AN EMULATOR'S CONSOLE say one line each, as the `mobile:` commands do, in whatever letters the route is spelled.
+func TestTheOlderRoutesToTheConsoleSayOneLine(t *testing.T) {
+	const farm = "https://farm.example.com"
+	for route, body := range map[string]string{
+		"send_sms":       `{"phoneNumber":"5551234","message":"hi%s"}`,
+		"gsm_call":       `{"phoneNumber":"5551234%s","action":"call"}`,
+		"gsm_signal":     `{"signalStrengh":"4%s","signalStrength":4}`,
+		"gsm_voice":      `{"state":"on%s"}`,
+		"finger_print":   `{"fingerprintId":"1%s"}`,
+		"power_ac":       `{"state":"on%s"}`,
+		"power_capacity": `{"percent":["50%s"]}`,
+		"network_speed":  `{"netspeed":"full","more":{"in%s":1}}`,
+	} {
+		ask := func(route, end string) string {
+			return InSession("POST", "/session/s/appium/device/"+route, []byte(strings.Replace(body, "%s", end, 1)), farm)
+		}
+		if said := ask(route, ""); said != "" {
+			t.Errorf("%s in one line is refused: %s", route, said)
+		}
+		for _, end := range []string{`\n`, `\r`, `\u0000`, `\u001b`, `\u007f`, `\u0085`} {
+			for _, spelled := range []string{route, strings.ToUpper(route), route + "/", route + "?a=b"} {
+				if said := ask(spelled, end); !strings.Contains(said, "appium/device/"+route+" with a line break or another control character") {
+					t.Errorf("%s with %s: %q", spelled, end, said)
+				}
+			}
+		}
+		for _, unread := range []string{"[1]", "{", `"on\n"`, `{"a":"1","A":"2"}`} {
+			if InSession("POST", "/session/s/appium/device/"+route, []byte(unread), farm) == "" {
+				t.Errorf("%s passes with the body %s, which cannot be judged", route, unread)
+			}
+		}
+	}
+	// Any other route under it is as it was: a clipboard's text may have lines.
+	if said := InSession("POST", "/session/s/appium/device/set_clipboard", []byte(`{"content":"a\nb"}`), farm); said != "" {
+		t.Errorf("a clipboard with two lines is refused: %s", said)
+	}
+}

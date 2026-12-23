@@ -12,18 +12,23 @@ import (
 
 // ── THE RECORD OF A CALL ─────────────────────────────────────────────────────────────────────────────────────────────
 
-// keptArgs is the arguments as they are kept: a secret as dots, and any other words without one.
-func (d *Desk) keptArgs(args map[string]any) map[string]any {
+// keptArgs is the arguments as they are kept: a secret as dots, and any other words without one. UNTYPED SAYS THAT THE TEXT WAS TYPED NOWHERE: it
+// is dots too, since what it was meant for may never have been read, and a record of what was done loses nothing by it.
+func (d *Desk) keptArgs(args map[string]any, untyped bool) map[string]any {
 	if len(args) == 0 {
 		return nil
 	}
 	secret, _ := args["secret"].(bool)
+	text, _ := args["text"].(string)
 	kept := make(map[string]any, len(args))
 	for name, v := range args {
 		if words, ok := v.(string); ok {
-			if name == "text" && secret {
+			switch {
+			case name == "text" && (secret || (untyped && text != "")):
 				v = hidden
-			} else {
+			case untyped && len(text) >= 4: // the AI tool's own words for the step may repeat it
+				v = d.mask(strings.ReplaceAll(words, text, hidden))
+			default:
 				v = d.mask(words)
 			}
 		}
@@ -60,7 +65,9 @@ func (d *Desk) stepOf(a *deed, kind string) {
 		default:
 			at = a.before.Tree.AddressAt(a.x, a.y)
 		}
-		a.step.Selector, a.step.Unique, a.step.Addressable = d.address(at)
+		if a.step.Selector, a.step.Unique, a.step.Addressable = d.address(at); a.step.Addressable {
+			a.step.Texts = a.before.Tree.TextsIn(at.Selector)
+		}
 		a.step.Anchor, a.step.AnchorSelector, a.step.ByPlace = d.mask(at.Anchor), d.mask(at.AnchorSelector), at.ByPlace
 		a.node = at.Node
 		if at.Node != nil { // the words name the element the address does
@@ -102,7 +109,7 @@ func (d *Desk) named(a *deed, does, noun string) (words string, taken bool) {
 	called, id := d.mask(n.Called()), d.mask(n.IDWords())
 	of := "" // named like others: the words say which, by the text its address finds it by
 	if a.step != nil && a.step.Anchor != "" {
-		of = " of " + clipped(strings.Join(strings.Fields(a.step.Anchor), " "), 60)
+		of = " of " + clipped(screen.Readable(a.step.Anchor), 60)
 	}
 	switch {
 	case called != "" && noun != "":
@@ -129,7 +136,7 @@ func (d *Desk) scrolled(t toward, n *screen.Node, said string) (words string, ta
 	}
 	name := ""
 	if n != nil {
-		name = d.mask(n.OwnName())
+		name = screen.Readable(d.mask(n.OwnName()))
 	}
 	switch {
 	case name != "":
@@ -147,14 +154,14 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 	}
 	device := a.p.on.Logged(a.p.Offerable)
 	device.Platform = a.p.on.Platform()
-	e := sessionlog.Entry{At: a.began.UTC(), TookMs: d.Now().Sub(a.began).Milliseconds(), Tool: a.tool, Arguments: d.keptArgs(a.args), OK: !ans.Failed,
+	e := sessionlog.Entry{At: a.began.UTC(), TookMs: d.Now().Sub(a.began).Milliseconds(), Tool: a.tool, Arguments: d.keptArgs(a.args, a.tool == "type" && ans.Failed && !a.touched), OK: !ans.Failed,
 		Device: &device, Told: a.told}
 	if ans.Failed || e.Told == "" {
 		e.Told = told(ans)
 	}
 	e.Told = d.hide(e.Told)
 	if l := a.before; l != nil {
-		e.App, e.Activity, e.Question = l.App, l.Activity, l.Question
+		e.App, e.Activity, e.Question, e.Asks = l.App, l.Activity, l.Question, l.Asks
 		if l.Scale.Width > 0 {
 			e.Screen = &sessionlog.Size{Width: l.Scale.Width, Height: l.Scale.Height}
 		}

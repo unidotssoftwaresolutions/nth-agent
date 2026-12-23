@@ -38,8 +38,8 @@ func SixThings() string {
 
 // ThePromise is what this agent promises about signing, now that it makes a CA of its own.
 func ThePromise() string {
-	return "nth-agent never signs or re-signs your apps, and never touches your signing certificates or keychain. " +
-		"When you turn on network capture, it makes one certificate authority of its own, on this machine, used only to stand " +
+	return "nth-agent never signs or re-signs your apps. setup-ios has your Xcode sign a helper app with your Apple team, and asks you first. " +
+		"When you turn on network capture, the agent makes one certificate authority of its own, on this machine, used only to stand " +
 		"in for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to " +
 		"trust it. The agent never sends its private key anywhere and keeps it out of backups (a backup made before that, or by a " +
 		"tool that ignores it, may still hold a copy); it lasts one year, and you can remove it any time (" +

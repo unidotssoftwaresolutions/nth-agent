@@ -111,9 +111,8 @@ func (d *Desk) reads(t teststeps.Test, i int, c given) (selector string, err err
 	if r == nil || r.tree == nil {
 		return "", nil
 	}
-	may := func(s string) bool { return d.mask(s) == s && !notAnAddress.MatchString(s) } // a secret by the rule of a step's address
 	address := func(n *screen.Node) string {
-		if at, _, ok := d.address(r.tree.CheckAddress(n, text, may)); ok {
+		if at, _, ok := d.address(r.tree.CheckAddress(n, text, d.mayBeInOne)); ok {
 			return at
 		}
 		return ""
@@ -135,7 +134,41 @@ func (d *Desk) reads(t teststeps.Test, i int, c given) (selector string, err err
 		return address(n), nil
 	}
 	return "", trouble{fmt.Sprintf("%q is on the screen more than once after step %d, so nothing was sent. Say which one is meant with its id on that check:\n%s",
-		clipped(text, 60), step, strings.Join(d.ask(r, found, text, may), "\n"))}
+		clipped(text, 60), step, strings.Join(d.ask(r, found, text, d.mayBeInOne), "\n"))}
+}
+
+// asShown is a check's text as the screen after that step has it. The AI tool was told it without what nobody sees, and a run looks for the text itself.
+func (d *Desk) asShown(t teststeps.Test, i int, text string) string {
+	if r := d.after(t, i); text != "" && r != nil && r.tree != nil {
+		if real := r.tree.Real(text); real != "" && d.mask(real) == real {
+			return real
+		}
+	}
+	return text
+}
+
+// mayBeInOne says whether a text may stand in a check's address: a secret may not, by the rule of a step's, nor may what NthCase takes in none.
+func (d *Desk) mayBeInOne(s string) bool { return d.mask(s) == s && !notAnAddress.MatchString(s) }
+
+// besideNumber says whether a check on a number that the screens of t show would be found by a text the check does not hold: what a save would then
+// send of the screen beside the check's own words.
+func (d *Desk) besideNumber(t teststeps.Test) bool {
+	for i := range t.Steps {
+		r := d.after(t, i)
+		if r == nil || r.tree == nil {
+			continue
+		}
+		for _, n := range r.tree.Nodes {
+			value := oneSpace(n.OwnName())
+			if value == "" || holdsAWord(value) || !strings.ContainsFunc(value, unicode.IsDigit) || d.mask(value) != value || !slices.Contains(r.tree.Showing(value, r.scale), n) {
+				continue
+			}
+			if at, _, ok := d.address(r.tree.CheckAddress(n, value, d.mayBeInOne)); ok && len(unseenIn(r.tree.TextsIn(at), value)) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ask is a line for each of the elements that show text, as elements would tell it, with an id of its own and the text it stands beside.

@@ -22,8 +22,16 @@ func (d *Desk) testSteps(_ context.Context, g given) mcp.Answer {
 	if err != nil {
 		return failed(err)
 	}
-	return answer(testWords(d.test(from, to)))
+	t := d.test(from, to)
+	words := testWords(t)
+	if len(t.Steps) > 0 && len(t.Holes()) == 0 && t.Opened && d.besideNumber(t) {
+		words += "\n" + numberByText
+	}
+	return answer(words)
 }
+
+// numberByText is said where a check on a number that the screen shows would be found so: the text is not in the check's own words.
+const numberByText = "A check on a number may be found by a text near it, which is then saved with the check."
 
 // rangeOf is the step numbers a call gives, 0 for one it does not.
 func (d *Desk) rangeOf(g given) (from, to int, err error) {
@@ -90,6 +98,7 @@ func testWords(t teststeps.Test) string {
 
 	var numbers, words []string
 	var logins, placed []int
+	var unshown []string
 	for i, s := range t.Steps {
 		if i > 0 && s.Kind == "enter" && t.Steps[i-1].Kind == "type" && slices.Contains(t.Steps[i-1].Actions, s.Actions[0]) {
 			words[len(words)-1] += ", then press Enter" // typed and entered in one action, which has one number
@@ -102,6 +111,9 @@ func testWords(t teststeps.Test) string {
 			placed = append(placed, s.Actions...)
 		}
 		numbers, words = append(numbers, commas(s.Actions)), append(words, stepWords(s))
+		if by := unseenIn(s.Texts, words[len(words)-1]); len(by) > 0 {
+			unshown = append(unshown, fmt.Sprintf("step %s by %s", list(s.Actions), strings.Join(by, " and ")))
+		}
 	}
 	width := 0
 	for _, n := range numbers {
@@ -122,6 +134,9 @@ func testWords(t teststeps.Test) string {
 	if len(placed) > 0 {
 		lines = append(lines, byPlaceWords(placed, orElse(t.Noun, "phone")))
 	}
+	if len(unshown) > 0 {
+		lines = append(lines, "Found by a text that is not whole in the words above, and is saved with the test: "+strings.Join(unshown, ", ")+".")
+	}
 	const checksNothing = "It checks nothing yet."
 	holes := t.Holes()
 	switch {
@@ -134,6 +149,18 @@ func testWords(t teststeps.Test) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// unseenIn is the texts that words do not hold whole, each in quotes.
+func unseenIn(texts []string, words string) (quoted []string) {
+	for _, text := range texts {
+		if !strings.Contains(oneSpace(words), oneSpace(text)) {
+			quoted = append(quoted, strconv.Quote(text))
+		}
+	}
+	return quoted
+}
+
+func oneSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // byPlaceWords says which steps find what they touch only by its place among others named like it, and what makes such a step sure.
 func byPlaceWords(numbers []int, noun string) string {

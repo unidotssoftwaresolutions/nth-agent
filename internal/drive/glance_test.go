@@ -524,8 +524,8 @@ func TestWhichWindowsAPictureLeavesOut(t *testing.T) {
 	}
 	plain, shown, unseen := window("LAYOUT_IN_SCREEN HARDWARE_ACCELERATED", "    isVisible=true\n"), "    isVisible=true\n", "    isVisible=false\n"
 	for _, c := range []struct {
-		what, facts string
-		want        bool
+		what, said string
+		want       bool
 	}{
 		{"nothing kept out", display + plain, true},
 		{"a secure window that is seen", display + plain + window("LAYOUT_IN_SCREEN SECURE HARDWARE_ACCELERATED", shown), false},
@@ -542,7 +542,11 @@ func TestWhichWindowsAPictureLeavesOut(t *testing.T) {
 		{"no display named", plain, false},
 		{"two displays", display + display + plain, false},
 	} {
-		if got := photographable(c.facts); got != c.want {
+		displays, windows := "", c.said
+		if at := strings.LastIndex(c.said, display) + len(display); at >= len(display) { // two answers of the phone's
+			displays, windows = c.said[:at], c.said[at:]
+		}
+		if got := photographable(facts{displays: displays, windows: windows}); got != c.want {
 			t.Errorf("%s: %v", c.what, got)
 		}
 	}
@@ -580,6 +584,7 @@ esac`)
 n=$(cat $D/clock); echo $((n+1)) > $D/clock
 printf '\024\000\000\000\050\000\000\000\001\000\000\000\001\000\000\000%0160d%03040d' $n "$(cat $D/state)"`)
 	write("uiautomator", `echo "<hierarchy rotation=\"0\"><node class=\"a\" package=\"com.example.shop\" text=\"page $(cat $D/state)\" bounds=\"[0,0][20,40]\"/></hierarchy>" > $2
+ls -l $2 >> $D/modes
 : > $D/written
 echo "UI hierchary dumped to: $2"`)
 	write("input", `[ -e $D/refuses ] && { echo "java.lang.SecurityException: INJECT_EVENTS"; exit 255; }
@@ -686,6 +691,16 @@ func theLinesDoOnAShellWhatTheySay(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(filepath.Join(dir, "tmp")); len(left) != 0 {
 		t.Fatalf("left on the phone: %v", left)
+	}
+	// Each time, the file that held the elements was its owner's alone to read.
+	modes, err := os.ReadFile(filepath.Join(dir, "modes"))
+	if err != nil || len(modes) == 0 {
+		t.Fatalf("nothing was noted of the file: %v", err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(modes)), "\n") {
+		if !strings.HasPrefix(line, "-rw------- ") && !strings.HasPrefix(line, "-rw-------@ ") {
+			t.Errorf("the file with the elements was %s", line)
+		}
 	}
 }
 

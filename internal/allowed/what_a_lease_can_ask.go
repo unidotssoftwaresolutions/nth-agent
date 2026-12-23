@@ -21,7 +21,7 @@ import (
 //     is named so, and a name with anything else in it is not one this agent can judge;
 //   - the emulator commands Appium sends through `adb emu` write their text to the emulator's console on this computer as
 //     one line, so a control character in their text — a line break above all, which starts a second console command — is
-//     refused;
+//     refused, in the `mobile:` command and in the older route alike;
 //   - language, locale, appPackage and appActivity are held to the shape their kind of value has: a driver may put them in a
 //     shell command on the phone, where a ; or a $( would start another.
 
@@ -134,6 +134,13 @@ var aCommandsName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
 var throughTheEmulatorsConsole = map[string]bool{
 	"sendsms": true, "gsmcall": true, "gsmsignal": true, "gsmvoice": true, "sensorset": true, "powerac": true,
 	"powercapacity": true, "networkspeed": true, "fingerprint": true,
+}
+
+// theOlderRoutesToTheConsole are the routes that did the same before there were `mobile:` commands, each a part of the path under appium/device/. A driver may
+// still serve them, so they are held to the same rule.
+var theOlderRoutesToTheConsole = map[string]bool{
+	"send_sms": true, "gsm_call": true, "gsm_signal": true, "gsm_voice": true, "power_ac": true, "power_capacity": true, "network_speed": true,
+	"finger_print": true,
 }
 
 // moreThanOneLine says whether any text inside v holds a control character: a line break, which would start a second

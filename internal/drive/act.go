@@ -35,6 +35,7 @@ type deed struct {
 	app    string // the app the action is about, when it names one
 	said   string // the AI tool's own words for it
 	told   string // the answer without the list that may follow it, for the log
+	secret bool   // the text to type is a secret: the AI tool said so, or it is for a password field
 	// touched says that the phone was asked to do something and may have done it, whatever came of the call.
 	touched bool
 }
@@ -120,7 +121,7 @@ func (d *Desk) finish(ctx context.Context, a *deed, did string, after *Look, sho
 		line += " The screen changed."
 		if after.Tree != nil && a.before.Tree != nil {
 			if fresh := after.Tree.Describe(after.Scale, "", d.mask).New(a.before.Tree.Describe(a.before.Scale, "", d.mask), newMost); len(fresh) > 0 {
-				line += ` New: "` + strings.Join(fresh, `", "`) + `".`
+				line += " New: " + strings.Join(fresh, ", ") + "."
 			}
 		}
 	}
@@ -137,7 +138,7 @@ func (d *Desk) finish(ctx context.Context, a *deed, did string, after *Look, sho
 	front := d.front(a.p, after)
 	switch {
 	case died != "":
-		lines = append(lines, fmt.Sprintf("%s crashed: %s Call logs for more.", was, fullStop(d.mask(clipped(died, 200)))))
+		lines = append(lines, fmt.Sprintf("%s crashed: %s Call logs for more.", was, fullStop(d.mask(clipped(screen.Readable(died), 200)))))
 	case front != "":
 		lines = append(lines, front)
 	default:

@@ -1,8 +1,9 @@
 package drive
 
 import (
-	"strings"
 	"time"
+
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/screen"
 )
 
 // ── WHAT A LOOK MEANS ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -30,6 +31,14 @@ func (d *Desk) touchable(p *phone, l *Look) error {
 	return nil
 }
 
+// same says why a screen in front of which another app's window has just come is not touched; nil when none has. did is what was not done: "touched".
+func (d *Desk) same(p *phone, l *Look, did string) error {
+	if l == nil || l.Over == "" {
+		return nil
+	}
+	return sayf("On %s, %s while the screen was read, so nothing was %s. Call elements to see what is there now.", p.Name(), l.Over, did)
+}
+
 // unread is a look with no tree, in words, with what can still be done.
 func (d *Desk) unread(p *phone, l *Look) error {
 	next := "Call screen to see it, and tap by x and y."
@@ -49,7 +58,7 @@ func (d *Desk) front(p *phone, l *Look) string {
 		return ""
 	}
 	if title != "" {
-		title = `: "` + d.mask(clipped(strings.Join(strings.Fields(title), " "), 100)) + `"`
+		title = ": " + screen.Quoted(d.mask(title), 100)
 	}
 	return what + title + "."
 }

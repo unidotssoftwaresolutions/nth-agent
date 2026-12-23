@@ -2,11 +2,13 @@ package android_test
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/farm"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
 )
 
@@ -74,6 +76,44 @@ func TestTheFlagOffersEveryTransport(t *testing.T) {
 	outcome := android.Probe{Run: listingRunner(fourTransports, &asked), Enabled: true, OfferUncabled: true, EmulatorPorts: thisAccountRunsEveryEmulator}.Outcome(context.Background())
 	if got := ids(outcome.Offerable()); len(got) != 4 || len(outcome.LeftOut()) != 0 {
 		t.Fatalf("with %s every transport is offered, got %v and left out %v", inventory.OfferUncabledFlag, got, outcome.LeftOut())
+	}
+}
+
+// A PHONE ON THE NETWORK IS LEFT OUT ASLEEP TOO, whatever adb calls its state, and the report to the farm does not have it. One on the cable that is not
+// ready is told, as ever; so is one whose name does not say how it is reached.
+func TestAPhoneOnTheNetworkThatIsNotReadyIsLeftOut(t *testing.T) {
+	const listing = "List of devices attached\n" +
+		"192.0.2.10:5555 offline transport_id:2\n" +
+		"[2001:db8::10]:5555 unauthorized transport_id:5\n" +
+		"adb-DUMMY0001-AbCdEf._adb-tls-connect._tcp offline transport_id:3\n" +
+		"DUMMYUSB01 unauthorized usb:1-1 transport_id:4\n" +
+		"DUMMYUSB02 offline transport_id:6\n" +
+		"emulator-5554 offline transport_id:7\n"
+	var asked []string
+	probe := android.Probe{Run: listingRunner(listing, &asked), Enabled: true, EmulatorPorts: thisAccountRunsEveryEmulator}
+	outcome := probe.Outcome(context.Background())
+	want := []inventory.LeftOut{
+		{ID: "192.0.2.10:5555", How: "reached over the network (adb connect), and is offline", State: "offline"},
+		{ID: "[2001:db8::10]:5555", How: "reached over the network (adb connect), and is unauthorized", State: "unauthorized"},
+		{ID: "adb-DUMMY0001-AbCdEf._adb-tls-connect._tcp", How: "reached over Wi-Fi (wireless debugging), and is offline", State: "offline"},
+	}
+	if got := outcome.LeftOut(); !reflect.DeepEqual(got, want) {
+		t.Errorf("left out:\n got %+v\nwant %+v", got, want)
+	}
+	report, err := json.Marshal(farm.BuildReport([]inventory.Outcome{outcome}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, told := range map[string]bool{"192.0.2.10": false, "2001:db8": false, "DUMMY0001": false, "DUMMYUSB01": true, "DUMMYUSB02": true, "emulator-5554": true} {
+		if strings.Contains(string(report), id) != told {
+			t.Errorf("the farm is told of %s: %v, want %v\n%s", id, !told, told, report)
+		}
+	}
+	// Whoever asked for those too is told what each of them needs.
+	probe.OfferUncabled = true
+	outcome = probe.Outcome(context.Background())
+	if len(outcome.LeftOut()) != 0 || len(outcome.Offerable()) != 0 || len(outcome.Unusable()) != 6 {
+		t.Errorf("with %s: left out %v, offered %v, not usable %v", inventory.OfferUncabledFlag, outcome.LeftOut(), outcome.Offerable(), outcome.Unusable())
 	}
 }
 

@@ -99,7 +99,7 @@ func (d *Desk) toSave(g given) (save teststeps.Save, phone string, err error) {
 		if err != nil {
 			return save, "", err
 		}
-		save.Checks = append(save.Checks, teststeps.Check{After: after, Shows: c.text("shows"), Check: c.text("check"), Selector: selector})
+		save.Checks = append(save.Checks, teststeps.Check{After: after, Shows: d.asShown(t, after-1, c.text("shows")), Check: c.text("check"), Selector: selector})
 	}
 	return save, t.Phone, nil
 }

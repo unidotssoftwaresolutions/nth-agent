@@ -197,7 +197,7 @@ func TestNoShippedTextRunsAPackageWeDoNotHold(t *testing.T) {
 	if !found {
 		t.Fatal("instrument guard: the README has no NOT-FOR-THE-REGISTRY marker, so its customer half cannot be read")
 	}
-	problems := commandProblems("README.md", customer, bare, name)
+	problems := commandProblems("README.md", withoutTheInstalledCommand(t, customer), bare, name)
 	shipped := 0
 	for _, rel := range []string{"CHANGELOG.md", "THIRD_PARTY_NOTICES.txt", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "publish/npm/index.js", "publish/npm/package.json",
 		"publish/mcp/server.json"} {
@@ -216,6 +216,27 @@ func TestNoShippedTextRunsAPackageWeDoNotHold(t *testing.T) {
 	if len(npxNames(customer)) < 8 {
 		t.Fatalf("instrument guard: the README's customer half runs npx %d times — the read is not finding its commands", len(npxNames(customer)))
 	}
+}
+
+// withoutTheInstalledCommand is the customer half without the one command that is meant to run an installed copy by its own name.
+//
+// AMENDED (0.11.1): THE README TELLS SOMEBODY WHO OPENS PROJECTS THEY DO NOT TRUST TO INSTALL THE AGENT, and what to give their AI tool then. WAS: no line of
+// the README installed it, so no line could name the program alone. It may in that paragraph only, after the install itself, and with those words only.
+func withoutTheInstalledCommand(t *testing.T, customer string) string {
+	t.Helper()
+	const install, given = "`npm install -g nthcase-agent`", "the command `nth-agent mcp` in place of `npx -y nthcase-agent@latest mcp`"
+	paragraphs := strings.Split(customer, "\n\n")
+	found := 0
+	for i, p := range paragraphs {
+		if at := strings.Index(p, given); at > 0 && strings.Contains(p[:at], install) {
+			paragraphs[i] = strings.Replace(p, given, "", 1)
+			found++
+		}
+	}
+	if found != 1 {
+		t.Fatalf("%d paragraphs of the README install the agent and then name its command, want one", found)
+	}
+	return strings.Join(paragraphs, "\n\n")
 }
 
 // THE GUARD: both patterns on text built here, and the walk over a planted source.
