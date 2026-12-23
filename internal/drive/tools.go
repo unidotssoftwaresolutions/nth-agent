@@ -108,7 +108,8 @@ func tools() []tool {
 				{name: "checks", kind: "array", words: "What to check, each with shows or check.", of: []arg{
 					{name: "after", kind: "integer", words: "Step number. Left out: the last step."},
 					{name: "shows", kind: "string", words: "Exact text the screen shows. Prefer this."},
-					{name: "check", kind: "string", words: "Anything else, in words."}}},
+					{name: "check", kind: "string", words: "Anything else, in words."},
+					{name: "id", kind: "string", words: "Only when the answer asks which one."}}},
 				{name: "secrets", kind: "array", words: "Which saved login a step typed. Ask the person for its name, never for the password.", of: []arg{
 					{name: "step", kind: "integer", needed: true}, {name: "login", kind: "string", needed: true, words: "Such as Login.password."}}},
 				{name: "app", kind: "string", words: "Only when the answer asks which one."}}},
@@ -332,6 +333,7 @@ func (d *Desk) on(ctx context.Context, g given, need Need, work func(ctx context
 	ans, err := mcp.Answer{}, unseen
 	if err == nil {
 		if a.before = seen; seen != nil {
+			d.sees(d.last[p.ID], seen)
 			err = d.touchable(p, seen)
 		}
 		if err == nil {
@@ -380,7 +382,7 @@ func (d *Desk) act(ctx context.Context, g given, need Need, touch func(ctx conte
 			return mcp.Answer{}, err
 		}
 		show := g.yes("show_elements")
-		after, done, err := p.dev.Do(ctx, a.before, do, show)
+		after, done, err := a.do(ctx, a.before, do, show)
 		if err != nil && done {
 			err = sayf("%s on %s, but the screen could not be read afterwards: %s", did, p.Name(), d.inWords(ctx, p, err))
 		}
@@ -670,7 +672,7 @@ func (d *Desk) focusFor(ctx context.Context, g given, a *deed) (*screen.Node, er
 		return a.node, nil
 	}
 	list, was := a.p.list, a.p.list.Find(id)
-	now, _, err := a.p.dev.Do(ctx, a.before, Act{Deed: DeedTap, X: a.x, Y: a.y}, true)
+	now, _, err := a.do(ctx, a.before, Act{Deed: DeedTap, X: a.x, Y: a.y}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +755,7 @@ func (d *Desk) press(ctx context.Context, g given) mcp.Answer {
 // wake turns the screen on, and lets a lock screen that needs no code go. It never tries a code.
 func (d *Desk) wake(ctx context.Context, g given) mcp.Answer {
 	return d.on(ctx, g, NeedsNothing, func(ctx context.Context, p *phone, a *deed) (mcp.Answer, error) {
-		l, _, err := p.dev.Do(ctx, nil, Act{Deed: DeedWake}, true)
+		l, _, err := a.do(ctx, nil, Act{Deed: DeedWake}, true)
 		if err != nil {
 			return mcp.Answer{}, err
 		}

@@ -2,6 +2,7 @@ package drive
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -34,6 +35,16 @@ type deed struct {
 	app    string // the app the action is about, when it names one
 	said   string // the AI tool's own words for it
 	told   string // the answer without the list that may follow it, for the log
+	// touched says that the phone was asked to do something and may have done it, whatever came of the call.
+	touched bool
+}
+
+// do does act on a's phone, and notes that it did.
+func (a *deed) do(ctx context.Context, before *Look, act Act, elements bool) (after *Look, did bool, err error) {
+	after, did, err = a.p.dev.Do(ctx, before, act, elements)
+	var no Refused
+	a.touched = a.touched || did || !errors.As(err, &no)
+	return after, did, err
 }
 
 // aim sets where the action goes: at the element an id names, or at a point of the picture. required says that one must be given.

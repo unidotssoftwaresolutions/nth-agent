@@ -92,6 +92,8 @@ type Phone struct {
 	Asks       bool              // an install waits until a person taps to allow it, which a test does by taking this away
 	Asked      int               // how many times it asked
 	Displays   int               // beside the first
+	Shown      string            // a screen of a test's own, in place of what Screen names: what the hierarchy holds
+	Next       string            // the one a tap on Shown then opens
 	Frame      int               // pictures taken
 	Ran        []string          // every command line it was given
 	Typed      []string          // every text typed, as it arrived
@@ -505,6 +507,9 @@ func (p *Phone) pixels(moves byte) []byte {
 
 // XML is the phone's screen as uiautomator writes it.
 func (p *Phone) XML() string {
+	if p.Shown != "" {
+		return fmt.Sprintf(hierarchy, p.Shown)
+	}
 	if p.Screen == "lobby" {
 		s := lobbyXML
 		if p.Fields["touched"] != "" {
@@ -596,6 +601,11 @@ func (p *Phone) XML() string {
 	return `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` + b.String() + `</hierarchy>`
 }
 
+// Node is one element of a test's own screen (Shown); inner is what it holds.
+func Node(class, id, text, desc, more, bounds, inner string) string {
+	return plainNode(class, id, text, desc, more, bounds, inner)
+}
+
 // plainNode is one element of the two screens below, which hold others inside them; inner is what it holds.
 func plainNode(class, id, text, desc, more, bounds, inner string) string {
 	return fmt.Sprintf(`<node text="%s" resource-id="%s" class="%s" package="%s" content-desc="%s" enabled="true" %s bounds="%s">%s</node>`,
@@ -645,6 +655,12 @@ func (p *Phone) tap(x, y int) {
 		}
 	}
 	if hit == nil {
+		return
+	}
+	if p.Shown != "" {
+		if p.Next != "" {
+			p.Shown, p.Next = p.Next, ""
+		}
 		return
 	}
 	name := hit.OwnName()

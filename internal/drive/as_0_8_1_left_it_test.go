@@ -111,11 +111,23 @@ func TestTheRecordsAreReadByOneRule(t *testing.T) {
 	}
 }
 
+// AMENDED (0.11.0): A CHECK OF save_test TAKES AN id, which the answer gives when several elements show its text. WAS: after, shows and check alone.
+// The files stay as 0.8.1 wrote them. This one argument, word for word, is taken out once before the lists are compared, and a list that has
+// save_test and not this argument fails; so every other character is held as it was.
+func withoutTheID(t *testing.T, list string) string {
+	t.Helper()
+	const added = `,"id":{"type":"string","description":"Only when the answer asks which one."}`
+	if saves := strings.Count(list, `"name":"save_test"`); strings.Count(list, added) != saves {
+		t.Fatalf("a check's id is in the list %d times, and save_test %d times", strings.Count(list, added), saves)
+	}
+	return strings.Replace(list, added, "", 1)
+}
+
 func TestTheToolListsAre081s(t *testing.T) {
 	as081(t, "instructions.txt", Instructions+"\n")
-	as081(t, "list.json", listOf(t, &Desk{}))
-	as081(t, "list-read-only.json", listOf(t, &Desk{ReadOnly: true}))
-	as081(t, "list-app-changes.json", listOf(t, &Desk{AppChanges: true}))
+	as081(t, "list.json", withoutTheID(t, listOf(t, &Desk{})))
+	as081(t, "list-read-only.json", withoutTheID(t, listOf(t, &Desk{ReadOnly: true})))
+	as081(t, "list-app-changes.json", withoutTheID(t, listOf(t, &Desk{AppChanges: true})))
 }
 
 // whereabouts is a computer of that system with nothing on it but the programs named.

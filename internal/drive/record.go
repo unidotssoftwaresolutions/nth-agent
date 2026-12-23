@@ -177,6 +177,9 @@ func (d *Desk) keepRecord(a *deed, ans mcp.Answer) mcp.Answer {
 		e.AppAfter = a.after.App
 	}
 	d.done = append(d.done, e)
+	if a.touched || (!ans.Failed && !teststeps.Looks(a.tool)) {
+		d.acted(a.p.ID, a.after)
+	}
 	if d.Log == nil {
 		return ans
 	}

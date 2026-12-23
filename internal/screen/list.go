@@ -3,6 +3,7 @@ package screen
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -265,6 +266,19 @@ func (i Item) Line(mask func(string) string) string {
 	}
 	fmt.Fprintf(&b, "%d,%d,%d,%d", i.Box.X1, i.Box.Y1, i.Box.X2, i.Box.Y2)
 	return b.String()
+}
+
+// LineOf is the line that tells of n, under another id: its own, or that of the control whose name says n's words too.
+func (l *List) LineOf(n *Node, id string, mask func(string) string) string {
+	item := Item{Node: n, Role: "text", Name: clip(oneLine(masked(n.OwnName(), mask)), nameLong), Box: l.Scale.ToPicture(n.Box)}
+	for p := n; p != nil; p = p.Parent {
+		if i := slices.IndexFunc(l.Items, func(i Item) bool { return i.Node == p }); i >= 0 && (p == n || !p.Scrolls()) {
+			item = l.Items[i]
+			break
+		}
+	}
+	item.ID = id
+	return item.Line(mask)
 }
 
 // Contents is what a field holds, in the words of the list. A password's is never said. An iPhone gives it as dots, one for each character, and

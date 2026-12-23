@@ -4,6 +4,19 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.11.0
+
+- **A check on a price or a number is now made.** You could ask your AI tool to save a test and check that the total is $28.00, and the test
+  was saved without that check. NthCase does not look for a bare number on the whole screen, because one can be there by accident. So
+  the test passed even when the total was wrong. This was so for a price, a count, a date, a score and any text with no word of four letters.
+- **Look at the tests you saved before.** Open the test in NthCase and see whether the check is there. If it is not, do the steps again with your
+  AI tool and save the test again. A check on a text with a word in it, such as "Added to basket", was always made.
+- **Now the agent sends which element shows the number,** by its id, or by its place beside a text such as "Total". You and your AI tool do
+  nothing for it.
+- **When it cannot be sure, it says so and saves nothing yet.** If the number was not on the screen after that step, your AI tool is told. If it is
+  there more than once, your AI tool is asked which one you mean.
+- **A number in a web page inside an app still cannot be checked this way.** NthCase then says that the check was not made.
+
 ## 0.10.2
 
 - **Nothing works differently,** so there is no need to update.

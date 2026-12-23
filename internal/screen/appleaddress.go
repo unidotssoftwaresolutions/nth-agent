@@ -24,8 +24,9 @@ import (
 // appled is an element as Apple described it, before anything was left out.
 type appled struct {
 	kind, name, label, placeholder string
-	sized                          bool // it has a width and a height, in whole points, as the Recorder reads them
-	parent, end                    int  // the element it stands in (-1 for the first), and the place after the last element inside it
+	value                          string // what a run reads of it, before its label (check.go)
+	sized                          bool   // it has a width and a height, in whole points, as the Recorder reads them
+	parent, end                    int    // the element it stands in (-1 for the first), and the place after the last element inside it
 }
 
 func rawApple(el xml.StartElement) appled {
@@ -42,6 +43,8 @@ func rawApple(el xml.StartElement) appled {
 			a.name = at.Value
 		case "label":
 			a.label = at.Value
+		case "value":
+			a.value = at.Value
 		case "placeholderValue":
 			a.placeholder = at.Value
 		case "width":

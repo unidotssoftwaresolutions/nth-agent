@@ -908,8 +908,8 @@ an NthCase account. The first time, the answer gives a link and a short code: op
 Connect, and ask again.
 
 - **What is sent:** the test's name, the app's package name or bundle id, the steps `test_steps` shows with the text that was typed, and the checks
-  you asked for. No picture, nothing else that was on the screen, nothing about your phone. A password typed as a secret is never
-  sent: the test uses a login saved in your workspace.
+  you asked for. A check on a number is sent with the id or the place of the element that shows it. No picture, nothing else that was on
+  the screen, nothing about your phone. A password typed as a secret is never sent: the test uses a login saved in your workspace.
 - **When:** only while your AI tool calls `save_test`. If nobody does, `mcp` asks NthCase nothing and keeps no account.
 - **A test saved from a simulator** runs on NthCase's own build of the app, not on
   the one on your Mac. If the app in NthCase has none yet, upload the `.app` folder Xcode built, zipped. The answer says so once,

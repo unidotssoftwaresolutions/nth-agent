@@ -14,10 +14,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/http/httptrace"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Host is the one address an agent may ask.
@@ -83,6 +86,7 @@ type saved struct {
 	Steps, Checks int
 	State         string
 	first         bool
+	notMade       []string // the texts of the checks it did not make
 }
 
 // New is a server with one app, com.example.shop, and one saved login.
@@ -401,10 +405,83 @@ type step struct {
 type sent struct {
 	OperationID, PackageID, AppID, Platform, Name, AgentVersion string
 	Steps                                                       []step
-	Checks                                                      []struct {
-		After        int
-		Shows, Check string
+	Checks                                                      []check
+}
+
+type check struct {
+	After                  int
+	Shows, Check, Selector string
+}
+
+// AN ADDRESS ON A CHECK (NthCase, 2026-12-23): the element whose text the check reads. It stands beside an exact text and nothing else, and it
+// names no web address and no saved login. Blank is none.
+var (
+	webAddress = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://|\bwww\.`)
+	reference  = regexp.MustCompile(`(?i)\{\{\s*(secret|var|file)\s*:`)
+)
+
+// longest is how many characters one step may have, what is checked after it included.
+const longest = 12000
+
+// wrongWith is why NthCase takes no such check, "" when it does.
+func (c check) wrongWith() string {
+	shows, words, selector := strings.TrimSpace(c.Shows), strings.TrimSpace(c.Check), strings.TrimSpace(c.Selector)
+	switch {
+	case selector == "":
+		return ""
+	case words != "":
+		return "A check in words can't name an element. Send the element with the exact text it shows, or leave it out."
+	case shows == "":
+		return "A check needs the exact text the screen shows, or words saying what to check."
+	case webAddress.MatchString(selector):
+		return "A check can't name a web address. The NthCase agent saves what was done on the phone's screen."
+	case reference.MatchString(selector):
+		return "A check has a {{…}} reference that is not one of the app's saved logins. Use plain text, or name a saved login in a step that types."
 	}
+	return ""
+}
+
+// made says whether NthCase makes the check: an exact text with no word in it is looked for in the element that shows it, and nowhere else.
+func (c check) made() bool {
+	if strings.TrimSpace(c.Shows) == "" || strings.TrimSpace(c.Selector) != "" {
+		return true
+	}
+	run := 0
+	for _, r := range c.Shows {
+		if r > 0xFFFF || !unicode.IsLetter(r) {
+			run = 0
+			continue
+		}
+		if run++; run == 4 {
+			return true
+		}
+	}
+	return false
+}
+
+// notMade is NthCase's sentence about the checks it did not make, with a space after it, "" when it made them all.
+func notMade(texts []string) string {
+	var quoted []string
+	for i, one := range texts {
+		if i == 3 { // it names three at most, and 40 characters of each
+			quoted = append(quoted, fmt.Sprint(len(texts)-3, " more"))
+			break
+		}
+		if r := []rune(one); len(r) > 40 {
+			one = string(r[:39]) + "…"
+		}
+		quoted = append(quoted, `"`+one+`"`)
+	}
+	const why = "a number or a short word can show up anywhere on a screen."
+	switch len(texts) {
+	case 0:
+		return ""
+	case 1:
+		return "The check for " + quoted[0] + " was not made: " + why + " To check it, name the element that shows it, or give a longer text. "
+	}
+	last := len(quoted) - 1
+	return "The checks for " + strings.Join(quoted[:last], ", ") + " and " + quoted[last] + " were not made: " + why +
+		" To check them, name the element that shows each one, or give longer texts. "
 }
 
 func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
@@ -436,6 +513,19 @@ func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
 	for i, one := range b.Steps {
 		if one.Order != i+1 {
 			return refuse(400, "save_refused", "The steps are not numbered 1, 2, 3 in order, so this save can't be read. Update the NthCase agent.")
+		}
+	}
+	for _, one := range b.Checks {
+		if wrong := one.wrongWith(); wrong != "" {
+			return refuse(400, "save_refused", "%s", wrong)
+		}
+		if one.After < 1 || one.After > len(b.Steps) || strings.TrimSpace(one.Selector) == "" {
+			continue // only the length an address adds is this stand-in's to hold
+		}
+		at := b.Steps[one.After-1]
+		if n := utf8.RuneCountInString(at.Instruction + at.Value + at.Selector + at.ScrollContainer + one.Shows + one.Selector); n > longest {
+			return refuse(400, "save_refused", "Step %d has %s characters; a step may have at most 12,000 characters (its instruction, expected result, value, selectors and context together). Shorten it, or split it into more steps.",
+				one.After, thousands(n))
 		}
 	}
 	// AS NTHCASE TAKES A PLATFORM (M3 round 5): none is Android's, as every agent before it named one; Android or iOS in any casing; any other is
@@ -489,10 +579,26 @@ func (s *Server) save(r *http.Request, g *grant, body []byte) (int, fields) {
 			return refuse(409, "saved_login_needed", "Step %d names a saved login %s does not have. %s has: %s.", one.Number, names[0], names[0], strings.Join(has, "; "))
 		}
 	}
-	one := &saved{Name: b.Name, Steps: len(b.Steps), Checks: len(b.Checks), State: "ready", first: !g.hasSaved}
+	one := &saved{Name: b.Name, Steps: len(b.Steps), State: "ready", first: !g.hasSaved}
+	for _, c := range b.Checks {
+		if c.made() {
+			one.Checks++
+		} else {
+			one.notMade = append(one.notMade, strings.TrimSpace(c.Shows))
+		}
+	}
 	g.hasSaved = true
 	s.saves[b.OperationID] = one
 	return s.stands(one)
+}
+
+// thousands is a number as NthCase writes it: 12,345.
+func thousands(n int) string {
+	s := fmt.Sprint(n)
+	for at := len(s) - 3; at > 0; at -= 3 {
+		s = s[:at] + "," + s[at:]
+	}
+	return s
 }
 
 func (s *Server) stands(one *saved) (int, fields) {
@@ -513,13 +619,13 @@ func (s *Server) stands(one *saved) (int, fields) {
 	case one.State == "notReady":
 		sentence = NotReady
 	case one.Checks == 0 && one.first:
-		sentence = fmt.Sprintf(`%s "%s": %s. It checks nothing yet, so a run shows only that the app did not crash. Open it: %s`, begins, one.Name, count(one.Steps, "step"), Page)
+		sentence = fmt.Sprintf(`%s "%s": %s. It checks nothing yet, so a run shows only that the app did not crash. %sOpen it: %s`, begins, one.Name, count(one.Steps, "step"), notMade(one.notMade), Page)
 	case one.Checks == 0:
-		sentence = fmt.Sprintf(`%s: %s. It checks nothing yet, so a run shows only that the app did not crash. Open it: %s`, begins, count(one.Steps, "step"), Page)
+		sentence = fmt.Sprintf(`%s: %s. It checks nothing yet, so a run shows only that the app did not crash. %sOpen it: %s`, begins, count(one.Steps, "step"), notMade(one.notMade), Page)
 	case one.first:
-		sentence = fmt.Sprintf(`%s "%s": %s, %s. Open it to run it: %s`, begins, one.Name, count(one.Steps, "step"), count(one.Checks, "check"), Page)
+		sentence = fmt.Sprintf(`%s "%s": %s, %s. %sOpen it to run it: %s`, begins, one.Name, count(one.Steps, "step"), count(one.Checks, "check"), notMade(one.notMade), Page)
 	default:
-		sentence = fmt.Sprintf(`%s: "%s", %s, %s. Open it to run it: %s`, begins, one.Name, count(one.Steps, "step"), count(one.Checks, "check"), Page)
+		sentence = fmt.Sprintf(`%s: "%s", %s, %s. %sOpen it to run it: %s`, begins, one.Name, count(one.Steps, "step"), count(one.Checks, "check"), notMade(one.notMade), Page)
 	}
 	return 200, fields{"success": true, "data": fields{"state": one.State, "sentence": sentence, "workspaceName": s.Workspace, "page": Page}}
 }

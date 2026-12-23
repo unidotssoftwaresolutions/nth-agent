@@ -50,6 +50,9 @@ type Desk struct {
 	logSaid  bool
 	installs []*installing      // installs under way, and those that ended and nobody was told of (install.go)
 	done     []sessionlog.Entry // what was done in this session, as the log has it: an action's number is its place here, from 1
+	// saw is the screen each action that touched a phone left there, by the action's number, and last is each phone's last such action (checks.go)
+	saw  map[int]*reading
+	last map[string]int
 	// toldSaved is the apps for which a Words.Saved was said already, with those words
 	toldSaved map[string]bool
 }

@@ -13,8 +13,8 @@ import (
 // ── SAVING WHAT THIS SESSION DID AS A TEST ───────────────────────────────────────────────────────────────────────────
 //
 // WHAT IS SENT IS MADE OF teststeps.Of'S STEPS AND NOTHING ELSE. The AI tool gives a name, a range, checks, the names of saved logins and an
-// app; there is no argument for an action or an address. This file only makes the save: what can be refused without asking NthCase is refused
-// here, and Account, which has the network this package has not, sends the rest.
+// app; there is no argument for an action or an address. The address on a check is the agent's own (checks.go). This file only makes the save: what can
+// be refused without asking NthCase is refused here, and Account, which has the network this package has not, sends the rest.
 
 // Account saves a test in the workspace this computer is linked to (internal/account), or says what has to happen first. which is the app the
 // person chose, "" when nobody asked. Its words are shown as they are; saved says that NthCase took the test.
@@ -95,7 +95,11 @@ func (d *Desk) toSave(g given) (save teststeps.Save, phone string, err error) {
 				return save, "", sayf("Step %s is not a step of this test, so nothing can be checked after it. Call test_steps to see the steps.", fmt.Sprint(int(*n)))
 			}
 		}
-		save.Checks = append(save.Checks, teststeps.Check{After: after, Shows: c.text("shows"), Check: c.text("check")})
+		selector, err := d.reads(t, after-1, c)
+		if err != nil {
+			return save, "", err
+		}
+		save.Checks = append(save.Checks, teststeps.Check{After: after, Shows: c.text("shows"), Check: c.text("check"), Selector: selector})
 	}
 	return save, t.Phone, nil
 }

@@ -25,11 +25,12 @@ type Saved struct {
 	ScrollContainer string `json:"scrollContainer,omitempty"`
 }
 
-// Check is what to check after a step: a text the screen shows, or words.
+// Check is what to check after a step: a text the screen shows, and the address of the element that shows it if the agent found one, or words.
 type Check struct {
-	After int    `json:"after"` // the step's order
-	Shows string `json:"shows,omitempty"`
-	Check string `json:"check,omitempty"`
+	After    int    `json:"after"` // the step's order
+	Shows    string `json:"shows,omitempty"`
+	Check    string `json:"check,omitempty"`
+	Selector string `json:"selector,omitempty"`
 }
 
 // Saved is the steps as they are sent. logins is the saved login of a step that typed one, by its place in t.Steps: such as Login.password. A
