@@ -187,8 +187,7 @@ func stringTexts(file *ast.File) []string {
 	return texts
 }
 
-// THE PACKAGE'S OWN FILES, AS THEY SHIP: the customer half of the README (with {{PACKAGE}} still in it, which the publish
-// fills in), the CHANGELOG, the notices, and the shim and manifest.
+// THE PACKAGE'S OWN FILES, AS THEY SHIP: the customer half of the README , the CHANGELOG, the notices, and the shim and manifest.
 func TestNoShippedTextRunsAPackageWeDoNotHold(t *testing.T) {
 	root := repoRoot(t)
 	name := packageName(t)
@@ -198,7 +197,7 @@ func TestNoShippedTextRunsAPackageWeDoNotHold(t *testing.T) {
 	if !found {
 		t.Fatal("instrument guard: the README has no NOT-FOR-THE-REGISTRY marker, so its customer half cannot be read")
 	}
-	problems := commandProblems("README.md", customer, bare, "{{PACKAGE}}")
+	problems := commandProblems("README.md", customer, bare, name)
 	shipped := 0
 	for _, rel := range []string{"CHANGELOG.md", "THIRD_PARTY_NOTICES.txt", "NOTICE", "SECURITY.md", "CONTRIBUTING.md", "publish/npm/index.js", "publish/npm/package.json",
 		"publish/mcp/server.json"} {

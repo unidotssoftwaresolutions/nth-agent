@@ -294,6 +294,7 @@ func TestNoTwoWorkflowsShareAJobName(t *testing.T) {
 var censusExempt = map[string]string{
 	".github/workflows/publish-npm.yml:version": "A comment recording the defect this repository removed — the invented pin, quoted beside the words 'a package that does not exist and a version nobody ever published' — so a reader of the workflow learns what the tokens replaced; no reader can take it as an instruction.",
 	".github/workflows/publish-npm.yml:package": "Two comments telling a person which name the package was given, so the name they type into this workflow's confirm_name gate is the right one; the gate itself compares against package.json, never these comments.",
+	"README.md:package":                         "GitHub shows this file as it stands, and nothing fills a token in there: a visitor copied `npx {{PACKAGE}}@latest`, which runs nothing. TestTheReadmeReadsWellAsItStands holds the name to package.json's.",
 	"publish/mcp/server.json:package":           "The MCP Registry's entry has to say which npm package it starts, and nothing fills it in from package.json; TestTheRegistryEntryIsThePackagesOwn holds the two to one name.",
 }
 

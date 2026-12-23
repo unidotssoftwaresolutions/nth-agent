@@ -91,11 +91,11 @@ func TestEveryVerbInTheTableIsDocumentedInTheReadme(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, verb := range verbs {
-		// `npx {{PACKAGE}}@latest <verb>` — the form a person can copy after the README's own install, not a bare word that
+		// `npx nthcase-agent@latest <verb>` — the form a person can copy after the README's own install, not a bare word that
 		// might be prose. The bare `nth-agent <verb>` is not on their PATH after npx, and `npx nth-agent` is another package.
 		// @latest (NTH_AGENT_0_4_3): with no version npx runs whatever copy it already has.
-		if !strings.Contains(string(readme), "npx {{PACKAGE}}@latest "+verb) {
-			t.Fatalf("the binary has a %q verb and the README does not document `npx {{PACKAGE}}@latest %s` — "+
+		if !strings.Contains(string(readme), "npx nthcase-agent@latest "+verb) {
+			t.Fatalf("the binary has a %q verb and the README does not document `npx nthcase-agent@latest %s` — "+
 				"this is the first page a developer meets, and the whole proposition is that they do not have to "+
 				"learn our know-how", verb, verb)
 		}
@@ -118,19 +118,19 @@ func TestEveryVerbInTheTableIsDocumentedInTheReadme(t *testing.T) {
 	listed := map[string]int{}
 	for _, line := range strings.Split(block, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 3 || fields[0] != "npx" || fields[1] != "{{PACKAGE}}@latest" {
-			t.Fatalf("the command list has a line that is not `npx {{PACKAGE}}@latest <verb>`: %q", line)
+		if len(fields) < 3 || fields[0] != "npx" || fields[1] != "nthcase-agent@latest" {
+			t.Fatalf("the command list has a line that is not `npx nthcase-agent@latest <verb>`: %q", line)
 		}
 		listed[fields[2]]++
 	}
 	for _, verb := range verbs {
 		if listed[verb] != 1 {
-			t.Errorf("the command list names `npx {{PACKAGE}}@latest %s` %d time(s) — once, like every verb in the table", verb, listed[verb])
+			t.Errorf("the command list names `npx nthcase-agent@latest %s` %d time(s) — once, like every verb in the table", verb, listed[verb])
 		}
 		delete(listed, verb)
 	}
 	for extra := range listed {
-		t.Errorf("the command list names `npx {{PACKAGE}}@latest %s`, and the binary has no such verb", extra)
+		t.Errorf("the command list names `npx nthcase-agent@latest %s`, and the binary has no such verb", extra)
 	}
 }
 

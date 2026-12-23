@@ -370,12 +370,11 @@ func TestTheSelfUpdateRefusalSaysWhatItActuallyRefuses(t *testing.T) {
 	// ⚠️ THE PIN IS DERIVED NOW, AND THIS SEAL HAD TO BE RE-ARGUED TO SAY SO. It used to require a literal
 	// `@1.4` shape, and that literal was exactly the defect A_REPOSITORY_NAME_THE_BINARY_CARRIES_FOREVER found:
 	// the README taught `npx nth-agent@1.4.0`, a package that does not exist pinned to a version nobody ever
-	// published. A version typed into prose is a fact with no source. So the tree carries `@{{VERSION}}`, the
-	// publish step substitutes it from the tag it is publishing, and REFUSES if any token survives — which means
-	// the page a reader actually meets shows a real, shipped version. Both forms count as the pin here; the
-	// argument the seal was written with is untouched.
+	// published. A version typed into prose is a fact with no source. So a workflow carries `@{{VERSION}}`, which a
+	// step fills from the tag, and the README says `@X.Y.Z`, since GitHub shows it as it stands. Each counts as the
+	// pin here; the argument the seal was written with is untouched.
 	root := repoRoot(t)
-	pinned := regexp.MustCompile(`@(?:\d+\.\d+|\{\{VERSION\}\})`)
+	pinned := regexp.MustCompile(`@(?:\d+\.\d+|X\.Y\.Z|\{\{VERSION\}\})`)
 
 	files := []string{filepath.Join(root, "README.md")}
 	workflows, err := os.ReadDir(filepath.Join(root, ".github", "workflows"))
@@ -766,32 +765,22 @@ func checkTheirsAlone(t *testing.T, name, customer string) {
 	}
 }
 
-func TestNoUnderivedNameOrVersionSurvivesInTheReadme(t *testing.T) {
-	// ⚠️ `1.4.0` MUST BE UNABLE TO COME BACK. The README taught `npx nth-agent@1.4.0` — a package that does not
-	// exist, pinned to a version nobody ever published. 8fe743d rewrote the old package name mechanically and
-	// the example came loose from both halves of what it was teaching; `agentDistribution.ts`'s docblock warns
-	// about that exact invented number BY NAME, one repository away.
-	//
-	// A version or a package name typed into prose is a fact with no source. Both are tokens now, substituted at
-	// publish time from package.json and from the tag being published, so neither can drift from what ships.
+// GITHUB SHOWS README.md AS IT STANDS. The package's name was a token here, {{PACKAGE}}, which only the publish to npm filled in, so for as
+// long as the repository was public the first command on its page was `npx -y {{PACKAGE}}@latest mcp`, and whoever copied it ran nothing. The
+// name is written out now, and this holds it to package.json's. No version is: that is a fact with no source, and the last one typed here
+// (`npx nth-agent@1.4.0`) was never published. The pinned form says X.Y.Z.
+func TestTheReadmeReadsWellAsItStands(t *testing.T) {
 	readme := readmeText(t)
 	customer, _, _ := strings.Cut(readme, readmeBoundary)
-
 	if m := regexp.MustCompile(`@\d+\.\d+(?:\.\d+)?`).FindString(customer); m != "" {
-		t.Fatalf("the customer's half of README.md pins %q. That is a version literal with no source: nothing "+
-			"checks it was ever published, and the last one taught a build that never existed. Write "+
-			"`@{{VERSION}}`, which the publish step fills from the tag it is publishing.", m)
+		t.Errorf("the customer's half of README.md pins %q, and nothing checks that it was ever published. Write `@X.Y.Z`.", m)
 	}
-
-	name, _ := npmPackageJSON(t)["name"].(string)
-	if strings.Contains(customer, name) {
-		t.Fatalf("the customer's half of README.md types the package name %q. It is declared in package.json and "+
-			"a seal holds that to ONE occurrence; typing it here is a second home for it, and the rename that "+
-			"prompted this slice is what a second home costs. Write `{{PACKAGE}}`.", name)
+	if m := regexp.MustCompile(`\{\{[^}\n]*\}\}`).FindString(customer); m != "" {
+		t.Errorf("README.md holds the token %q, and GitHub shows it to everybody as it is", m)
 	}
-	if !strings.Contains(customer, "{{PACKAGE}}") || !strings.Contains(customer, "{{VERSION}}") {
-		t.Fatal("the customer's half no longer uses the {{PACKAGE}} / {{VERSION}} tokens — the install line and " +
-			"the pin example are what a reader copies, and both must come from the package being published")
+	name := packageName(t)
+	if n := strings.Count(customer, name+"@latest"); n < 29 {
+		t.Errorf("instrument guard: the README runs %s@latest %d time(s), and it taught 29 commands at v0.4.2", name, n)
 	}
 }
 

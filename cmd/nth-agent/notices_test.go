@@ -176,7 +176,7 @@ func TestTheReadmeSaysWhereTheNoticesAre(t *testing.T) {
 		t.Fatal("the half of the README the npm page carries has no `## Third-party notices` section")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
-	for _, says := range []string{"`THIRD_PARTY_NOTICES.txt`", "`npx {{PACKAGE}}@latest notices`"} {
+	for _, says := range []string{"`THIRD_PARTY_NOTICES.txt`", "`npx nthcase-agent@latest notices`"} {
 		if !strings.Contains(section, says) {
 			t.Errorf("the README's third-party notices section does not say %s", says)
 		}

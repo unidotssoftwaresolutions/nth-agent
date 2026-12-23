@@ -291,12 +291,9 @@ func TestThePromiseIsTheSameInTheReadmeHelpAndDoctor(t *testing.T) {
 		}
 	}
 	customer, _, _ := strings.Cut(readmeText(t), readmeBoundary)
-	// The README as the publish stamps it, which is what a customer reads: the promise names `npx <package> capture
-	// disable`, and the README may only spell the package {{PACKAGE}}.
-	customer = strings.ReplaceAll(customer, "{{PACKAGE}}", packageName(t))
 	for name, text := range map[string]string{
 		"the README (the half customers read)": customer,
-		"the README's option reference":        strings.ReplaceAll(captureReference(t)+readmeSection(t, "## Every option, in full"), "{{PACKAGE}}", packageName(t)),
+		"the README's option reference":        captureReference(t) + readmeSection(t, "## Every option, in full"),
 	} {
 		if !strings.Contains(fold(text), promise) {
 			t.Errorf("%s does not say the promise as written:\n%s", name, capture.ThePromise())
@@ -334,14 +331,14 @@ func TestTheCaptureSectionSaysWhereToReadMore(t *testing.T) {
 	}
 }
 
-// THE README SEAL, EXTENDED TO A VERB'S OWN WORDS: `npx {{PACKAGE}}@latest capture enable` is a command a person types, so
+// THE README SEAL, EXTENDED TO A VERB'S OWN WORDS: `npx nthcase-agent@latest capture enable` is a command a person types, so
 // the README documents it as typed, with @latest (NTH_AGENT_0_4_3).
 func TestEveryVerbsOwnWordsAreDocumentedInTheReadme(t *testing.T) {
 	readme := readmeText(t)
 	documented := 0
 	for _, verb := range verbs {
 		for _, sub := range verb.Subcommands {
-			command := "npx {{PACKAGE}}@latest " + verb.Name + " " + sub.Name
+			command := "npx nthcase-agent@latest " + verb.Name + " " + sub.Name
 			if !strings.Contains(readme, command) {
 				t.Errorf("the binary has `%s` and the README does not document it", command)
 			}

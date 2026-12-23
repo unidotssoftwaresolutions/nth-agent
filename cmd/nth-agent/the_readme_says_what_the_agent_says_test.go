@@ -82,7 +82,7 @@ func TestTheReadmeQuotesTheAgentsOwnWords(t *testing.T) {
 	}
 	_, first, _ := strings.Cut(customer, "\n```\n")
 	first, _, _ = strings.Cut(first, "\n```")
-	if want := strings.ReplaceAll(add, command.Package, "{{PACKAGE}}"); first != want {
+	if want := add; first != want {
 		t.Errorf("the README's first command is %q, and mcp setup gives Claude Code %q", first, want)
 	}
 
@@ -188,7 +188,7 @@ func TestTheHelpAndTheReadmeSayOneThingOfMcp(t *testing.T) {
 	if !found {
 		t.Fatalf("instrument guard: no mcp line read out of the help: %q", line)
 	}
-	if !strings.Contains(readmeCustomerHalf(t), "npx {{PACKAGE}}@latest mcp          # "+says+" (") {
+	if !strings.Contains(readmeCustomerHalf(t), "npx nthcase-agent@latest mcp          # "+says+" (") {
 		t.Errorf("the README's command list does not say of mcp what the help says: %q", says)
 	}
 }
@@ -198,7 +198,7 @@ func TestTheHelpAndTheReadmeSayOneThingOfMcp(t *testing.T) {
 // backslash goes on in the next. A value in double quotes is one word. A part in brackets is optional, and an ellipsis stands for what
 // another part says: both are left out. A command of one word is the name of a verb, which the verb census holds.
 func readmeCommands(text string) [][]string {
-	const lead = "npx {{PACKAGE}}@latest "
+	const lead = "npx nthcase-agent@latest "
 	text = regexp.MustCompile(`\\\n\s*`).ReplaceAllString(text, "")
 	word := regexp.MustCompile(`"[^"]*"|[^\s"]+`)
 	var commands [][]string
@@ -246,7 +246,7 @@ func TestEveryCommandTheReadmeShowsIsOneTheAgentTakes(t *testing.T) {
 	}
 	t.Logf("%d commands read, each taken: %q", len(commands), commands)
 	// THE WALK CAN SAY NO: a command the agent has not got is refused here too.
-	for _, planted := range []string{"`npx {{PACKAGE}}@latest mcp start`", "npx {{PACKAGE}}@latest devices --platform ios   prose"} {
+	for _, planted := range []string{"`npx nthcase-agent@latest mcp start`", "npx nthcase-agent@latest devices --platform ios   prose"} {
 		words := readmeCommands(planted)[0]
 		var out, errOut strings.Builder
 		if inv, _ := parse(words, verbs, &out, &errOut); inv != nil {

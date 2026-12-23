@@ -8,14 +8,14 @@ import (
 
 // ── THE README TEACHES COMMANDS THAT RUN THE NEWEST RELEASE (NTH_AGENT_0_4_3 item 4) ──────────────────────────────
 //
-// At v0.4.2 the README taught 29 lines of `npx {{PACKAGE}} <verb>` with no version, and said twice that npx fetches the
+// At v0.4.2 the README taught 29 lines of `npx nthcase-agent <verb>` with no version, and said twice that npx fetches the
 // latest published version by default. It does not: with no version npx runs a copy it already has, however old it is
 // (internal/command, read from npm's own source), which is what the operator met on 2026-10-24. Every command the README
-// teaches carries @latest now, or @{{VERSION}} where the line is about pinning, and the page says what npx does with each.
+// teaches carries @latest now, or @X.Y.Z where the line is about pinning, and the page says what npx does with each.
 
-// npxOfThePackage is every `npx {{PACKAGE}}` in the README, with what follows the name (a version, or nothing). The name may
+// npxOfThePackage is every `npx nthcase-agent` in the README, with what follows the name (a version, or nothing). The name may
 // break across a line, as prose wraps it, and npx's own -y may stand before it.
-var npxOfThePackage = regexp.MustCompile(`npx\s+(?:-y\s+)?\{\{PACKAGE\}\}(@\S*)?`)
+var npxOfThePackage = regexp.MustCompile(`npx\s+(?:-y\s+)?nthcase-agent(@\S*)?`)
 
 func TestEveryCommandTheReadmeTeachesNamesItsVersion(t *testing.T) {
 	readme := readmeText(t)
@@ -28,7 +28,7 @@ func TestEveryCommandTheReadmeTeachesNamesItsVersion(t *testing.T) {
 	for _, m := range commands {
 		switch m[1] {
 		case "@latest":
-		case "@{{VERSION}}":
+		case "@X.Y.Z":
 			pinned++
 		default:
 			bare = append(bare, strings.ReplaceAll(m[0], "\n", " "))
@@ -36,11 +36,11 @@ func TestEveryCommandTheReadmeTeachesNamesItsVersion(t *testing.T) {
 	}
 	if len(bare) > 0 {
 		t.Fatalf("the README teaches %d command(s) with no version, and npx then runs whatever copy it already has, however "+
-			"old: write `npx {{PACKAGE}}@latest`, or `@{{VERSION}}` where the line is about pinning:\n  %s",
+			"old: write `npx nthcase-agent@latest`, or `@X.Y.Z` where the line is about pinning:\n  %s",
 			len(bare), strings.Join(bare, "\n  "))
 	}
 	if pinned == 0 {
-		t.Fatal("the README no longer shows the pinned form, `npx {{PACKAGE}}@{{VERSION}}`")
+		t.Fatal("the README no longer shows the pinned form, `npx nthcase-agent@X.Y.Z`")
 	}
 }
 
@@ -64,7 +64,7 @@ func TestTheReadmeSaysWhatNpxDoesWithEachForm(t *testing.T) {
 		// with @latest
 		"With `@latest` after the name, as every command on this page has it, `npx` asks the registry for the newest release each time.",
 		// with a version
-		"`npx {{PACKAGE}}@{{VERSION}} …` runs exactly that release, every time, on every machine, until you change the pin.",
+		"`npx nthcase-agent@X.Y.Z …` runs exactly that release, every time, on every machine, until you change the pin.",
 	} {
 		if !strings.Contains(flat, claim) {
 			t.Errorf("the README's `## Getting it` must say:\n  %s", claim)

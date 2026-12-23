@@ -10,13 +10,13 @@ macOS, Linux or Windows.
 To add it to **Claude Code**, run this in a terminal:
 
 ```
-claude mcp add --scope user nthcase-phone -- npx -y {{PACKAGE}}@latest mcp
+claude mcp add --scope user nthcase-phone -- npx -y nthcase-agent@latest mcp
 ```
 
 For **Claude Desktop, Grok Build, VS Code or Codex**, this prints the line or the file to add:
 
 ```
-npx {{PACKAGE}}@latest mcp setup
+npx nthcase-agent@latest mcp setup
 ```
 
 Then ask your AI tool: *"What is on my phone's screen?"* If something is missing, the answer says what to do. The next section
@@ -50,20 +50,20 @@ desk, or the iOS Simulator on your Mac, and use it for you. No account and no Ap
 
 1. **A Mac with Xcode,** opened once, with your Apple account in its Settings > Accounts. A free one works.
 2. **An iPhone with iOS 17 or later,** connected with its cable and unlocked. Tap Trust when it asks.
-3. **A small helper app on it.** Run this in a terminal, once: `npx {{PACKAGE}}@latest setup-ios`. If something is missing, such as
+3. **A small helper app on it.** Run this in a terminal, once: `npx nthcase-agent@latest setup-ios`. If something is missing, such as
    Developer Mode, it says what to do, one step at a time. With a free Apple account the app lasts 7 days, and you run this again.
 
 Then connect your tool:
 
 ```
-npx {{PACKAGE}}@latest mcp setup
+npx nthcase-agent@latest mcp setup
 ```
 
 It prints the line or the file for each tool. Add yours, then ask it: *"What is on my phone's screen?"*, or on a simulator,
 *"What is on my iPhone's screen?"* If something is still missing, the answer says what to do. Do it and ask again: you do not
 have to restart your AI tool.
 
-- **To see what it did:** `npx {{PACKAGE}}@latest mcp log`. The record stays on this computer.
+- **To see what it did:** `npx nthcase-agent@latest mcp log`. The record stays on this computer.
 - **To let it look and not touch:** add `--read-only` after `mcp setup`.
 - **It sees everything on the screen while it uses it,** names, messages and notifications too, and sends what it
   reads to its own provider. We get nothing, unless you ask it to save a test. Password fields are painted over in the pictures, and left out of the text.
@@ -86,7 +86,7 @@ More is under *`mcp`, its options and tools*, further down.
 This is for running NthCase tests on the devices attached to this computer. Start here:
 
 ```
-npx {{PACKAGE}}@latest doctor
+npx nthcase-agent@latest doctor
 ```
 
 The first time, it asks which phones this computer will run tests on: Android, iPhone or both, or none if you only want your
@@ -97,14 +97,14 @@ system. Run it again after each step. When everything is ready, its last line is
 ## The commands
 
 ```
-npx {{PACKAGE}}@latest devices      # what is attached here, what is not, and what to do about it
-npx {{PACKAGE}}@latest doctor       # what this machine NEEDS to run tests, what it has, and what to do
-npx {{PACKAGE}}@latest setup-ios    # put your AI tool's helper app on an iPhone; with a team and a bundle id, build WebDriverAgent for runs
-npx {{PACKAGE}}@latest upload       # put a build on your BrowserStack account and print the id connect needs
-npx {{PACKAGE}}@latest connect      # register this machine with your workspace and keep it updated
-npx {{PACKAGE}}@latest capture      # network capture on this machine — OFF until you turn it on (see below)
-npx {{PACKAGE}}@latest mcp          # let your own AI tool use the phone or simulator here (see "Use it from your AI tool")
-npx {{PACKAGE}}@latest notices      # the third-party licences this program carries (see "Third-party notices")
+npx nthcase-agent@latest devices      # what is attached here, what is not, and what to do about it
+npx nthcase-agent@latest doctor       # what this machine NEEDS to run tests, what it has, and what to do
+npx nthcase-agent@latest setup-ios    # put your AI tool's helper app on an iPhone; with a team and a bundle id, build WebDriverAgent for runs
+npx nthcase-agent@latest upload       # put a build on your BrowserStack account and print the id connect needs
+npx nthcase-agent@latest connect      # register this machine with your workspace and keep it updated
+npx nthcase-agent@latest capture      # network capture on this machine — OFF until you turn it on (see below)
+npx nthcase-agent@latest mcp          # let your own AI tool use the phone or simulator here (see "Use it from your AI tool")
+npx nthcase-agent@latest notices      # the third-party licences this program carries (see "Third-party notices")
 ```
 
 `--help` (or `-h`) shows them on one screen, and `--version` the build version and where the notices are; both exit 0.
@@ -156,7 +156,7 @@ alone put it (*Use it from your AI tool*, above): Homebrew's folders, winget's, 
 3. Point Appium at the SDK and at Android Studio's own Java, then open a new terminal so they are read:
    `setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"` and `setx JAVA_HOME "C:\Program Files\Android\Android Studio\jbr"`.
 4. Start Appium in that terminal on this computer's own address, `appium --address 127.0.0.1`, and in another one run
-   `npx {{PACKAGE}}@latest doctor --appium http://127.0.0.1:4723`. It says what is left to do, in order. Then `connect`, as below, which asks for the token.
+   `npx nthcase-agent@latest doctor --appium http://127.0.0.1:4723`. It says what is left to do, in order. Then `connect`, as below, which asks for the token.
 
 ### `devices` — what is attached
 
@@ -192,7 +192,7 @@ from your AI tool*, above); it comes first when nothing shows that this computer
 already true and reports the ones it could not.
 
 ```
-npx {{PACKAGE}}@latest doctor --appium http://127.0.0.1:4723 \
+npx nthcase-agent@latest doctor --appium http://127.0.0.1:4723 \
   --ios-wda-bundle-id com.example.WebDriverAgentRunner --ios-team-id ABCDE12345
 ```
 
@@ -220,7 +220,7 @@ identity that does it belongs to *this* machine. This does that build, with the 
 does not pass.
 
 ```
-npx {{PACKAGE}}@latest setup-ios --ios-team-id ABCDE12345 --ios-wda-bundle-id com.example.WebDriverAgentRunner
+npx nthcase-agent@latest setup-ios --ios-team-id ABCDE12345 --ios-wda-bundle-id com.example.WebDriverAgentRunner
 ```
 
 It **states what it will do** — the project, the target, the phone, the team, and that **Apple will
@@ -237,7 +237,7 @@ user config directory unless `--derived-data-path` says otherwise.
 **Without a team and a bundle id,** here or in the environment, it sets up an iPhone for your AI tool instead:
 
 ```
-npx {{PACKAGE}}@latest setup-ios
+npx nthcase-agent@latest setup-ios
 ```
 
 It puts a small helper app on the iPhone, which needs iOS 17 or later. The app is built on your Mac with your Xcode, from
@@ -246,7 +246,7 @@ time. Before it builds anything it says what it will do and waits for your yes. 
 7 days, and you run this again. The app stays on the iPhone and runs only while it is used. To take it off:
 
 ```
-npx {{PACKAGE}}@latest setup-ios --remove
+npx nthcase-agent@latest setup-ios --remove
 ```
 
 Then ask your AI tool: *"What is on my iPhone's screen?"*
@@ -254,7 +254,7 @@ Then ask your AI tool: *"What is on my iPhone's screen?"*
 ### `upload` — put a build where BrowserStack can run it
 
 ```sh
-npx {{PACKAGE}}@latest upload --file ./app/build/outputs/apk/release/app-release.apk
+npx nthcase-agent@latest upload --file ./app/build/outputs/apk/release/app-release.apk
 ```
 
 It needs your BrowserStack credentials and **nothing else** — no farm, no workspace token — because you must be
@@ -293,7 +293,7 @@ The standing process: register, then heartbeat. With `--appium` your usable devi
 runs and driven through an outbound tunnel this agent dials itself — nothing dials in to you.
 
 ```
-npx {{PACKAGE}}@latest connect --appium http://127.0.0.1:4723 \
+npx nthcase-agent@latest connect --appium http://127.0.0.1:4723 \
   --ios-team-id ABCDE12345 --ios-wda-bundle-id com.example.WebDriverAgentRunner
 ```
 
@@ -327,7 +327,7 @@ out: `connect` names each one once, with how it is reached, `devices` and `docto
 told about them at all. To offer them too, say so:
 
 ```
-npx {{PACKAGE}}@latest connect … --offer-uncabled-devices
+npx nthcase-agent@latest connect … --offer-uncabled-devices
 ```
 
 `devices` and `doctor` take the same flag, to show what it would offer.
@@ -383,7 +383,7 @@ start is refused, and so is one whose path could point anywhere but your `--appi
   recordings and screen streams that Appium makes or uploads from this computer (XCTest's own among them), `xctrace`, XCTest bundles run from
   here, `mobile: simctl`, an app's strings read from a file here, a certificate served from here, and Appium's own server log; and, whatever their arguments, `mobile: startActivity`, `mobile: broadcast` and `mobile: deepLink`, which start an activity, send a broadcast or open an address on the phone, and which the farm's runner never sends;
 - registering a phone with your Apple developer team (`appium:allowProvisioningDeviceRegistration`). That is the yes
-  `npx {{PACKAGE}}@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID` asks you for, at this machine;
+  `npx nthcase-agent@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID` asks you for, at this machine;
 - a live view of anything but a phone's own screen server, at the address this machine reserved for it; and a live view ends when the session on its phone ends.
 
 Each refusal is a sentence in your terminal and an error the farm gets back, and nothing is sent to Appium. A redirect
@@ -426,7 +426,7 @@ drive tunnel against BrowserStack's hub instead of your local Appium:
 
 ```sh
 export NTH_AGENT_BROWSERSTACK_USER=<your BrowserStack username>
-npx {{PACKAGE}}@latest connect
+npx nthcase-agent@latest connect
 ```
 
 **It asks for the access key**, in the terminal, and does not show what you type. The username is not a secret and is set
@@ -448,7 +448,7 @@ us to install, and a session cannot start without an `app` capability naming a b
 Ask the agent to put one there — `upload` above — then give `connect` the id it returns:
 
 ```sh
-npx {{PACKAGE}}@latest upload --file ./path/to/app.apk
+npx nthcase-agent@latest upload --file ./path/to/app.apk
 export NTH_AGENT_BROWSERSTACK_APP=bs://<the id it printed>
 ```
 
@@ -463,7 +463,7 @@ way would hide the same typo.
 **Name the devices you want offered.** One `--browserstack-device` per device, as `"Name|OsVersion"`:
 
 ```sh
-npx {{PACKAGE}}@latest connect \
+npx nthcase-agent@latest connect \
   --browserstack-device "Google Pixel 9|15.0" \
   --browserstack-device "Samsung Galaxy S23|13.0"
 ```
@@ -494,7 +494,7 @@ server for that phone — the UiAutomator2 driver's on Android, the XCUITest dri
 machine keeps for that phone alone, on its loopback address, and the agent carries it through the connection it has
 already opened to your workspace: nothing dials in to you.
 
-`npx {{PACKAGE}}@latest devices` prints a `live view:` line under each usable phone, and `npx {{PACKAGE}}@latest doctor` a **live view** line
+`npx nthcase-agent@latest devices` prints a `live view:` line under each usable phone, and `npx nthcase-agent@latest doctor` a **live view** line
 per phone: *yes*, with the port it is on, or *no*, with why and what to do. A phone can be shown when Appium's driver
 for it is installed here — for an iPhone, XCUITest 8.1.0 or later, the first release that forwards a real iPhone's
 screen server to this machine — and a port is free for it. **Live view never stops a run**: a phone that cannot be
@@ -503,14 +503,14 @@ shown is still driven.
 ## Network capture — off until you turn it on
 
 A capture run records your test app's network traffic, so each request and response appears on the run's Network
-tab. **It is off.** It needs three yeses, each from a person: this machine (`npx {{PACKAGE}}@latest capture enable`, which explains
-all of this first and asks you to type `ENABLE`), each phone (`npx {{PACKAGE}}@latest capture setup`), and the scenario, which asks
+tab. **It is off.** It needs three yeses, each from a person: this machine (`npx nthcase-agent@latest capture enable`, which explains
+all of this first and asks you to type `ENABLE`), each phone (`npx nthcase-agent@latest capture setup`), and the scenario, which asks
 for capture. Android phones only, with the agent on macOS, Linux or Windows.
 
 ```
-npx {{PACKAGE}}@latest capture enable          # explains what capture does, asks you to type ENABLE, then makes this machine's CA
-npx {{PACKAGE}}@latest capture setup [SERIAL]  # copies the CA's certificate to a test phone, says how to install it, checks it
-npx {{PACKAGE}}@latest capture disable         # hands every phone back, deletes the CA's key and every capture file here
+npx nthcase-agent@latest capture enable          # explains what capture does, asks you to type ENABLE, then makes this machine's CA
+npx nthcase-agent@latest capture setup [SERIAL]  # copies the CA's certificate to a test phone, says how to install it, checks it
+npx nthcase-agent@latest capture disable         # hands every phone back, deletes the CA's key and every capture file here
 ```
 
 **The whole phone's traffic goes through this machine — use a test phone.** For the length of a capture run the
@@ -523,7 +523,7 @@ network: loopback, link-local addresses (the cloud metadata address `169.254.169
 unique-local ranges, carrier-grade NAT, and every address this machine's own network interfaces carry (a public one too), over IPv4 and IPv6. It judges the address it actually dials, after the
 name is resolved, so a name or a redirect that leads there is refused too. A refused request is in the capture with
 the reason, and the phone gets the same answer: *"refused: the capture proxy does not connect to this machine or its
-local network — to let a capture reach a local backend, restart with npx {{PACKAGE}}@latest connect …
+local network — to let a capture reach a local backend, restart with npx nthcase-agent@latest connect …
 --capture-allow-local-network"*. If your app under test talks to a backend on this machine or your office network,
 start `connect` with that flag. While it is on, `connect` says so when it starts and when each capture starts.
 
@@ -554,7 +554,7 @@ and the masked file waits only until your workspace pulls it, then is deleted �
 HTTPS, `capture enable` makes one certificate authority for this machine — RSA 2048, named *NthCase agent CA — (this
 machine's name)* — in your user config folder, its key readable by you alone and kept on this machine's own disk (capture is not turned on where that folder is on network storage). It signs a short-lived certificate (two
 days, held in memory) for each host a test phone talks to, and nothing else. Only the capture proxy reads the key,
-and nothing sends it anywhere. `npx {{PACKAGE}}@latest doctor` says when the CA ends and, from 30 days before, how to renew
+and nothing sends it anywhere. `npx nthcase-agent@latest doctor` says when the CA ends and, from 30 days before, how to renew
 it.
 
 **Backups.** The capture folder holds the key and, for an hour at most, capture files, so it is kept out of backups:
@@ -565,7 +565,7 @@ does not roam with a profile and which File History leaves out unless you add it
 the key and of capture files; deleting the folder does not reach that copy. Removing the certificate from every
 phone is what ends a copied key's use.
 
-**Turning it all off.** `npx {{PACKAGE}}@latest capture disable` stops every capture, hands every phone back (its proxy setting
+**Turning it all off.** `npx nthcase-agent@latest capture disable` stops every capture, hands every phone back (its proxy setting
 cleared, its `adb reverse` removed), deletes the CA's key and certificate and every capture file on this machine, and
 prints how to remove the certificate from each phone. Deleting is a file removal: on a disk without encryption a
 deleted file's blocks can outlive it, so keep this machine's own disk encryption on (FileVault on a Mac). **On a Samsung it is listed in two places** — *View security certificates →
@@ -588,7 +588,7 @@ nth-agent never signs or re-signs your apps, and never touches your signing cert
 network capture, it makes one certificate authority of its own, on this machine, used only to stand in for the servers
 the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to trust it. The agent
 never sends its private key anywhere and keeps it out of backups (a backup made before that, or by a tool that ignores
-it, may still hold a copy); it lasts one year, and you can remove it any time (npx {{PACKAGE}}@latest capture disable, then
+it, may still hold a copy); it lasts one year, and you can remove it any time (npx nthcase-agent@latest capture disable, then
 delete the certificate on the phone).
 
 **Read more** about what your workspace shows and keeps of a capture:
@@ -709,7 +709,7 @@ connect flags:
                   A PREREQUISITE, AND IT STAYS ONE (decided 2026-08-23): you install Appium and start
                   it yourself, on this computer's own address only: appium --address 127.0.0.1. We do
                   not put software we do not own on hardware we do not own — so the agent reports what
-                  is missing instead. Run 'npx {{PACKAGE}}@latest doctor' to see exactly what this machine needs.
+                  is missing instead. Run 'npx nthcase-agent@latest doctor' to see exactly what this machine needs.
                   Without this flag the agent reports device health only.
   --token TOKEN   the workspace agent token (or NTH_AGENT_TOKEN). TWO EXPOSURES, and they are different:
                   passing --token puts the value in argv, visible to every process on this machine
@@ -779,7 +779,7 @@ iOS real devices — THE SIGNATURE BELONGS TO THIS MACHINE:
   that does it belongs to this machine — not to the platform, which holds only its own. Declare both
   the team and the bundle id and your iPhones are offered for runs; declare neither and they are
   reported as attached and NOT offered, with the reason, instead of being offered as phones nothing
-  can drive. Run 'npx {{PACKAGE}}@latest doctor --ios-wda-bundle-id ID' to see whether the provisioning
+  can drive. Run 'npx nthcase-agent@latest doctor --ios-wda-bundle-id ID' to see whether the provisioning
   profile that build needs is in place.
 ```
 
@@ -789,7 +789,7 @@ These options are for `connect`, `doctor` and `setup-ios`. An AI tool needs none
 
 ```text
 setup-ios — the one-time build, so you do not have to assemble it from a log:
-  npx {{PACKAGE}}@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID [--udid UDID]
+  npx nthcase-agent@latest setup-ios --ios-team-id TEAM --ios-wda-bundle-id ID [--udid UDID]
 
   It builds Appium's OWN WebDriverAgent project for one attached iPhone with your team, using the
   xcodebuild flags Appium does not pass. It states exactly what it will do — including that Apple
@@ -803,8 +803,8 @@ setup-ios — the one-time build, so you do not have to assemble it from a log:
   --yes                    answer the question in advance; without it you are asked
 
 setup-ios without a team and a bundle id — the helper app for your AI tool, on one iPhone:
-  npx {{PACKAGE}}@latest setup-ios [--udid UDID] [--yes]
-  npx {{PACKAGE}}@latest setup-ios --remove [--udid UDID]
+  npx nthcase-agent@latest setup-ios [--udid UDID] [--yes]
+  npx nthcase-agent@latest setup-ios --remove [--udid UDID]
 
   With more than one iPhone or Apple team it asks which; the team is remembered. NTH_AGENT_IOS_TEAM_ID or
   NTH_AGENT_IOS_WDA_BUNDLE_ID in the environment means the build above, so unset them for this one.
@@ -814,7 +814,7 @@ setup-ios without a team and a bundle id — the helper app for your AI tool, on
 
 ```text
 upload — how a build gets into your BrowserStack account, so connect has an id to name:
-  npx {{PACKAGE}}@latest upload --file ./app/build/outputs/apk/release/app-release.apk
+  npx nthcase-agent@latest upload --file ./app/build/outputs/apk/release/app-release.apk
 
   It needs your BrowserStack credentials and nothing else: no farm, no workspace token. It prints the bs://
   id and the exact command to use it with, because an id nobody knows what to do with is half a fix.
@@ -838,32 +838,32 @@ upload — how a build gets into your BrowserStack account, so connect has an id
 
 ```text
 network capture — OFF until you turn it on here, set up each phone, and a scenario asks for it:
-  npx {{PACKAGE}}@latest capture enable          says what capture does, asks you to type ENABLE, then makes this machine's CA
-  npx {{PACKAGE}}@latest capture setup [SERIAL]  copies the CA's certificate to a test phone, says how to install it, and checks
+  npx nthcase-agent@latest capture enable          says what capture does, asks you to type ENABLE, then makes this machine's CA
+  npx nthcase-agent@latest capture setup [SERIAL]  copies the CA's certificate to a test phone, says how to install it, and checks
                                                  that the phone's browser trusts it
-  npx {{PACKAGE}}@latest capture disable         hands every phone back, deletes the CA's key and every capture file here
+  npx nthcase-agent@latest capture disable         hands every phone back, deletes the CA's key and every capture file here
   During a capture run the WHOLE phone's traffic, not only the app's, goes through this machine — use a test phone.
   Only debug builds that trust user certificates can be read. Everything is masked on this machine before it is
   sent, and masked again when it reaches us; we keep what arrives with the run for one hour, and nothing raw is
   ever kept on this machine. The agent never sends the capture CA's key anywhere and keeps it out of backups, though
   a backup made before that, or by a tool that ignores it, may still hold a copy. The CA lasts one year. To turn it
-  all off: npx {{PACKAGE}}@latest capture disable, then remove the certificate on the phone (on a Samsung, in both places).
+  all off: npx nthcase-agent@latest capture disable, then remove the certificate on the phone (on a Samsung, in both places).
 
   nth-agent never signs or re-signs your apps, and never touches your signing certificates or keychain. When you
   turn on network capture, it makes one certificate authority of its own, on this machine, used only to stand in
   for the servers the apps on your test phone talk to, so that their HTTPS can be read — and only in apps built to
   trust it. The agent never sends its private key anywhere and keeps it out of backups (a backup made before that,
   or by a tool that ignores it, may still hold a copy); it lasts one year, and you can remove it any time
-  (npx {{PACKAGE}}@latest capture disable, then delete the certificate on the phone).
+  (npx nthcase-agent@latest capture disable, then delete the certificate on the phone).
 ```
 
 ### `mcp`, its options and tools
 
 ```text
-npx {{PACKAGE}}@latest mcp setup     what to give each AI tool; the options below, typed here, go into it
-npx {{PACKAGE}}@latest mcp log       what the last AI tool did, a line each (--json: every detail)
-npx {{PACKAGE}}@latest mcp unlink    unlink this computer from your NthCase workspace, which save_test linked it to
-npx {{PACKAGE}}@latest mcp           what the AI tool starts by itself; you never type it
+npx nthcase-agent@latest mcp setup     what to give each AI tool; the options below, typed here, go into it
+npx nthcase-agent@latest mcp log       what the last AI tool did, a line each (--json: every detail)
+npx nthcase-agent@latest mcp unlink    unlink this computer from your NthCase workspace, which save_test linked it to
+npx nthcase-agent@latest mcp           what the AI tool starts by itself; you never type it
 
   --read-only           look, and not touch: the tools that touch are not in the AI tool's list at all
   --allow-app-changes   add install, uninstall and clear_data, for apps you installed; without it they are not in the list
@@ -953,20 +953,20 @@ Exit code 1 means no probe could answer — which is not the same as "nothing is
 ## Getting it
 
 ```
-npx {{PACKAGE}}@latest --version
+npx nthcase-agent@latest --version
 ```
 
 That is the whole install. The package carries the binary for your machine and runs it; there is nothing to
 download by hand, nothing to put on your `PATH`, and no repository to open.
 
-**Every command on this page runs the same way**, as `npx {{PACKAGE}}@latest <command>`. The program inside the package is
+**Every command on this page runs the same way**, as `npx nthcase-agent@latest <command>`. The program inside the package is
 called `nth-agent`, but `npx` does not leave that name on your `PATH`, and putting `npx` in front of it asks npm for a
 different package.
 
 **Say which release runs.** With no version after the name, `npx` can run a copy that is already on the machine —
 one it fetched earlier, or one installed with `npm i -g` — however old it is. With `@latest` after the name, as every
 command on this page has it, `npx` asks the registry for the newest release each time. **Pin it when you care which
-build runs:** `npx {{PACKAGE}}@{{VERSION}} …` runs exactly that release, every time, on every machine, until you
+build runs:** `npx nthcase-agent@X.Y.Z …` runs exactly that release, every time, on every machine, until you
 change the pin.
 
 **`--version` prints the release you are running**, and the npm package and the binary always agree: the publish
@@ -991,14 +991,14 @@ fetches a newer version" — `npx` does, when you type a command that asks for o
 
 - a **self-updating binary** rewrites itself *unasked*, on its own schedule, and has to be told where to fetch
   from — and whoever can answer that owns every device that machine drives;
-- **`npx`** fetches *when you type the command*, from a registry you can inspect, list and audit, and `@{{VERSION}}`
+- **`npx`** fetches *when you type the command*, from a registry you can inspect, list and audit, and `@X.Y.Z`
   pins it. The fleet does not move underneath somebody debugging it unless somebody ran something.
 
 ## Third-party notices
 
 nth-agent is built with code written by others — Go's standard library and runtime, the Go modules it uses, and one
 function ported from mitmproxy — and their licences ask that their notices travel with every copy of it. They are in
-`THIRD_PARTY_NOTICES.txt`, which ships in this package beside this README, and `npx {{PACKAGE}}@latest notices` prints the same text
+`THIRD_PARTY_NOTICES.txt`, which ships in this package beside this README, and `npx nthcase-agent@latest notices` prints the same text
 on any machine the agent runs on. The list is made from what each published program links, not kept by hand.
 nth-agent's own code is under the Apache License 2.0 (below), not under those licences.
 
