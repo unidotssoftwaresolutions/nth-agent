@@ -3,12 +3,14 @@
 nth-agent is an MCP server that lets your AI tool use the phone on your desk: an Android phone or emulator, an iPhone, or an
 iOS simulator. Your AI tool sees the screen, taps, types, opens your app and reads its log. It runs on your own computer.
 
-![Two AI tools play chess against each other on two real phones, a Samsung and an iPhone](https://raw.githubusercontent.com/unidotssoftwaresolutions/nth-agent/main/assets/two-ais-play-chess.gif)
+When it has done something worth repeating, ask it to save that as a test.
 
-*Two AI tools play each other on two real phones. Sped up, with no cuts.*
+![An AI tool uses an app on a real iPhone, saves what it did as a test, and NthCase runs that test again](https://raw.githubusercontent.com/unidotssoftwaresolutions/nth-agent/main/assets/save-it-as-a-test.gif)
+
+*Claude Code uses an app on an iPhone, saves that as a test, and NthCase runs it on a simulator. Sped up.*
 
 It is for people who build or test mobile apps and work with Claude Code, Claude Desktop, Grok Build (formerly Cursor), VS Code
-with Copilot or Codex. You need no NthCase account. An iPhone or a simulator needs a Mac with Xcode; an Android phone works from
+with Copilot or Codex. Using your phone needs no NthCase account. An iPhone or a simulator needs a Mac with Xcode; an Android phone works from
 macOS, Linux or Windows.
 
 To add it to **Claude Code**, run this in a terminal:
@@ -23,12 +25,20 @@ For **Claude Desktop, Grok Build, VS Code or Codex**, this prints the line or th
 npx nthcase-agent@latest mcp setup
 ```
 
-Then ask your AI tool: *"What is on my phone's screen?"* If something is missing, the answer says what to do. The next section
-has what to install first, and what your AI tool sees.
+Then ask your AI tool: *"What is on my phone's screen?"* If something is missing, the answer says what to do. *Use it from
+your AI tool*, below, has what to install first, and what your AI tool sees.
 
-**The same agent runs [NthCase](https://nthcase.com) tests on your own devices.** That starts at *Set up a computer*, below.
+## From one try to a test you can run again
+
+Your AI tool can save what it did as a test in [NthCase](https://nthcase.com), our testing platform. NthCase then runs it whenever
+you want, on our devices or on your own: the same agent offers your phones to it, which starts at *Set up a computer*, below.
+Saving a test needs an NthCase account, and running it needs a plan. Using your phone from your AI tool needs neither.
 
 ## Use it from your AI tool
+
+![Two AI tools play chess against each other on two real phones, a Samsung and an iPhone](https://raw.githubusercontent.com/unidotssoftwaresolutions/nth-agent/main/assets/two-ais-play-chess.gif)
+
+*Two AI tools play each other on two real phones. Sped up, with no cuts.*
 
 Claude Code, Claude Desktop, Grok Build, VS Code with Copilot and Codex can look at the Android phone or the iPhone on your
 desk, or the iOS Simulator on your Mac, and use it for you. No account and no Appium. You need **Node 18 or newer,** which
