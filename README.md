@@ -3,6 +3,10 @@
 nth-agent is an MCP server that lets your AI tool use the phone on your desk: an Android phone or emulator, an iPhone, or an
 iOS simulator. Your AI tool sees the screen, taps, types, opens your app and reads its log. It runs on your own computer.
 
+![Two AI tools play chess against each other on two real phones, a Samsung and an iPhone](https://raw.githubusercontent.com/unidotssoftwaresolutions/nth-agent/main/assets/two-ais-play-chess.gif)
+
+*Two AI tools play each other on two real phones. Sped up, with no cuts.*
+
 It is for people who build or test mobile apps and work with Claude Code, Claude Desktop, Grok Build (formerly Cursor), VS Code
 with Copilot or Codex. You need no NthCase account. An iPhone or a simulator needs a Mac with Xcode; an Android phone works from
 macOS, Linux or Windows.
