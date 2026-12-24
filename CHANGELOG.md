@@ -4,6 +4,25 @@ What changed in each release of nth-agent, newest first. Each heading is a versi
 notes are its section here. A command is named here by what you type after the package's name, `capture enable` for
 example: run it through `npx` with that name in front, the way the README shows.
 
+## 0.11.2
+
+This release is for the first time you set up an iPhone for your AI tool. `setup-ios` now names the step that helps.
+
+- **It no longer asks for Trust again after you tapped it.** When the iPhone trusts your Mac and Xcode has not noticed yet, `setup-ios` says to pull
+  the cable out and connect it again.
+- **Developer Mode is found out at once.** It could be named one step too late, after your Apple account. `setup-ios` also says what comes after the
+  restart: unlock the iPhone and confirm.
+- **Signing in to Xcode is told to the end.** Adding your Apple account is not always enough. The step now goes on to Manage Certificates, where
+  Xcode makes what it signs with.
+- **An Xcode that lacks a download says which one.** You read "Unable to find a destination". Now you read which iOS to download in Xcode, and
+  where.
+- **macOS may ask for your "login" keychain password** while the app is built. `setup-ios` says before it that this is the password you log in to your
+  Mac with, and that being asked several times does not mean it was wrong.
+- **An Xcode older than your iPhone's iOS is named.** The helper app may not start with one, however often you restart the iPhone. `setup-ios`
+  tells you before you say yes, and tells you to update Xcode when the app stopped twice.
+- **`devices` begins with the phone you have.** With an iPhone connected, it no longer says first how to connect an Android phone. The live view of
+  a test run is shown only on a computer that is set up for runs. `devices --json` is unchanged.
+
 ## 0.11.1
 
 This release closes small gaps we found when we read the whole agent again. What your AI tool does and how you ask for it stay the same.

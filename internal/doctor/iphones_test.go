@@ -44,7 +44,7 @@ func TestTheDoctorSaysWhetherAnAIToolCanUseTheIPhoneOnTheCable(t *testing.T) {
 		{"no helper", cabled{phones: []simhelper.Phone{anIPhone("Ada's iPhone")}, not: map[string]error{"Ada's iPhone": needs}}, false,
 			cannot + "Ada's iPhone needs a small helper app first. Run: " + setupCommand},
 		{"Developer Mode off", cabled{phones: []simhelper.Phone{off}}, false,
-			cannot + "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. Then run: " + setupCommand},
+			cannot + "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. After that, unlock it and confirm. Then run: " + setupCommand},
 		{"no answer", cabled{phones: []simhelper.Phone{anIPhone("")}, not: map[string]error{"": errors.New("exit 1 for 00008140-0000C0FFEE0000A1")}}, false,
 			cannot + "Whether the helper app is on this iPhone could not be read. Run: " + setupCommand},
 		{"two, and the second is ready", cabled{phones: []simhelper.Phone{anIPhone("Ada's iPhone"), anIPhone("Ada's old iPhone")}, not: map[string]error{"Ada's iPhone": needs}}, true,

@@ -135,14 +135,16 @@ func runDevices(inv *invocation, stdout, stderr io.Writer) int {
 	outcomes = android.WithInstallStep(android.ThisMachine(), outcomes)
 	// ONE LINE PER USABLE PHONE about its live view — the judgement the connect loop declares each phone's mirror port
 	// from, over the same rule and the same loopback check, so `devices` and the farm cannot disagree about a phone.
-	liveView := liveViewJudge(context.Background(), &liveview.Chooser{})
+	var liveView render.LiveViewFor = liveViewJudge(context.Background(), &liveview.Chooser{})
 
 	if inv.Bools["--json"] {
 		err = render.JSON(stdout, outcomes, liveView)
 	} else {
 		// --json keeps the note about installs for every reader, as it was.
-		outcomes = withInstallNoteForItsReaders(context.Background(), doctor.Env{Platforms: decision, Connected: connectedBefore(),
-			AppiumURL: os.Getenv("NTH_AGENT_APPIUM"), System: runtime.GOOS, LookPath: exec.LookPath, AppiumStatus: appiumProbe(probeTimeout, nil)}, outcomes)
+		env := doctor.Env{Platforms: decision, Connected: connectedBefore(),
+			AppiumURL: os.Getenv("NTH_AGENT_APPIUM"), System: runtime.GOOS, LookPath: exec.LookPath, AppiumStatus: appiumProbe(probeTimeout, nil)}
+		outcomes = withInstallNoteForItsReaders(context.Background(), env, outcomes)
+		liveView = liveViewForItsReaders(context.Background(), env, outcomes, liveView)
 		// DRESSED HERE, the only place that knows both the real stdout and what the person typed (internal/ui).
 		err = render.StyledFor(stdout, ui.For(stdout, ui.Asked{NoColor: inv.Bools["--no-color"]}), decision, outcomes, liveView)
 	}
@@ -165,6 +167,15 @@ func withInstallNoteForItsReaders(ctx context.Context, env doctor.Env, outcomes 
 		without[i] = o.WithoutCaveat()
 	}
 	return without
+}
+
+// liveViewForItsReaders is liveView on a computer for NthCase's runs, by doctor's own rule, and nothing on any other: a live view is of a run, and
+// an AI tool needs no mirror, no port and no Appium.
+func liveViewForItsReaders(ctx context.Context, env doctor.Env, outcomes []inventory.Outcome, liveView render.LiveViewFor) render.LiveViewFor {
+	if !slices.ContainsFunc(outcomes, func(o inventory.Outcome) bool { return len(o.Offerable()) > 0 }) || doctor.ForRuns(ctx, env) {
+		return liveView
+	}
+	return nil
 }
 
 // connectedBefore says whether this computer has offered phones to the farm before.

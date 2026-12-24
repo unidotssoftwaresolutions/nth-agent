@@ -62,7 +62,8 @@ desk, or the iOS Simulator on your Mac, and use it for you. No account and no Ap
 
 **A real iPhone.**
 
-1. **A Mac with Xcode,** opened once, with your Apple account in its Settings > Accounts. A free one works.
+1. **A Mac with Xcode,** opened once, with your Apple account in its Settings > Apple Accounts. A free one works.
+   An Xcode older than the iOS on your iPhone may not be able to start the app there: update it first if you can.
 2. **An iPhone with iOS 17 or later,** connected with its cable and unlocked. Tap Trust when it asks.
 3. **A small helper app on it.** Run this in a terminal, once: `npx nthcase-agent@latest setup-ios`. If something is missing, such as
    Developer Mode, it says what to do, one step at a time. With a free Apple account the app lasts 7 days, and you run this again.
@@ -511,9 +512,9 @@ server for that phone — the UiAutomator2 driver's on Android, the XCUITest dri
 machine keeps for that phone alone, on its loopback address, and the agent carries it through the connection it has
 already opened to your workspace: nothing dials in to you.
 
-`npx nthcase-agent@latest devices` prints a `live view:` line under each usable phone, and `npx nthcase-agent@latest doctor` a **live view** line
-per phone: *yes*, with the port it is on, or *no*, with why and what to do. A phone can be shown when Appium's driver
-for it is installed here — for an iPhone, XCUITest 8.1.0 or later, the first release that forwards a real iPhone's
+`npx nthcase-agent@latest devices` prints a `live view:` line under each usable phone on a computer that is set up
+for runs, and `npx nthcase-agent@latest doctor` a **live view** line per phone: *yes*, with the port it is on, or *no*, with
+why and what to do. A phone can be shown when Appium's driver for it is installed here — for an iPhone, XCUITest 8.1.0 or later, the first release that forwards a real iPhone's
 screen server to this machine — and a port is free for it. **Live view never stops a run**: a phone that cannot be
 shown is still driven.
 

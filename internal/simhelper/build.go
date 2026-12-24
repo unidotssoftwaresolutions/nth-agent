@@ -40,8 +40,13 @@ type xcode struct {
 }
 
 // lowestOnPhone is the lowest iOS version its SDK for iPhones builds for, "" when it has none.
-func (x xcode) lowestOnPhone() string {
-	return wda.LowestIOS(filepath.Join(x.developer, "Platforms", "iPhoneOS.platform", "Developer", "SDKs", "iPhoneOS.sdk"), "iphoneos")
+func (x xcode) lowestOnPhone() string { return wda.LowestIOS(x.sdkForPhones(), "iphoneos") }
+
+// madeForIOS is the iOS version this Xcode came with, "" when it cannot be read.
+func (x xcode) madeForIOS() string { return wda.MadeForIOS(x.sdkForPhones()) }
+
+func (x xcode) sdkForPhones() string {
+	return filepath.Join(x.developer, "Platforms", "iPhoneOS.platform", "Developer", "SDKs", "iPhoneOS.sdk")
 }
 
 func (x xcode) simulatorPlatform() string {
@@ -153,6 +158,7 @@ type build struct {
 	id       string // the bundle id the app must come out with
 	recipe   []string
 	products string // Xcode's name for the folder it puts the app in
+	udid     string // the iPhone it is for, "" for a simulator
 	run      func(ctx context.Context, args ...string) ([]byte, error)
 }
 
@@ -173,7 +179,7 @@ func (h *Helper) buildInto(ctx context.Context, b build) error {
 		return ctx.Err()
 	}
 	if err != nil {
-		return &BuildFailed{Reason: complaint(said, err)}
+		return &BuildFailed{Reason: complaint(said, b.udid, err)}
 	}
 	made := filepath.Join(products, "Build", "Products", b.products, appName)
 	if id := bundleIDOf(made); id != b.id {
@@ -256,14 +262,39 @@ func (h *Helper) clearOut() {
 	}
 }
 
-var xcodeError = regexp.MustCompile(`(?m)(?:^|\s)error: (.+)$`)
+var (
+	xcodeError = regexp.MustCompile(`(?m)(?:^|\s)error: (.+)$`)
+	// notADestination is a device Xcode lists as one it cannot build for, and why: "{ platform:iOS, id:…, name:…, error:iOS 27.2 is not installed. … }"
+	notADestination = regexp.MustCompile(`(?m)^\s*\{(.*?)\berror:(.+?)\s*\}\s*$`)
+	notInstalled    = regexp.MustCompile(`^(iOS [0-9][0-9.]*) is not installed\b`)
+)
 
-// complaint is the first error Xcode printed, or how it ended.
-func complaint(said []byte, err error) string {
-	if found := xcodeError.FindSubmatch(said); found != nil {
-		return strings.TrimSpace(string(found[1]))
+// complaint is the first error Xcode printed, or how it ended. When it found no device to build for, that error is only a heading: the reason stands
+// in the list below it, beside the device. udid is the iPhone the build was for, and its reason counts. Without it only a missing iOS does, which is
+// the same for all.
+func complaint(said []byte, udid string, err error) string {
+	found := xcodeError.FindSubmatch(said)
+	if found == nil {
+		return err.Error()
 	}
-	return err.Error()
+	first := strings.TrimSpace(string(found[1]))
+	if !strings.HasPrefix(first, "Unable to find a ") {
+		return first
+	}
+	missing := ""
+	for _, one := range notADestination.FindAllSubmatch(said, -1) {
+		why := strings.TrimSpace(string(one[2]))
+		if udid != "" && strings.Contains(string(one[1]), udid) {
+			return why
+		}
+		if missing == "" && notInstalled.MatchString(why) {
+			missing = why
+		}
+	}
+	if missing != "" {
+		return missing
+	}
+	return first
 }
 
 // findXcode is this Mac's Xcode: the selected one, or the one in Applications when only Apple's command line tools are

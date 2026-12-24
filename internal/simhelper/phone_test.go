@@ -66,6 +66,9 @@ type standInPhone struct {
 	attached  []ios.Device
 	listed    []map[string]any
 	deaf      bool // devicectl does not answer
+	modeOff   bool // Developer Mode, as the iPhone itself says it
+	modeMute  bool // and it does not say
+	modeAsked int
 }
 
 func phoneOn(t *testing.T, modes ...string) (*Helper, *standInPhone) {
@@ -90,7 +93,16 @@ func phoneOn(t *testing.T, modes ...string) (*Helper, *standInPhone) {
 			defer s.mu.Unlock()
 			return s.profiles[string(data)], err
 		},
-		forward: s.forward, cabled: func(string) (bool, error) { s.mu.Lock(); defer s.mu.Unlock(); return !s.cableOut, nil }, now: func() time.Time { return s.today }}
+		forward: s.forward, cabled: func(string) (bool, error) { s.mu.Lock(); defer s.mu.Unlock(); return !s.cableOut, nil }, now: func() time.Time { return s.today },
+		developerMode: func(_ context.Context, udid string) (bool, error) {
+			if s.modeAsked++; udid != adasUDID {
+				t.Errorf("another iPhone was asked: %s", udid)
+			}
+			if s.modeMute {
+				return false, errors.New("no answer")
+			}
+			return !s.modeOff, nil
+		}}
 	t.Cleanup(func() {
 		s.mu.Lock()
 		for _, cmd := range s.running {
@@ -349,12 +361,21 @@ func TestOneStepAtATimeInTheOrderTheyCanBeDone(t *testing.T) {
 		}, "Ada's iPhone has iOS 16.7.2, and this needs iOS 17 or later. Update it in Settings > General > Software Update, or use another iPhone."},
 		{"not trusted", func(_ *Helper, s *standInPhone) {
 			s.attached, s.listed = silent, []map[string]any{listed(adasUDID, "", "", "unpaired", "")}
-		}, "This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code."},
+		}, "This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code. If it does not ask, pull the cable out and connect it again."},
 		{"not trusted, and devicectl has not seen it", func(_ *Helper, s *standInPhone) { s.attached = silent },
-			"This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code."},
+			"This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code. If it does not ask, pull the cable out and connect it again."},
 		{"Developer Mode off", func(_ *Helper, s *standInPhone) {
 			s.attached, s.listed = on, []map[string]any{listed(adasUDID, "Ada's iPhone", "27.2", "paired", "disabled")}
-		}, "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts."},
+		}, "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. After that, unlock it and confirm."},
+		{"Developer Mode off, which the iPhone says while devicectl does not", func(_ *Helper, s *standInPhone) {
+			s.attached, s.modeOff, s.listed = on, true, []map[string]any{listed(adasUDID, "Ada's iPhone", "27.2", "paired", "")}
+		}, "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. After that, unlock it and confirm."},
+		{"nothing, though nobody says whether Developer Mode is on", func(_ *Helper, s *standInPhone) {
+			s.attached, s.modeMute, s.listed = on, true, []map[string]any{listed(adasUDID, "Ada's iPhone", "27.2", "paired", "")}
+		}, ""},
+		{"trusted, and devicectl has not noticed", func(_ *Helper, s *standInPhone) {
+			s.attached, s.listed = on, []map[string]any{listed(adasUDID, "Ada's iPhone", "27.2", "unpaired", "")}
+		}, "This iPhone trusts this Mac, but Xcode has not noticed it yet. Keep the iPhone unlocked, pull the cable out and connect it again."},
 		{"nothing", func(_ *Helper, s *standInPhone) {
 			s.attached, s.listed = on, []map[string]any{listed(othersUDID, "Another", "16.0", "unpaired", "disabled"), listed(strings.ToLower(adasUDID), "Ada's iPhone", "27.2", "paired", "enabled")}
 		}, ""},
@@ -375,6 +396,91 @@ func TestOneStepAtATimeInTheOrderTheyCanBeDone(t *testing.T) {
 		}
 		if says != c.says {
 			t.Errorf("%s: it says\n  %s\nwant\n  %s", c.name, says, c.says)
+		}
+	}
+}
+
+// THE IPHONE IS ASKED OF DEVELOPER MODE ONLY WHERE DEVICECTL IS SILENT, and only one that would answer.
+func TestTheIPhoneIsAskedOfDeveloperModeOnlyWhenNobodyElseSays(t *testing.T) {
+	for name, c := range map[string]struct {
+		version, pairing, mode string
+		model                  string
+		asked                  int
+	}{
+		"devicectl is silent":                {"27.2", "paired", "", "Ada's iPhone", 1},
+		"devicectl says on":                  {"27.2", "paired", "enabled", "Ada's iPhone", 0},
+		"devicectl says off":                 {"27.2", "paired", "disabled", "Ada's iPhone", 0},
+		"it trusts nobody":                   {"", "unpaired", "", "", 0},
+		"it is trusted and not noticed":      {"27.2", "unpaired", "", "Ada's iPhone", 0},
+		"too old for the helper in any case": {"16.7", "paired", "", "Ada's iPhone", 0},
+	} {
+		h, s := phoneOn(t)
+		s.attached = []ios.Device{{UDID: adasUDID, Model: c.model, OsVersion: c.version}}
+		s.listed = []map[string]any{listed(adasUDID, c.model, c.version, c.pairing, c.mode)}
+		if _, err := h.Phones(t.Context()); err != nil || s.modeAsked != c.asked {
+			t.Errorf("%s: asked %d times, want %d (%v)", name, s.modeAsked, c.asked, err)
+		}
+	}
+}
+
+// ── AN XCODE OLDER THAN THE IPHONE ───────────────────────────────────────────────────────────────────────────────────
+
+func TestWhichXcodeIsOlder(t *testing.T) {
+	for _, c := range []struct {
+		xcode, phone string
+		older, byFar bool
+	}{
+		{"26.1", "27.2.5", true, true},
+		{"27.0", "27.2", true, false},
+		{"27", "27.1", true, false},
+		{"27.2", "27.2.5", false, false}, // the third number is no matter of Xcode's
+		{"27.3", "27.2.5", false, false},
+		{"27.10", "27.9", false, false}, // numbers, and not letters
+		{"27", "27.0", false, false},
+		{"", "27.2", false, false},
+		{"26.1", "", false, false},
+		{"26.x", "27.2", false, false},
+	} {
+		if older, byFar := olderThan(c.xcode, c.phone); older != c.older || byFar != c.byFar {
+			t.Errorf("%q beside %q: %v %v", c.xcode, c.phone, older, byFar)
+		}
+	}
+}
+
+// anXcodeFor is an Xcode on the disk that came with this iOS version, as far as the agent reads one.
+func anXcodeFor(t *testing.T, version string) xcode {
+	t.Helper()
+	x := xcode{developer: t.TempDir(), build: "27B52", lowestIOS: "15.0"}
+	if err := os.MkdirAll(x.sdkForPhones(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	settings := `<plist version="1.0"><dict><key>Version</key><string>` + version + `</string></dict></plist>`
+	if err := os.WriteFile(filepath.Join(x.sdkForPhones(), "SDKSettings.plist"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+func TestAHelperThatStopsBesideAnOlderXcodeAsksForANewerOne(t *testing.T) {
+	const stopped = "The helper app stopped twice as it was starting on Ada's iPhone. "
+	for version, c := range map[string]struct{ says, older string }{
+		"26.1": {stopped + "This Mac's Xcode is made for iOS 26.1, and the iPhone has iOS 27.2. Update Xcode in the App Store and open it once.", "26.1"},
+		"27.1": {stopped + "Restart the iPhone. If you did that already, update Xcode in the App Store and open it once.", ""},
+		"27.2": {stopped + "Restart the iPhone.", ""},
+		"":     {stopped + "Restart the iPhone.", ""},
+	} {
+		h, s := phoneOn(t, "answers")
+		x := anXcodeFor(t, version)
+		h.on.xcode = func(context.Context) (xcode, error) { return x, nil }
+		setUp(t, h, s)
+		if older := h.OlderXcode(t.Context(), adas); older != c.older {
+			t.Errorf("Xcode for %q: before the question it says %q, want %q", version, older, c.older)
+		}
+		s.modes = []string{"dies"}
+		_, err := h.StartOnPhone(t.Context(), adas)
+		var step *Step
+		if !errors.As(err, &step) || step.Says != c.says || step.Reason == "" {
+			t.Errorf("Xcode for %q: it says %v", version, err)
 		}
 	}
 }
@@ -520,6 +626,43 @@ func TestWhatIsKeptOfAnIPhoneNamesNoTeamAndNoIPhone(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// noDestination is what xcodebuild prints when it cannot build for the device it was given. The shape is Xcode's; names and ids are invented.
+func noDestination(lines ...string) string {
+	return "xcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ id:" + adasUDID + " }\n\n" +
+		"\tAvailable destinations for the \"WebDriverAgentRunner\" scheme:\n\t\t{ platform:macOS, arch:arm64, id:0000, name:My Mac }\n\n" +
+		"\tIneligible destinations for the \"WebDriverAgentRunner\" scheme:\n\t\t" + strings.Join(lines, "\n\t\t") + "\n"
+}
+
+const isMissing = "iOS 26.1 is not installed. Please download and install the platform from Xcode > Settings > Components."
+
+// "UNABLE TO FIND A DESTINATION" IS A HEADING. What a person can do something about stands below it, beside their iPhone.
+func TestABuildWithoutADestinationSaysWhy(t *testing.T) {
+	line := func(udid, name, why string) string {
+		return "{ platform:iOS, arch:arm64, id:" + udid + ", name:" + name + ", error:" + why + " }"
+	}
+	h, s := phoneOn(t)
+	s.buildSays = noDestination(line(othersUDID, "Another", "Another is busy"), line(adasUDID, "Ada's {old} iPhone", isMissing))
+	err := h.BuildForPhone(t.Context(), adas, paid)
+	var step *Step
+	if want := "Your Xcode needs iOS 26.1 to build for an iPhone, and it is not downloaded yet. In Xcode, open Settings > Components and download iOS 26.1. It is several GB."; !errors.As(err, &step) || step.Says != want {
+		t.Errorf("it says %v", err)
+	}
+
+	for _, c := range []struct{ name, said, udid, want string }{
+		{"this iPhone's own reason", noDestination(line(othersUDID, "Another", isMissing), line(adasUDID, "Ada's iPhone", "Ada's iPhone is busy")), adasUDID, "Ada's iPhone is busy"},
+		{"another's says nothing of this one", noDestination(line(othersUDID, "Another", "Another is busy")), adasUDID, "Unable to find a destination matching the provided destination specifier:"},
+		{"a missing iOS is the same for all", noDestination(line("placeholder", "Any iOS Device", isMissing)), adasUDID, isMissing},
+		{"and for a simulator", noDestination(line("placeholder", "Any iOS Device", isMissing)), "", isMissing},
+		{"no list at all", "xcodebuild: error: Unable to find a destination matching the provided destination specifier:\n", adasUDID, "Unable to find a destination matching the provided destination specifier:"},
+		{"another complaint", "a.m:1:1: error: no such module\n" + line(adasUDID, "Ada's iPhone", isMissing), adasUDID, "no such module"},
+		{"none", "words", adasUDID, "it ended"},
+	} {
+		if got := complaint([]byte(c.said), c.udid, errors.New("it ended")); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

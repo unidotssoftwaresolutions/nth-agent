@@ -37,6 +37,21 @@ func LowestIOS(sdk, target string) string {
 	return settings.Targets[target].Lowest
 }
 
+// MadeForIOS is the iOS version one of Xcode's SDKs is of, "27.2", as the SDK itself says it; "" when it cannot be read.
+func MadeForIOS(sdk string) string {
+	var settings struct {
+		Version string `plist:"Version"`
+	}
+	data, err := os.ReadFile(filepath.Join(sdk, "SDKSettings.plist"))
+	if err != nil {
+		return ""
+	}
+	if _, err := plist.Unmarshal(data, &settings); err != nil || version(settings.Version) == nil {
+		return ""
+	}
+	return settings.Version
+}
+
 // askXcodeWithin bounds the question where the SDK for iPhones is. The first one after an Xcode update takes seconds.
 const askXcodeWithin = 20 * time.Second
 

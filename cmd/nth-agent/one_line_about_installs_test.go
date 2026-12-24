@@ -16,6 +16,7 @@ import (
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/doctor"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/drive/fakephone"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/inventory"
+	"github.com/unidotssoftwaresolutions/nth-agent/internal/liveview"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/platforms"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/render"
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/sessionlog"
@@ -93,6 +94,31 @@ func TestDevicesSaysInTwoLinesThatAnInstallMayWaitAndOnlyToWhoInstalls(t *testin
 	if with, without := devicesScreen(t, runs), devicesScreen(t, bare()); strings.Replace(with, "\n"+installNote, "", 1) != without {
 		t.Errorf("the two screens differ by more than the two lines:\n%s\n%s", with, without)
 	}
+}
+
+// A LIVE VIEW IS OF A RUN, so only a computer for runs reads of one. Nothing is asked about the computer when there is no phone to say it of.
+func TestDevicesSpeaksOfALiveViewOnlyOnAComputerForRuns(t *testing.T) {
+	aHomeOfItsOwn(t)
+	runs := bare()
+	runs.Platforms = platforms.Decision{By: platforms.Told, Android: true}
+	view := func(inventory.Platform, string) liveview.Availability {
+		return liveview.Availability{Available: true, Port: 35118, Reason: "planted"}
+	}
+	for name, c := range map[string]struct {
+		env   doctor.Env
+		shown bool
+	}{"for runs": {runs, true}, "for an AI tool": {bare(), false}} {
+		var out strings.Builder
+		if err := render.StyledFor(&out, ui.Mode{}, c.env.Platforms, standIn(t), liveViewForItsReaders(t.Context(), c.env, standIn(t), view)); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "live view") != c.shown {
+			t.Errorf("%s: shown %v, want %v:\n%s", name, !c.shown, c.shown, out.String())
+		}
+	}
+	asked := bare()
+	asked.LookPath = func(string) (string, error) { t.Error("the computer was asked"); return "", exec.ErrNotFound }
+	liveViewForItsReaders(t.Context(), asked, []inventory.Outcome{inventory.Answered(inventory.Android, nil, nil)}, view)
 }
 
 // An AI tool that may install makes its person a reader of it: by its last session, whichever tool it was.

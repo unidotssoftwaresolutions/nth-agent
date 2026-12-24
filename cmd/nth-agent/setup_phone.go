@@ -32,6 +32,7 @@ type iPhoneHelper interface {
 	Teams(ctx context.Context) ([]ios.Team, error)
 	Chosen(p simhelper.Phone, teams []ios.Team) (ios.Team, bool)
 	PhoneReady(ctx context.Context, p simhelper.Phone) error
+	OlderXcode(ctx context.Context, p simhelper.Phone) (madeFor string)
 	BuiltForPhone(ctx context.Context, p simhelper.Phone, team ios.Team) bool
 	BuildForPhone(ctx context.Context, p simhelper.Phone, team ios.Team) error
 	TryOnPhone(ctx context.Context, p simhelper.Phone) error
@@ -191,6 +192,13 @@ func (s setup) setUp(p simhelper.Phone) int {
 	fmt.Fprintf(s.out, "It is built here with your Xcode and signed by your Apple team, %s. Apple adds this iPhone to that team.\n", teamCalled(team))
 	fmt.Fprintln(s.out, "Only this Mac can reach it, over the cable. It stays on the iPhone and runs only while it is used.")
 	fmt.Fprintf(s.out, "To take it off again: %s\n\n", command.Line("setup-ios --remove"))
+	var older string
+	if err := s.work(func(ctx context.Context) error { older = s.helper.OlderXcode(ctx, p); return nil }); err != nil {
+		return s.failed(err)
+	}
+	if older != "" {
+		fmt.Fprintf(s.out, "Your Xcode is made for iOS %s, and %s has iOS %s, so the app may not start there.\nIf you can, update Xcode in the App Store first.\n\n", older, p.Called(), p.IOS)
+	}
 	if !s.yes {
 		fmt.Fprint(s.out, "Type yes to go on: ")
 		if !strings.EqualFold(s.answer(), "yes") {
@@ -206,6 +214,7 @@ func (s setup) setUp(p simhelper.Phone) int {
 	if err := s.work(func(ctx context.Context) error {
 		if !s.helper.BuiltForPhone(ctx, p, team) {
 			fmt.Fprintln(s.out, "Building the helper app. The first time takes about a minute.")
+			fmt.Fprintln(s.out, askedForThePassword)
 		}
 		return s.helper.BuildForPhone(ctx, p, team)
 	}); err != nil {
@@ -221,6 +230,11 @@ func (s setup) setUp(p simhelper.Phone) int {
 	}
 	return s.try(p, team)
 }
+
+// askedForThePassword is said before macOS may open its window, which names a "login" keychain and not whose password it wants. It opens once for each
+// thing that is signed, and looks the same after a right password as after a wrong one.
+const askedForThePassword = `If macOS asks for the "login" keychain password, type the one you log in to this Mac with and press Always Allow.
+It may ask several times. That does not mean the password was wrong.`
 
 // teamCalled is a team as a person tells it from their others. Xcode ends a free team's name with a word for it in brackets, in the language it
 // writes in, and marks the team as free besides. THE MARK IS WHAT IS SAID, in this program's own word, and it takes the place of those brackets.

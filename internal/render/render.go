@@ -3,9 +3,11 @@
 package render
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/unidotssoftwaresolutions/nth-agent/internal/android"
@@ -167,6 +169,14 @@ func StyledFor(w io.Writer, m ui.Mode, d platforms.Decision, outcomes []inventor
 	// phone's or its tool's words, and an escape code in one would drive the reader's terminal. one is for a value that
 	// stands in a cell or a sentence; text keeps its own line breaks.
 	one, text := farm.OneLineForTerminal, farm.ForTerminal
+	// WHERE NOBODY SAID WHAT THIS COMPUTER IS FOR, WHAT IS ATTACHED SAYS IT: a platform with a phone comes first, and how to connect one of the
+	// other kind is said only when there is none at all.
+	anyPhone := false
+	if !d.Decided() {
+		outcomes = slices.Clone(outcomes)
+		slices.SortStableFunc(outcomes, func(a, b inventory.Outcome) int { return cmp.Compare(noPhone(a), noPhone(b)) })
+		anyPhone = len(outcomes) > 0 && noPhone(outcomes[0]) == 0
+	}
 	for _, o := range outcomes {
 		platform, system := platforms.Name(o.Platform()), PlatformName(o.Platform()) // a line says iPhone; the PLATFORM column, iOS
 		switch {
@@ -187,7 +197,7 @@ func StyledFor(w io.Writer, m ui.Mode, d platforms.Decision, outcomes []inventor
 			say(m.Marked(ui.MarkStop, platform+": could not check", m.Stop, width)...)
 		case len(o.Offerable()) == 0 && len(o.Unusable()) == 0 && len(o.LeftOut()) == 0 && len(o.Notes()) == 0:
 			say(m.Marked(ui.MarkNote, platform+": no devices attached (checked — this is an answer, not a failure).", m.Dim, width)...)
-			if o.Platform() == inventory.Android && !d.Decided() { // nobody said what it is for: a person's first minute
+			if o.Platform() == inventory.Android && !d.Decided() && !anyPhone { // nobody said what it is for: a person's first minute
 				say(m.DoLine(strings.Repeat(" ", m.GutterWidth()), android.NoPhone, width)...)
 			}
 		default:
@@ -276,6 +286,14 @@ func StyledFor(w io.Writer, m ui.Mode, d platforms.Decision, outcomes []inventor
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// noPhone is 0 for a platform that has a phone to show, usable or not, and 1 for any other.
+func noPhone(o inventory.Outcome) int {
+	if o.IsAnswered() && len(o.Offerable())+len(o.Unusable())+len(o.LeftOut())+len(o.Notes()) > 0 {
+		return 0
+	}
+	return 1
 }
 
 // mattersOnlyIf is said of a platform nobody asked for that could not be checked. An AI tool uses Android phones too.

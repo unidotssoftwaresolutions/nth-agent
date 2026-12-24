@@ -68,8 +68,9 @@ func TestAnIPhoneThatWaitsSaysItsOneStep(t *testing.T) {
 		says  string
 	}{
 		{"it is too old", func(p *aPhone) { p.about.IOS = "16.7" }, ": Ada's iPhone has iOS 16.7, and this needs iOS 17 or later. Update it in Settings > General > Software Update, or use another iPhone. Then ask again."},
-		{"it does not trust this Mac", func(p *aPhone) { p.about.Trusts = false }, ", Ada's iPhone: This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code. Then ask again."},
-		{"Developer Mode is off", func(p *aPhone) { p.about.DeveloperMode = false }, ", Ada's iPhone: Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. Then ask again."},
+		{"it does not trust this Mac", func(p *aPhone) { p.about.Trusts = false }, ", Ada's iPhone: This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code. If it does not ask, pull the cable out and connect it again. Then ask again."},
+		{"it does, and Xcode has not noticed", func(p *aPhone) { p.about.Unnoticed = true }, ", Ada's iPhone: This iPhone trusts this Mac, but Xcode has not noticed it yet. Keep the iPhone unlocked, pull the cable out and connect it again. Then ask again."},
+		{"Developer Mode is off", func(p *aPhone) { p.about.DeveloperMode = false }, ", Ada's iPhone: Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. After that, unlock it and confirm. Then ask again."},
 		{"the helper ran out", func(p *aPhone) {
 			p.notReady = &simhelper.NotSetUp{Says: "The helper app on Ada's iPhone has expired. With a free Apple account that happens after 7 days."}
 		}, ": The helper app on Ada's iPhone has expired. With a free Apple account that happens after 7 days. " + setIt},

@@ -25,6 +25,7 @@ type standInHelper struct {
 	noPhones, noTeams, noBuild, noStart error
 	there                               bool // --remove finds it
 	built                               bool // and only has to be put on the iPhone
+	olderXcode                          string
 
 	did []string
 }
@@ -41,7 +42,8 @@ func (h *standInHelper) Chosen(_ simhelper.Phone, teams []ios.Team) (ios.Team, b
 	}
 	return ios.Team{}, false
 }
-func (h *standInHelper) PhoneReady(context.Context, simhelper.Phone) error { return h.notReady }
+func (h *standInHelper) PhoneReady(context.Context, simhelper.Phone) error  { return h.notReady }
+func (h *standInHelper) OlderXcode(context.Context, simhelper.Phone) string { return h.olderXcode }
 func (h *standInHelper) BuiltForPhone(context.Context, simhelper.Phone, ios.Team) bool {
 	return h.built
 }
@@ -100,10 +102,14 @@ Only this Mac can reach it, over the cable. It stays on the iPhone and runs only
 To take it off again: npx nthcase-agent@latest setup-ios --remove
 
 `
-	lasts   = "With a free Apple account this lasts 7 days after it was built. Then run this again.\n"
-	theWork = `
-Building the helper app. The first time takes about a minute.
-Starting it once on Ada's iPhone, to check.
+	lasts    = "With a free Apple account this lasts 7 days after it was built. Then run this again.\n"
+	theBuild = `Building the helper app. The first time takes about a minute.
+If macOS asks for the "login" keychain password, type the one you log in to this Mac with and press Always Allow.
+It may ask several times. That does not mean the password was wrong.
+`
+	signIn = "Apple lets only signed apps on an iPhone, and Xcode is not ready to sign one. In Xcode, open Settings > Apple Accounts (Accounts in an older Xcode) " +
+		"and add your Apple account, if it is not there; a free one works. Choose it, press Manage Certificates, then + and Apple Development. Then run this again.\n"
+	theWork = "\n" + theBuild + `Starting it once on Ada's iPhone, to check.
 
 Done. Now ask your AI tool: What is on my iPhone's screen?
 `
@@ -132,7 +138,7 @@ func TestSetupIosPutsTheHelperOnAnIPhone(t *testing.T) {
 		{name: "again, and another team is chosen no more", change: func(h *standInHelper) { h.notReady, h.chosen = nil, "GONE000000" },
 			args: []string{"--yes"}, screen: thePlan + theWork, did: good},
 		{name: "built already", change: func(h *standInHelper) { h.built = true }, args: []string{"--yes"},
-			screen: thePlan + strings.Replace(theWork, "Building the helper app. The first time takes about a minute.\n", "", 1), did: good},
+			screen: thePlan + strings.Replace(theWork, theBuild, "", 1), did: good},
 		{name: "a free account", change: func(h *standInHelper) { h.teams = []ios.Team{free} }, args: []string{"--yes"},
 			screen: strings.Replace(thePlan, "Ada Lovelace", "Ada Lovelace (free)", 1) + theWork + lasts,
 			did:    []string{"hold", "build for Ada's iPhone as Ada Lovelace (Personal Team)", "start on Ada's iPhone", "let go"}},
@@ -170,7 +176,15 @@ func TestSetupIosPutsTheHelperOnAnIPhone(t *testing.T) {
 		{name: "an iPhone too old", change: func(h *standInHelper) { h.phones[0].IOS = "16.7.2" },
 			screen: "Ada's iPhone has iOS 16.7.2, and this needs iOS 17 or later. Update it in Settings > General > Software Update, or use another iPhone. Then run this again.\n", code: 1},
 		{name: "no team", change: func(h *standInHelper) { h.noTeams = simhelper.NoAccount() },
-			screen: "Apple lets only signed apps on an iPhone, and Xcode has no Apple account to sign with. In Xcode, open Settings > Accounts and add yours; a free one works. Then run this again.\n", code: 1},
+			screen: signIn, code: 1},
+		{name: "an Xcode older than the iPhone, and it is said before the question", change: func(h *standInHelper) { h.olderXcode = "26.1" }, answers: "no\n",
+			screen: thePlan + "Your Xcode is made for iOS 26.1, and Ada's iPhone has iOS 27.2, so the app may not start there.\nIf you can, update Xcode in the App Store first.\n\n" +
+				"Type yes to go on: \nNothing was done.\n", code: exitMistake},
+		{name: "an older Xcode refuses nobody", change: func(h *standInHelper) { h.olderXcode = "26.1" }, args: []string{"--yes"}, did: good,
+			screen: thePlan + "Your Xcode is made for iOS 26.1, and Ada's iPhone has iOS 27.2, so the app may not start there.\nIf you can, update Xcode in the App Store first.\n\n" + theWork},
+		{name: "Xcode has not downloaded what it builds with", change: func(h *standInHelper) { h.noBuild = &simhelper.Step{Says: "Download it."} }, args: []string{"--yes"},
+			screen: thePlan + theWork[:strings.Index(theWork, "Starting")] + "Download it. Then run this again.\n", code: 1,
+			did: []string{"hold", "build for Ada's iPhone as Ada Lovelace", "let go"}},
 		{name: "locked at the start", change: func(h *standInHelper) { h.noStart = step }, args: []string{"--yes"},
 			screen: thePlan + theWork[:strings.Index(theWork, "\nDone.")] + "\n" + step.Says + " Then run this again.\n", code: 1, did: good},
 		{name: "the build failed", change: func(h *standInHelper) { h.noBuild = &simhelper.BuildFailed{Reason: "no such module 'XCTest'"} }, args: []string{"--yes"},
@@ -180,7 +194,7 @@ func TestSetupIosPutsTheHelperOnAnIPhone(t *testing.T) {
 			h.teams[0].Guessed, h.noBuild = true, &simhelper.BuildFailed{Reason: "No Account for Team"}
 		},
 			screen: thePlan + theWork[:strings.Index(theWork, "Starting")] + "\nYour Xcode could not build the helper app. It said:\n  No Account for Team\n" +
-				"Apple lets only signed apps on an iPhone, and Xcode has no Apple account to sign with. In Xcode, open Settings > Accounts and add yours; a free one works. Then run this again.\n",
+				signIn,
 			did: []string{"hold", "build for Ada's iPhone as Ada Lovelace", "let go"}},
 		{name: "anything else", change: func(h *standInHelper) { h.noStart = errors.New("the cable is out, says 00008140-0000C0FFEE0000A1") }, args: []string{"--yes"},
 			screen: thePlan + theWork[:strings.Index(theWork, "\nDone.")] + "\nThis did not work: the cable is out, says an iPhone\nPull the cable out and connect it again. Then run this again.\n", code: 1, did: good},

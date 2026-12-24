@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/imagemounter"
@@ -59,4 +60,36 @@ func ReadDeveloperMode(ctx context.Context) ([]DeveloperMode, error) {
 		readings = append(readings, reading)
 	}
 	return readings, nil
+}
+
+// askDeveloperModeWithin bounds the question to one phone, which on the cable takes a moment.
+const askDeveloperModeWithin = 5 * time.Second
+
+// DeveloperModeOf asks the one phone with this id, over its cable, whether Developer Mode is on. An error is no answer, and never a no.
+func DeveloperModeOf(ctx context.Context, udid string) (bool, error) {
+	ctx, done := context.WithTimeout(ctx, askDeveloperModeWithin)
+	defer done()
+	type answer struct {
+		on  bool
+		err error
+	}
+	answered := make(chan answer, 1) // go-ios takes no context: a call nobody waits for any more ends by itself (Probe.listBounded)
+	go func() {
+		device, err := deviceOnTheCable(udid)
+		if err == nil && !IsCabled(device.Properties.ConnectionType) {
+			err = ErrNoCable
+		}
+		if err != nil {
+			answered <- answer{err: err}
+			return
+		}
+		on, err := imagemounter.IsDevModeEnabled(device)
+		answered <- answer{on, err}
+	}()
+	select {
+	case a := <-answered:
+		return a.on, a.err
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
 }

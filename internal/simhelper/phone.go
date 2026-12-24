@@ -38,6 +38,7 @@ type Phone struct {
 	Name          string // as its owner calls it; "" when it keeps that to itself
 	IOS           string // "27.2"; "" when it did not say
 	Trusts        bool   // it trusts this Mac
+	Unnoticed     bool   // it does, and Apple's own tools do not know it yet
 	DeveloperMode bool   // not known to be off
 }
 
@@ -123,9 +124,18 @@ func (h *Helper) Phones(ctx context.Context) ([]Phone, error) {
 	var phones []Phone
 	for _, a := range attached {
 		s := known[strings.ToUpper(a.UDID)]
-		phones = append(phones, Phone{UDID: a.UDID, Name: oneLine(first(a.Model, s.Name)), IOS: first(a.OsVersion, s.IOS),
-			// A phone that told usbmuxd its name trusts this Mac, whatever devicectl has not found out yet.
-			Trusts: s.Pairing == "paired" || s.Pairing == "" && a.Model != "", DeveloperMode: s.DeveloperMode != "disabled"})
+		// A phone that told usbmuxd its name trusts this Mac: it tells it to no other. devicectl may not have found that out yet.
+		p := Phone{UDID: a.UDID, Name: oneLine(first(a.Model, s.Name)), IOS: first(a.OsVersion, s.IOS),
+			Trusts: s.Pairing == "paired" || a.Model != "", Unnoticed: s.Pairing != "paired" && s.Pairing != "" && a.Model != "",
+			DeveloperMode: s.DeveloperMode != "disabled"}
+		// devicectl says nothing of Developer Mode until it has a connection of its own. The iPhone itself does, so that it is not found out
+		// one step too late. One that does not answer has not said that it is off.
+		if s.DeveloperMode == "" && p.Trusts && !p.Unnoticed && !p.tooOld() {
+			if on, err := h.on.developerMode(ctx, a.UDID); err == nil {
+				p.DeveloperMode = on
+			}
+		}
+		phones = append(phones, p)
 	}
 	return phones, nil
 }
@@ -147,6 +157,9 @@ func (p Phone) Usable() error {
 	if !p.Trusts {
 		return notTrusted
 	}
+	if p.Unnoticed {
+		return notNoticed
+	}
 	if !p.DeveloperMode {
 		return developerModeOff
 	}
@@ -157,6 +170,43 @@ func (p Phone) tooOld() bool {
 	major, _, _ := strings.Cut(p.IOS, ".")
 	n, err := strconv.Atoi(major)
 	return err == nil && n < lowestIOS
+}
+
+// OlderXcode is the iOS version this Mac's Xcode is made for, when the iPhone's is a whole number newer, and otherwise "". Apple says that an Xcode
+// works with later ones too, so it is no Step: it is told before the person says yes, since the helper may not start there.
+func (h *Helper) OlderXcode(ctx context.Context, p Phone) string {
+	x, err := h.on.xcode(ctx)
+	if err != nil {
+		return ""
+	}
+	if _, byFar := olderThan(x.madeForIOS(), p.IOS); byFar {
+		return x.madeForIOS()
+	}
+	return ""
+}
+
+// olderThan compares two iOS versions by their first two numbers: older, and byFar when the first number is. A third number never matters to
+// Xcode, and a version that cannot be read is not older.
+func olderThan(one, other string) (older, byFar bool) {
+	numbers := func(version string) (whole, part int, ok bool) {
+		parts := strings.Split(version, ".")
+		whole, err := strconv.Atoi(parts[0])
+		if err != nil {
+			return 0, 0, false
+		}
+		if len(parts) > 1 {
+			if part, err = strconv.Atoi(parts[1]); err != nil {
+				return 0, 0, false
+			}
+		}
+		return whole, part, true
+	}
+	a, b, read := numbers(one)
+	c, d, also := numbers(other)
+	if !read || !also {
+		return false, false
+	}
+	return a < c || a == c && b < d, a < c
 }
 
 // Teams is the Apple teams this Mac can sign as, and never none without a Step.
@@ -355,7 +405,7 @@ func (h *Helper) StartOnPhone(ctx context.Context, p Phone) (*Running, error) {
 			return nil, developerNotTrusted
 		}
 	}
-	return nil, didNotStart(p, err)
+	return nil, didNotStart(p, x.madeForIOS(), err)
 }
 
 // TryOnPhone starts the helper and stops it again, to find out that it works.

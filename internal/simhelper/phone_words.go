@@ -33,10 +33,17 @@ var (
 	needsXcode  = &Step{Says: "This Mac needs Xcode, Apple's free program for making apps. Install it from the App Store and open it once."}
 	xcodeWaits  = &Step{Says: "Xcode did not answer. Open it once and accept anything it asks."}
 	needsAPhone = &Step{Says: "No iPhone is connected to this Mac. Connect yours with its cable and unlock it.", kind: ErrNoPhone}
-	notTrusted  = &Step{Says: "This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code."}
+	// An iPhone that was asked before, or has just restarted, may not ask again: then the cable is what helps.
+	notTrusted = &Step{Says: "This iPhone does not trust this Mac yet. Unlock it, tap Trust and enter its code. If it does not ask, pull the cable out and connect it again."}
+	// notNoticed is an iPhone that trusts this Mac, which it showed by telling its name, while Apple's devicectl still has it as not paired. Apple's
+	// tools look again when the iPhone is connected anew. Asking for Trust again would ask for what was done.
+	notNoticed = &Step{Says: "This iPhone trusts this Mac, but Xcode has not noticed it yet. Keep the iPhone unlocked, pull the cable out and connect it again."}
 
-	developerModeOff = &Step{Says: "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts."}
-	noAccount        = &Step{Says: "Apple lets only signed apps on an iPhone, and Xcode has no Apple account to sign with. In Xcode, open Settings > Accounts and add yours; a free one works."}
+	developerModeOff = &Step{Says: "Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. After that, unlock it and confirm."}
+	// noAccount asks for the account AND its certificate: Xcode may keep no team of a new account until it has made one, and its list of
+	// teams is all that is read here. So this does not say that there is no account.
+	noAccount = &Step{Says: "Apple lets only signed apps on an iPhone, and Xcode is not ready to sign one. In Xcode, open Settings > Apple Accounts (Accounts in an older Xcode) " +
+		"and add your Apple account, if it is not there; a free one works. Choose it, press Manage Certificates, then + and Apple Development."}
 
 	developerNotTrusted = &Step{Says: "Your iPhone wants to know that you trust yourself. On it, open Settings > General > VPN & Device Management, tap your Apple account and tap Trust."}
 )
@@ -49,8 +56,25 @@ func isLocked(p Phone) error {
 	return &Step{Says: p.first() + " is locked. Unlock it.", kind: ErrLocked}
 }
 
-func didNotStart(p Phone, err error) error {
-	return &Step{Says: "The helper app stopped twice as it was starting on " + p.Called() + ". Restart the iPhone.", Reason: err.Error()}
+// didNotStart is a helper that stopped twice. made is the iOS version this Mac's Xcode is made for. WITH AN OLDER XCODE, WHAT APPLE'S TEST RUNNER
+// NEEDS CAN BE MISSING ON THE IPHONE, and no restart brings it: a newer Xcode does.
+func didNotStart(p Phone, made string, err error) error {
+	says := "The helper app stopped twice as it was starting on " + p.Called() + ". "
+	const update = "pdate Xcode in the App Store and open it once."
+	switch older, byFar := olderThan(made, p.IOS); {
+	case byFar:
+		says += "This Mac's Xcode is made for iOS " + made + ", and the iPhone has iOS " + p.IOS + ". U" + update
+	case older:
+		says += "Restart the iPhone. If you did that already, u" + update
+	default:
+		says += "Restart the iPhone."
+	}
+	return &Step{Says: says, Reason: err.Error()}
+}
+
+// needsPlatform is an Xcode without the part it builds for iPhones with, which it downloads apart from itself. ios is its name: "iOS 27.2".
+func needsPlatform(ios string) error {
+	return &Step{Says: "Your Xcode needs " + ios + " to build for an iPhone, and it is not downloaded yet. In Xcode, open Settings > Components and download " + ios + ". It is several GB."}
 }
 
 // NotSetUp is an iPhone whose helper is not there, or not good any more: the one Step that a command does.

@@ -36,7 +36,7 @@ func TestDevicesListsTheSimulatorsThatAreOpenAndSaysWhyThereIsNone(t *testing.T)
 	asked := map[string]any{"platform": "ios"}
 	waiting := adas(t)
 	waiting.about.DeveloperMode = false
-	adasLine := adasID + ", Ada's iPhone: Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. Then ask again."
+	adasLine := adasID + ", Ada's iPhone: Developer Mode is off on this iPhone. On it, open Settings > Privacy & Security > Developer Mode and turn it on. It restarts. After that, unlock it and confirm. Then ask again."
 	const noneOpen = "No iPhone is connected, and no iOS Simulator is open. Connect an iPhone with its cable and unlock it, or open a simulator with this in a terminal: " +
 		"`open -a Simulator 2>/dev/null || open -a \"Device Hub\"`. Then ask again."
 	for _, c := range []struct {

@@ -112,7 +112,7 @@ func (h *Helper) BuildForPhone(ctx context.Context, p Phone, team ios.Team) erro
 	defer release()
 	tool := h.on.tool(x.environment())
 	if why := h.good(ctx, home, id, p); why != "" {
-		err := h.buildInto(ctx, build{home: home, id: onAPhone(id), recipe: signedRecipe(x, p, team.ID, id), products: "Debug-iphoneos",
+		err := h.buildInto(ctx, build{home: home, id: onAPhone(id), recipe: signedRecipe(x, p, team.ID, id), products: "Debug-iphoneos", udid: p.UDID,
 			run: func(ctx context.Context, args ...string) ([]byte, error) {
 				said, _, err := tool(ctx, "/usr/bin/xcodebuild", args...)
 				return []byte(said), err
@@ -122,6 +122,9 @@ func (h *Helper) BuildForPhone(ctx context.Context, p Phone, team ios.Team) erro
 		}
 		var failed *BuildFailed
 		if errors.As(err, &failed) {
+			if missing := notInstalled.FindStringSubmatch(failed.Reason); missing != nil {
+				return needsPlatform(strings.TrimRight(missing[1], "."))
+			}
 			return &BuildFailed{Reason: withoutNames(failed.Reason, p, team)}
 		}
 		if err != nil {
